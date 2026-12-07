@@ -135,7 +135,7 @@ GitHub Actions separates [application tests](.github/workflows/ci.yml), [securit
 
 The accepted T03 milestone recorded **231 passing tests** and **87.6% statement coverage**. The [CI run on the accepted main snapshot](https://github.com/UncleTien/evalops-ai/actions/runs/47750143382) completed successfully. These figures describe the accepted milestone.
 
-With `.env` loaded, run the suite against a fresh test database:
+Run the suite against a fresh test database. Pytest strips inherited Langfuse settings before test collection and confines its default HTTPX transports to loopback. The approved cloud integration runs separately through the operator CLI.
 
 ```sh
 .venv/bin/ruff check .

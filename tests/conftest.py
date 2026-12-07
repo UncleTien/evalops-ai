@@ -4,9 +4,39 @@ import os
 import re
 from uuid import uuid4
 
+import httpx
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Isolate the regression process before collection, including any child CLI calls."""
+    patch = pytest.MonkeyPatch()
+    config.add_cleanup(patch.undo)
+    for name in tuple(os.environ):
+        if name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_")) or name.upper() in {
+            "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
+        }:
+            patch.delenv(name)
+
+    def check_destination(request: httpx.Request) -> None:
+        if request.url.host not in {"127.0.0.1", "::1"}:
+            raise RuntimeError("non-loopback HTTP is disabled in the regression suite")
+
+    synchronous = httpx.HTTPTransport.handle_request
+    asynchronous = httpx.AsyncHTTPTransport.handle_async_request
+
+    def send(transport: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:
+        check_destination(request)
+        return synchronous(transport, request)
+
+    async def send_async(transport: httpx.AsyncHTTPTransport, request: httpx.Request) -> httpx.Response:
+        check_destination(request)
+        return await asynchronous(transport, request)
+
+    patch.setattr(httpx.HTTPTransport, "handle_request", send)
+    patch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", send_async)
 
 
 def _admin_url() -> str:

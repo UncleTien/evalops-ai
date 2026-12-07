@@ -338,19 +338,27 @@ def test_exporting_changes_neither_business_state_nor_the_gate(env):
     env.run(cand)
     assert approve(env, base, scope="t041").status_code == 201
     before = gate(env, "t041", cand).json()
+    assert before["telemetry"]["candidate"]["export"]["overall"] == "NOT_EXPORTED"
     snapshot = lambda e: json.loads(json.dumps([env.sql("SELECT case_id, state, evaluation FROM work_item WHERE experiment_id = :e ORDER BY 1", e=e),
                                                  env.account(e), env.job(e)], default=str))
     state = (snapshot(base), snapshot(cand))
     with StubLangfuse() as stub:
         cfg = tx.load_config(env_for(stub.url))
         for exp in (base, cand):
-            tx.export_pending(env.sessions, UUID(exp), tx.OtlpJsonSink(cfg), cfg, now=T0)
-            tx.confirm(env.sessions, UUID(exp), tx.OtlpJsonSink(cfg), cfg, sleep=lambda s: None)
+            sink = tx.OtlpJsonSink(cfg)
+            expected = remote_view(env, exp)
+            sent = tx.export_pending(env.sessions, UUID(exp), sink, cfg, now=T0)
+            assert sent["submitted"] == len(expected) > 0
+            stub.script.append((200, {"data": expected, "meta": {"cursor": None}}))
+            read_back = tx.confirm(env.sessions, UUID(exp), sink, cfg, sleep=lambda s: None)
+            assert read_back["confirmed"] == len(expected)
     after = gate(env, "t041", cand).json()
     replay = env.client.post(f"/v1/gate-reports/{before['report_id']}/replay", json={}).json()
     assert (snapshot(base), snapshot(cand)) == state
+    assert after["telemetry"]["candidate"]["export"]["overall"] == "CONFIRMED"
     assert after["report_id"] == before["report_id"] and after["report_digest"] == before["report_digest"] and after["verdict"] == "PASS"
-    assert replay["identical"] is True and after["release_eligible"] is False  # mock evidence stays ineligible for release
+    assert replay["identical"] and replay["candidate_evidence_unchanged"] and replay["baseline_evidence_intact"]
+    assert before["release_eligible"] is after["release_eligible"] is False
 
 
 def test_the_planned_synthetic_experiment_has_the_hand_derived_observation_count(env):
