@@ -174,3 +174,14 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Owner acceptance** — On 2026-12-07 ICT the owner accepted T05 conditional on the final checks, and authorized T06 after main CI.
 - **Final checks** — Feature HEAD `8809cfb` matched the remote. CI 47787854535, Security 47787854580 and Evaluation gate 47787854661 succeeded on it. A separate read-only reviewer agent (not the implementing agent, not an external audit) found no Critical or Major issue in destination authorization, DNS pinning, TLS and SNI, address validation, redirect and proxy handling, credential scope, size limits, budget and fencing. Minor notes: a connection failure after `dispatch_started` holds the full reservation (conservative), DNS slot exhaustion is a permanent target error, address classification depends on the Python version. Added a regression test for NAT64, 6to4, mapped, link-local and shared-space addresses.
 - **Status** — T05 DONE. Merged to `main` by fast-forward after the manual merge gate.
+
+## T06 · Keyless LLM gateway
+
+- **Start** — Created `feat/t06-real-llm-gateway` from main `e34f4c6` after main CI succeeded for the accepted T05.
+- **Research** — OpenRouter documentation read through a fetch agent. Documented behavior, assumptions and open verifications are separated in [the research note](docs/research/openrouter_evaluation.md). The fetch agent did not read the structured outputs or model fallback guides. Nothing was verified live.
+- **Implementation** — `llm_gateway.py` (spec, authorization, request builder, strict parser, cost resolution, transport on the T05 egress helpers), prompt assets, price snapshot, migration `0006_t06` (REPORTED, COMPUTED, RECONCILED provenance, immutable `response_meta`), ledger view, report summary, comparison axis, local-only telemetry. ADR-13 records the additive ledger semantics and asks for owner review.
+- **Findings from my own tests** — Reported cost was rounded down for fractional micro-USD. The first test caught it and it now rounds up.
+- **Review** — Separate read-only agent, no Critical or Major. Fixes listed in the acceptance evidence.
+- **Not done** — No live request. The pilot plan, a 6-case synthetic dataset and the exact owner actions are prepared. No key, account or credit exists.
+- **Cost** — USD 0 inference, USD 0 external service.
+- **Status** — T06 BLOCKED (PENDING_USER_ACTION). Not merged. T07 not started.

@@ -108,7 +108,8 @@ class ExperimentRequest(Contract):
 
 
 def render_prompt(template: str, case: Case) -> str:
-    return template.replace("{input}", case.input).replace("{context}", case.context or "")
+    values = {"{input}": case.input, "{context}": case.context or ""}
+    return re.sub(r"\{input\}|\{context\}", lambda match: values[match.group(0)], template)
 
 
 def load_cases(version: DatasetVersion) -> list[Case]:

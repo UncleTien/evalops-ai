@@ -97,3 +97,7 @@ Private local dev, dedicated CI fixture environment, optional private deployment
 | Tests & deploy | pytest, targeted Playwright, GitHub Actions, optional Docker Compose after approval | Local commands first. Docker Compose adds DB setup convenience with path and volumes to maintain. |
 
 Limits include one worker, no guaranteed exact replay for hosted generations, incomplete provider cost visibility, conditional trace completeness, and dataset-size-dependent uncertainty. Load and security outcomes require validation. [Decisions](DECISIONS.md)
+
+## T06 model gateway boundary
+
+A model target is a third target mode (`llm`) beside `mock` and `http`. It reuses the T05 egress layer, the worker dispatch, fencing and recovery, and the budget ledger. Provider-specific code stays in one module. The manifest freezes the prompt snapshot, the price snapshot and the requested model. Attempts store the returned model, finish reason and cost basis in an immutable `response_meta`. Cost provenance extends the ledger additively (REPORTED, COMPUTED, RECONCILED) and keeps unknown cost held at the full reservation. [Design](designs/task-06.md)

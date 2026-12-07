@@ -131,6 +131,10 @@ The T05 target profile pins the adapter and app versions, approved endpoint, JSO
 
 Send the profile to `POST /v1/targets/{target_id}/validate`, then include it as `target` in an existing experiment request. The runner sends at most one JSON POST per case and repeat. Unknown usage and cost remain separate from scoring outcomes. The synthetic localhost evidence remains ineligible for release, and its traces stay local. [Contract, configuration and verification](docs/designs/task-05.md#t05-v1-contract-and-implementation-plan)
 
+### Model gateway (keyless implementation)
+
+The T06 gateway runs a model target through the same worker, scorers and ledger. It pins a versioned prompt snapshot, an operator price snapshot and the requested model. It sends one request per case with fallback and retry disabled, then records the returned model, finish reason, usage and cost with their provenance (provider-reported, computed or unknown). An unknown or ambiguous cost is held at the full reservation. Only the OpenRouter adapter exists, and only loopback fixtures have exercised it. **No live provider request has been made.** A live pilot needs separate approval ([plan](docs/testing/llm_pilot_plan.md), [research](docs/research/openrouter_evaluation.md)).
+
 ### Trace evidence
 
 Each experiment has one trace stored in PostgreSQL in the same transaction as the result it describes, so a crash or rollback cannot leave evidence of work that did not commit. Identifiers derive from business ids, so concurrent cases cannot mix, retries keep their own identity and a repeated write is a no-op. A telemetry failure never changes a score, ledger entry, or job state. Traces carry metadata only (allowlisted keys, secret scan). They contain no prompts, outputs, exception messages, headers, or URLs, and scripted runs are labelled simulated rather than shown as model generations.
@@ -155,11 +159,12 @@ For the database-free subset, use `.venv/bin/python -m pytest -m 'not postgres' 
 
 ## Current limitations
 
-Verified HTTP evidence comes from synthetic localhost applications. The suite exercises TLS hostname, pinned egress and DNS decisions with controlled test doubles. Real external AI application quality, provider pricing, production throughput and automated deployment remain outside the current evidence.
+Verified HTTP evidence comes from synthetic localhost applications. The suite exercises TLS hostname, pinned egress and DNS decisions with controlled test doubles. Model gateway behavior is verified against loopback fixtures written from the documented provider contract, not against a live provider. Real external AI application quality, live provider pricing and cost units, production throughput and automated deployment remain outside the current evidence.
 
 ## Roadmap
 
 - **Observability:** Local traces and the export adapter are verified with keyless tests. Cloud verification covers one metadata-only synthetic run in the dedicated Japan project. Real-inference overhead and provider-metered usage remain unmeasured. See the [controlled integration record](docs/testing/langfuse_integration_plan.md#t042-execution-record).
-- **Planned:** direct model targets, a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
+- **Model gateway:** implemented and keyless-tested. The live pilot is awaiting owner approval.
+- **Planned:** a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
 
 Implementation and evidence are documented in the [evaluation protocol](docs/evaluation/evaluation_protocol.md) and [acceptance criteria](docs/testing/acceptance_criteria.md). Technical research and citations are recorded in the [sources index](docs/research/references.md). See [repository workflow](AGENTS.md#git-và-github) for development conventions.

@@ -40,8 +40,10 @@ _KEY_PREFIX = "EVALOPS_LLM_API_KEY_"
 _MODEL = r"^[a-z0-9][a-z0-9._-]{0,40}/[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$"
 _SAFE_META = re.compile(r"^[A-Za-z0-9_.:/@+=-]{1,100}$")
 # Documented as rejections before generation: no billing is expected. Anything else without usage stays held.
-REJECTED_BEFORE_PROCESSING = {400: "llm_invalid_request", 401: "llm_auth_failed", 402: "llm_insufficient_credits",
-                              403: "llm_forbidden", 404: "llm_invalid_request", 429: "llm_rate_limited"}
+REJECTED_BEFORE_PROCESSING = {401: "llm_auth_failed", 402: "llm_insufficient_credits", 403: "llm_forbidden",
+                              429: "llm_rate_limited"}
+# A 400 or 404 may be relayed from an upstream provider after processing began, so its cost stays unknown.
+TYPED_BUT_COST_UNKNOWN = {400: "llm_invalid_request", 404: "llm_invalid_request"}
 FINISH_ERRORS = {"length": "llm_output_truncated", "content_filter": "llm_content_filtered",
                  "error": "llm_provider_error", "tool_calls": "llm_unexpected_tool_call"}
 
@@ -174,7 +176,9 @@ def _reported_cost_micro(value: object) -> int | None:
 
 
 def _safe(value: object) -> str | None:
-    return value if isinstance(value, str) and _SAFE_META.fullmatch(value) else None
+    if not isinstance(value, str) or _SAFE_META.fullmatch(value) is None or _contains_secret(value, live_secrets()):
+        return None
+    return value
 
 
 def parse_completion(spec: LlmTargetSpec, body: bytes, credential: str) -> tuple[str | None, Usage | None, dict, str | None]:
@@ -267,6 +271,8 @@ class LlmTarget:
                         if response.status_code in REJECTED_BEFORE_PROCESSING:
                             meta["rejected_before_processing"] = True
                             raise HttpTargetError(REJECTED_BEFORE_PROCESSING[response.status_code])
+                        if response.status_code in TYPED_BUT_COST_UNKNOWN:
+                            raise HttpTargetError(TYPED_BUT_COST_UNKNOWN[response.status_code])
                         if status == "3xx":
                             raise HttpTargetError("llm_redirect")
                         if status != "2xx":

@@ -1,6 +1,6 @@
 # T06 · Đánh giá model qua gateway
 
-**PROPOSED**. Pending task authorization.
+**BLOCKED (PENDING_USER_ACTION)**. The owner authorized T06 on 2026-12-07 ICT. The keyless implementation is complete. Live inference is not approved and has not run. See the [pilot plan](../testing/llm_pilot_plan.md).
 
 - **Objective** — One approved direct model adapter. Integrate a second only with research justification.
 - **Requirement IDs** — R-05 R-12 R-18.

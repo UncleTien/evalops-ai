@@ -237,8 +237,8 @@ def test_non_public_resolution_is_refused_without_dispatch(monkeypatch, address)
 
 
 @pytest.mark.parametrize(("status", "error", "rejected"), [
-    (400, "llm_invalid_request", True), (401, "llm_auth_failed", True), (402, "llm_insufficient_credits", True),
-    (403, "llm_forbidden", True), (404, "llm_invalid_request", True), (429, "llm_rate_limited", True),
+    (400, "llm_invalid_request", False), (401, "llm_auth_failed", True), (402, "llm_insufficient_credits", True),
+    (403, "llm_forbidden", True), (404, "llm_invalid_request", False), (429, "llm_rate_limited", True),
     (408, "llm_provider_timeout", False), (500, "llm_provider_error", False), (502, "llm_provider_error", False),
     (503, "llm_provider_error", False), (302, "llm_redirect", False),
 ])
@@ -296,3 +296,15 @@ def test_before_post_fence_runs_after_dns_and_its_error_propagates(monkeypatch):
 
 def test_shared_egress_helpers_are_the_t05_ones():
     assert llm_gateway._resolve is http_target._resolve and llm_gateway._read_body is http_target._read_body
+
+
+def test_a_secret_echoed_in_provider_metadata_is_dropped():
+    _, _, meta, _ = parse_completion(spec(), completion(id=KEY, model="vendor/model-a"), KEY)
+    assert meta["generation_id"] is None and meta["returned_model"] == "vendor/model-a"
+
+
+def test_prompt_rendering_is_single_pass():
+    from evalops.experiments import render_prompt
+    case = Case(id="c", task_type="qa", input="literal {context} text", context="CTX", expected={"answers": ["x"]},
+                split="test", source_family="f")
+    assert render_prompt("{context} | {input}", case) == "CTX | literal {context} text"
