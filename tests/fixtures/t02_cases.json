@@ -1,0 +1,8 @@
+[
+  {"id": "qa-a", "task_type": "qa", "input": "Capital of France?", "expected": {"answers": ["Paris"]}, "split": "test", "source_family": "geo", "metadata": {"provenance": "hand-authored T02 fixture"}},
+  {"id": "qa-b", "task_type": "qa", "input": "Capital of Japan?", "expected": {"answers": ["Tokyo"]}, "split": "test", "source_family": "geo", "metadata": {"provenance": "hand-authored T02 fixture"}},
+  {"id": "qa-c", "task_type": "qa", "input": "Largest planet?", "expected": {"answers": ["Jupiter"]}, "split": "test", "source_family": "science", "metadata": {"provenance": "hand-authored T02 fixture"}},
+  {"id": "qa-d", "task_type": "qa", "input": "Chemical symbol for gold?", "expected": {"answers": ["Au"]}, "split": "test", "source_family": "science", "metadata": {"provenance": "hand-authored T02 fixture"}},
+  {"id": "ext-a", "task_type": "extraction", "input": "Two apples, note: fresh.", "expected": {"value": {"quantity": 2, "note": "fresh"}, "schema": {"type": "object", "required": ["quantity", "note"], "properties": {"quantity": {"type": "integer"}, "note": {"type": ["string", "null"]}}, "additionalProperties": false}, "paths": ["/quantity", "/note"]}, "split": "dev", "source_family": "orders", "metadata": {"provenance": "hand-authored T02 fixture"}},
+  {"id": "ext-b", "task_type": "extraction", "input": "One pear.", "expected": {"value": {"quantity": 1, "note": null}, "schema": {"type": "object", "required": ["quantity", "note"], "properties": {"quantity": {"type": "integer"}, "note": {"type": ["string", "null"]}}, "additionalProperties": false}, "paths": ["/quantity", "/note"]}, "split": "dev", "source_family": "orders", "metadata": {"provenance": "hand-authored T02 fixture"}}
+]

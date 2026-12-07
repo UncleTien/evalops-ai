@@ -72,7 +72,7 @@ def freeze(client, record):
 def test_migration_tables_and_guards_exist(pg):
     engine, _, _ = pg
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001_t01"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_t02"  # head advanced by T02. The T01 revision remains in the chain
         assert connection.scalar(text("SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'dataset_version_guard_%'")) == 2
 
 
