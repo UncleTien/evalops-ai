@@ -14,7 +14,7 @@ EvalOps AI giúp solo developers và AI/release engineers đánh giá model, pro
 | R-05 | PROPOSED | Estimate/rules cho requests, tokens, retries, judge/embedding, atomic concurrent reservations, idempotent settlement và reservation recovery. Cost provenance và unknown. Paid activation theo explicit approval. | T02,T06,T08,T12 |
 | R-06 | PROPOSED | Baseline theo scope và revision có explicit user approval. Append-only approvals, immutable experiment và policy evidence. | T03 |
 | R-07 | PROPOSED | Case-level paired comparison, critical diffs, compatibility và cohort/missing counts. | T03 |
-| R-08 | PROPOSED | Quality Gate as Code, policy version, PASS/FAIL/INCONCLUSIVE, CLI/CI mock chạy keyless, artifact dễ kiểm. | T03 |
+| R-08 | PROPOSED | Quality Gate as Code, policy version, PASS/FAIL/INCONCLUSIVE, CLI/CI mock chạy keyless, artifact dễ kiểm. Platform CI/CD của chính EvalOps AI (GitHub Actions, ADR-11) tách khỏi AI Evaluation CI/CD, xem [CI/CD design](designs/ci_cd_design.md). | T03 |
 | R-09 | PROPOSED | P0-A core report UI và P0-B functional workspace cho import, target/prompt, estimate/run/cancel, review, approvals, compare/gate và export. Descriptive analytics, trace links và UI/CLI parity. | T03,T04,T11,T12 |
 | R-10 | PROPOSED | Trace IDs cho experiment/case/generation/evaluator, Langfuse export/score link và degrade có status. Redact by default. | T04 |
 | R-11 | PROPOSED | External HTTP adapter cho endpoint được phép, typed mappings, auth secret references, timeout, connection validation, normalized errors và restricted egress. | T05 |

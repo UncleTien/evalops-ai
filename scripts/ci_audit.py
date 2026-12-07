@@ -30,6 +30,9 @@ for dep in vulnerable:
     print(f"VULNERABLE {dep['name']} {dep['version']}: {[v['id'] for v in dep['vulns']]}")
 if vulnerable:
     sys.exit(1)
+if skipped:
+    print(f"SCANNER_ERROR: {len(skipped)} packages were not audited: {[d['name'] for d in skipped]}")
+    sys.exit(2)
 if done.returncode:
     print(f"SCANNER_ERROR: pip-audit exit {done.returncode} without findings")
     sys.exit(2)

@@ -30,3 +30,19 @@ Every test result names suite/test ID, mode (doc, mock, local integration, remot
 ## Independent full-system acceptance
 
 T13 runs after P0-B. Verify the independent oracle for dataset validation, scorer, aggregation, denominator and missing/error states. Run full PostgreSQL integration, UI and CLI E2E, baseline/gate replay, controlled failure and security verification, clean data/migration integrity and both offline trace correlation and actual Langfuse integration. Exercise live evidence through the approved B pilot, and run EvalBench only when approved independently. Record performance setup, job mix, latency, throughput, CPU/memory and DB footprint, plus material limitations. The [final matrix](acceptance_criteria.md#final-acceptance-disposition) requires actual evidence and owner acceptance. T14 independently repeats clean setup and demo steps. P1/P2 may be validated later.
+
+
+## T03 CI and gate verification
+
+| Test | Assert | Evidence |
+|---|---|---|
+| GATE-01 | Rule truth table, boundaries, precedence, invalid policies | `tests/test_t03_gates.py` (hand-made evidence) |
+| GATE-02 | Replay, idempotent evaluation, policy versioning | `tests/test_t03_release.py` |
+| BASE-01 | No self-approval, explicit actor and confirmation, only complete experiments | `tests/test_t03_release.py` |
+| BASE-02 | Concurrent promotion has one winner, history and supersession keep old verdicts, append-only at the database | `tests/test_t03_release.py` |
+| CMP-01 / CMP-02 | Controlled mismatches rejected, declared axes allowed only by policy, missing metric is INCONCLUSIVE | `tests/test_t03_gates.py`, `tests/test_t03_release.py` |
+| CI-01 | CLI exit codes 0/10/20/30 on a real database | `tests/test_t03_cli.py` |
+| CI-02 | Workflow configuration policy (pinned SHAs, permissions, triggers, no skips, no paid services) | `tests/test_t03_workflows.py`. Static only. |
+| CI-03 | GitHub-executed runs for CI, security and evaluation gate | Recorded in the [acceptance evidence](acceptance_criteria.md#t03-execution-evidence) with run ids |
+
+Local pass, workflow configuration validated, workflow executed and workflow passed are reported separately.

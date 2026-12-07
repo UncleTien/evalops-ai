@@ -294,3 +294,32 @@ def test_invalid_policies_are_rejected(mutation):
 def test_release_policy_needs_a_named_approver():
     ok = policy(kind="release", approved_by="the-user")
     assert ok.kind == "release" and ok.approved_by == "the-user"
+
+
+LEAN = [{"id": "pass-rate", "type": "min_quality_pass_rate", "metric": "exact-match", "threshold": 0.75},
+        {"id": "no-regress", "type": "max_regressed_cases", "metric": "exact-match", "max": 0},
+        {"id": "critical", "type": "no_critical_regression"}]
+
+
+def test_partial_candidate_cannot_pass_even_with_a_policy_without_coverage_rules():
+    """Regression for a review finding: only the valid cases were scored, so a half-missing run passed."""
+    candidate = evidence({"qa-a": "PASS", "qa-b": "MISSING", "qa-c": "MISSING", "qa-d": "MISSING"})
+    candidate["job"]["completion"] = "PARTIAL"
+    report = gate(candidate, policy(LEAN))
+    assert report["verdict"] == "INCONCLUSIVE" and report["missing_evidence"]["candidate_completion"] == "PARTIAL"
+
+
+def test_a_case_without_any_candidate_result_is_missing_evidence_not_ignored():
+    candidate = evidence({"qa-b": "PASS", "qa-c": "PASS", "qa-d": "PASS"})  # the critical qa-a has no row at all
+    report = gate(candidate, policy(LEAN))
+    assert report["verdict"] == "INCONCLUSIVE"
+    assert report["missing_evidence"]["metrics_with_cases_lacking_a_result"] == ["exact-match"]
+
+
+def test_html_escapes_every_dynamic_value():
+    from evalops.report_html import render
+    report = gate(evidence(BASE))
+    report["baseline"]["actor"] = "<script>alert(1)</script>"
+    report["rules"][1]["actual"] = {"x": "<img src=x onerror=alert(1)>"}
+    html = render(report)
+    assert "<script>" not in html and "<img src=x" not in html and "&lt;script&gt;" in html

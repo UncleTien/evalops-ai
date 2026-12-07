@@ -4,7 +4,11 @@
 
 EvalOps AI là dự án portfolio AI Engineering về câu hỏi phát hành cụ thể: candidate có giữ được chất lượng baseline trên cùng benchmark và trong giới hạn lỗi, latency, cost đã chấp nhận? Nền tảng dự kiến đánh giá trực tiếp LLM và ứng dụng AI, liên kết case lỗi với evidence, đồng thời xuất verdict có thể chạy lại trong CI.
 
-**Trạng thái ngày 2026-12-07:** T00 DONE. T01 DONE (user acceptance, 2026-12-07) và cung cấp dataset registry và deterministic evaluation API cho Engine Verification Suite. Official EvalBench, target execution và release pipeline thuộc các checkpoint sau.
+**Trạng thái ngày 2026-12-07:** T00, T01 và T02 DONE (user acceptance). T03 (baseline registry, regression engine, quality gate, CI/CD) WAITING_CONFIRMATION. Official EvalBench, target thật và Langfuse thuộc các checkpoint sau.
+
+![CI](https://github.com/UncleTien/evalops-ai/actions/workflows/ci.yml/badge.svg) ![Security](https://github.com/UncleTien/evalops-ai/actions/workflows/security.yml/badge.svg) ![Evaluation gate](https://github.com/UncleTien/evalops-ai/actions/workflows/evaluation-gate.yml/badge.svg)
+
+Badge lấy trạng thái thật từ GitHub Actions. Repository Private nên badge chỉ hiển thị khi đã đăng nhập GitHub.
 
 ## Thiết kế đề xuất
 
@@ -73,6 +77,22 @@ Scenario kinds: `correct`, `incorrect`, `fixed`, `invalid_json`, `schema_violati
 Job state: `QUEUED → RUNNING → COMPLETED | FAILED | INTERRUPTED`, `RUNNING → CANCEL_REQUESTED → CANCELLED | INTERRUPTED`, `QUEUED → CANCELLED`. `COMPLETED` có `completion` `COMPLETE` hoặc `PARTIAL` (budget cạn). `INTERRUPTED` nghĩa là còn dispatch mơ hồ không thể chứng minh, không gửi lại tự động.
 
 
+### T03: baseline, regression và release gate
+
+Hai pipeline khác nhau: **Platform CI/CD** kiểm tra mã nguồn EvalOps AI, **AI Evaluation CI/CD** dùng EvalOps AI làm cổng release cho ứng dụng AI. Chi tiết, branch protection và lộ trình: [CI/CD design](docs/designs/ci_cd_design.md).
+
+| API | Contract |
+|---|---|
+| `POST /v1/gate-policies`, `GET /v1/gate-policies/{key}/{version}` | Đăng ký policy JSON có version, bất biến. `kind` là `fixture` (dữ liệu test) hoặc `release` (cần `approved_by` do người dùng cung cấp). Dự án không tự chọn ngưỡng production. |
+| `POST /v1/baselines`, `GET /v1/baselines/{scope}`, `GET /v1/baseline-approvals/{id}` | Approval append-only: cần `actor`, `reason`, `purpose`, `expected_predecessor_id` và `confirm: "approve-baseline"`. Chỉ experiment COMPLETED/COMPLETE mới được duyệt. Không bao giờ tự động duyệt. Race trả 409 `predecessor_conflict`. |
+| `POST /v1/comparisons` | So sánh theo case và kiểm tra compatibility, không ghi dữ liệu. |
+| `POST /v1/gates/evaluate` | `scope_key` hoặc `baseline_approval_id`, `candidate_experiment_id`, `policy_key`, `policy_version`. Trả report có `verdict`, `exit_code`, từng rule với expected/actual, reasons, missing evidence. Cùng đầu vào trả lại report cũ. Cặp không tương thích trả 409 `incompatible_comparison`. Chưa có baseline trả INCONCLUSIVE. |
+| `GET /v1/gate-reports/{id}`, `POST .../replay`, `GET .../view` | Đọc, tính lại từ evidence bất biến, và xem HTML. |
+
+CLI (`python -m evalops.cli`, JSON trên stdout): `dataset load`, `policy register`, `experiment run`, `baseline approve`, `gate evaluate --json-out --html-out`, `gate replay`. Exit code: **0 PASS, 10 FAIL, 20 INCONCLUSIVE, 30 cấu hình sai, so sánh bị từ chối hoặc lỗi hệ thống**. Chỉ 0 là release gate thành công. PASS với policy `fixture` trên evidence mock luôn có `release_eligible: false` kèm lý do.
+
+Chạy cổng keyless local giống CI: `.venv/bin/python scripts/ci_release_gate.py setup --out /tmp/gate && .venv/bin/python scripts/ci_release_gate.py gate pass --out /tmp/gate`. Lint: `.venv/bin/ruff check .`.
+
 ### Chạy test
 
 Test dùng **database PostgreSQL mới, trống, tên bắt đầu bằng `evalops_test`**. Suite T02 tự tạo và xóa database `evalops_test_t02_*` trên server của `EVALOPS_DATABASE_URL` (cần quyền CREATE DATABASE, container dev đã có). Suite T01 cần `EVALOPS_TEST_DATABASE_URL` trỏ tới database trống mới, tạo bằng script.
@@ -84,7 +104,7 @@ export EVALOPS_TEST_DATABASE_URL=$(.venv/bin/python scripts/new_test_db.py)
 .venv/bin/python -m pytest -q
 ```
 
-Mỗi lần chạy full suite cần database test trống mới. [Fixture provenance và oracle](tests/fixtures/README.md)
+Mỗi lần chạy full suite cần database test trống mới. CI chạy cùng lệnh với PostgreSQL service tạm thời. [Fixture provenance và oracle](tests/fixtures/README.md)
 
 
 ## Git workflow

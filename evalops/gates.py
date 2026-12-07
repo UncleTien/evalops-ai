@@ -218,13 +218,19 @@ def _required_evidence(policy: GatePolicy, comparison: dict, candidate: dict) ->
     missing = [m for m in policy.required_metrics if not comparison["metrics"][m]["comparable"]]
     unavailable = [m for m in policy.required_metrics if comparison["metrics"][m]["comparable"]
                    and not comparison["metrics"][m]["candidate"]["eligible"]]
-    state = candidate["job"]["state"]
+    unmatched = [m for m in policy.required_metrics if comparison["metrics"][m]["comparable"]
+                 and comparison["metrics"][m]["counts"]["unmatched"]]
+    state, completion = candidate["job"]["state"], candidate["job"]["completion"]
+    # A budget-exhausted run is COMPLETED but PARTIAL: its unfunded cases are not evidence, whatever the other rules say.
     problems = {"metrics_not_run": missing, "metrics_without_eligible_cases": unavailable,
-                "candidate_job_state": None if state == "COMPLETED" else state}
-    ok = not missing and not unavailable and state == "COMPLETED"
+                "metrics_with_cases_lacking_a_result": unmatched,
+                "candidate_job_state": None if state == "COMPLETED" else state,
+                "candidate_completion": None if completion == "COMPLETE" else completion}
+    ok = not missing and not unavailable and not unmatched and state == "COMPLETED" and completion == "COMPLETE"
     return {"rule_id": "required-evidence", "type": "required_evidence", "metric": None,
             "status": "PASS" if ok else "INCONCLUSIVE", "reason_code": "evidence_present" if ok else "evidence_missing",
-            "expected": {"required_metrics": policy.required_metrics, "candidate_job_state": "COMPLETED"},
+            "expected": {"required_metrics": policy.required_metrics, "candidate_job_state": "COMPLETED",
+                         "candidate_completion": "COMPLETE"},
             "actual": problems}
 
 
@@ -247,7 +253,8 @@ def evaluate_gate(baseline: dict, candidate: dict, policy: GatePolicy, *, baseli
     report = {
         "gate_version": GATE_VERSION, "baseline": baseline_meta, "candidate": {
             "experiment_id": candidate["experiment_id"], "manifest_checksum": candidate["manifest_checksum"],
-            "evidence_digest": candidate["evidence_digest"], "job": candidate["job"]},
+            "evidence_digest": candidate["evidence_digest"], "job": candidate["job"],
+            "evidence_class": candidate["evidence_class"]},
         **base, "compatibility": compat,
     }
     if not compat["compatible"]:

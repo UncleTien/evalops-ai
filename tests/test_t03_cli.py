@@ -73,7 +73,7 @@ def test_cli_error_exit_codes(cli_env, tmp_path):
     assert done.returncode == 30 and json.loads(done.stdout)["error"]["code"] == "confirmation_required"
     done = run(cli_env, "gate", "evaluate", "--scope", "none", "--candidate", "00000000-0000-0000-0000-000000000000",
                "--policy-key", "ci-fixture", "--policy-version", "1")
-    assert done.returncode == 20 and json.loads(done.stdout)["reasons"] == ["baseline_missing"]  # no approval is not an error
+    assert done.returncode == 30 and json.loads(done.stdout)["error"]["code"] == "experiment_not_found"  # a typo is an error, not INCONCLUSIVE
     done = run(cli_env, "gate", "evaluate", "--scope", "none", "--candidate", "00000000-0000-0000-0000-000000000000",
                "--policy-key", "ci-fixture", "--policy-version", "99")
     assert done.returncode == 30 and json.loads(done.stdout)["error"]["code"] == "policy_not_found"

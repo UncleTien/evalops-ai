@@ -271,3 +271,39 @@ def test_gate_requests_and_reports_are_validated_and_free_of_secrets(env, t03):
         assert secret not in text and secret not in html
     assert '"output"' not in text  # target output text never enters the gate evidence
     assert env.client.get("/v1/gate-reports/" + str(uuid4())).status_code == 404
+
+
+def test_concurrent_identical_gate_evaluations_return_one_report(env, t03):
+    base, cand = run(env, t03), run(env, t03)
+    approve(env, base, scope="idem")
+    results, errors = threads(6, lambda _: evaluate(env, "idem", cand))
+    assert not errors
+    assert sorted(r.status_code for r in results) == [200] * 5 + [201]
+    assert len({r.json()["report_id"] for r in results}) == 1
+
+
+def test_unknown_candidate_is_an_error_even_without_a_baseline(env, t03):
+    assert evaluate(env, "no-such-scope", str(uuid4())).status_code == 404
+
+
+def test_replay_survives_a_software_version_change(env, t03, monkeypatch):
+    base, cand = run(env, t03), run(env, t03)
+    approve(env, base, scope="upgrade")
+    report = evaluate(env, "upgrade", cand).json()
+    from evalops import release
+    monkeypatch.setattr(release, "SOFTWARE_VERSION", "9.9.9")
+    replay = env.client.post(f"/v1/gate-reports/{report['report_id']}/replay", json={}).json()
+    assert replay["identical"] and replay["candidate_evidence_unchanged"] and replay["software_version_changed"] is True
+
+
+def test_lean_policy_does_not_pass_a_partial_candidate_through_the_api(env, t03):
+    lean = {**POLICY, "policy_key": "lean", "required_metrics": ["exact-match"], "rules": [
+        {"id": "pass-rate", "type": "min_quality_pass_rate", "metric": "exact-match", "threshold": 0.75},
+        {"id": "no-regress", "type": "max_regressed_cases", "metric": "exact-match", "max": 0},
+        {"id": "critical", "type": "no_critical_regression"}]}
+    assert env.client.post("/v1/gate-policies", json=lean).status_code == 201
+    base = run(env, t03)
+    approve(env, base, scope="lean")
+    partial = run(env, t03, {"default": [{"kind": "missing_usage"}]}, cap=330)
+    report = evaluate(env, "lean", partial, key="lean").json()
+    assert (report["verdict"], report["exit_code"]) == ("INCONCLUSIVE", 20)

@@ -165,6 +165,7 @@ def evaluate_candidate(session: Session, *, scope_key: str | None, approval_id: 
                        policy_key: str, policy_version: int) -> tuple[dict, bool]:
     """Returns (report, created). A scope without any approval is INCONCLUSIVE and nothing is persisted."""
     policy_row, policy = load_policy(session, policy_key, policy_version)
+    candidate = build_evidence(session, candidate_id)  # an unknown or unfinished candidate is an error, never INCONCLUSIVE
     if approval_id is not None:
         approval = session.get(BaselineApproval, approval_id)
         if approval is None:
@@ -175,12 +176,13 @@ def evaluate_candidate(session: Session, *, scope_key: str | None, approval_id: 
         return {"gate_version": "1", "verdict": "INCONCLUSIVE", "exit_code": EXIT_CODES["INCONCLUSIVE"], "rejected": False,
                 "persisted": False, "release_eligible": False, "reasons": ["baseline_missing"], "scope_key": scope_key,
                 "policy_checksum": policy_row.checksum, "rules": []}, False
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 3))"),
+                    {"k": f"gate:{approval.id}:{candidate_id}:{policy_row.id}"})
     existing = session.scalar(select(GateReport).where(
         GateReport.baseline_approval_id == approval.id, GateReport.candidate_experiment_id == candidate_id,
         GateReport.policy_id == policy_row.id))
     if existing is not None:
         return report_view(session, existing), False
-    candidate = build_evidence(session, candidate_id)
     try:
         report = evaluate_gate(approval.evidence, candidate, policy, baseline_meta=approval_meta(approval))
     except ValueError as error:
@@ -209,6 +211,11 @@ def report_view(session: Session, row: GateReport) -> dict:
             "current_baseline_id": str(current.id)}
 
 
+def _stable(evidence: dict) -> str:
+    """Evidence digest without the builder version, so a software upgrade does not make old reports unreplayable."""
+    return digest({k: v for k, v in evidence.items() if k not in ("evidence_digest", "built_by")})
+
+
 def replay(session: Session, report_id: UUID) -> dict:
     """Recompute the verdict from the stored immutable inputs and compare with what was recorded."""
     row = session.get(GateReport, report_id)
@@ -218,11 +225,13 @@ def replay(session: Session, report_id: UUID) -> dict:
     _, policy = load_policy(session, row.report["policy"]["policy_key"], row.report["policy"]["version"])
     again = evaluate_gate(approval.evidence, row.candidate_evidence, policy, baseline_meta=approval_meta(approval))
     live = build_evidence(session, row.candidate_experiment_id)
+    recorded = _fingerprint(row.report)
     return {
         "report_id": str(row.id), "recorded_verdict": row.verdict, "replayed_verdict": again["verdict"],
         "recorded_digest": row.report_digest, "replayed_digest": report_digest(_fingerprint(again)),
-        "identical": report_digest(_fingerprint(again)) == row.report_digest,
-        "candidate_evidence_unchanged": live["evidence_digest"] == row.candidate_evidence["evidence_digest"],
+        "identical": report_digest(_fingerprint(again)) == row.report_digest == report_digest(_fingerprint(recorded)),
+        "candidate_evidence_unchanged": _stable(live) == _stable(row.candidate_evidence),
+        "software_version_changed": live["built_by"] != row.candidate_evidence["built_by"],
         "baseline_evidence_intact": digest({k: v for k, v in approval.evidence.items() if k != "evidence_digest"})
         == approval.evidence_digest,
         "policy_checksum": again["policy_checksum"],

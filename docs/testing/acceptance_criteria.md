@@ -76,3 +76,25 @@ Exact commands are in the [worklog](../../worklog.md). Review: [T02 technical re
 - `completion=COMPLETE` describes work items. Unresolved holds are reported separately as `unreconciled_holds`.
 - One worker process is the supported topology. Lease expiry in tests is simulated by setting the lease time in SQL.
 - Mock prices are synthetic. PostgreSQL 16.15 was used, not 16.9. The T01 migration-head assertion was updated to `0002_t02`.
+
+
+## T03 execution evidence
+
+**Local** (PostgreSQL 16.15 in Docker, Python 3.13): 231 passed, 0 failed, 0 skipped, 0 not run (74 T01, 73 T02, 84 T03: 53 pure gate and regression, 18 PostgreSQL release and API, 2 CLI and harness, 11 workflow policy). Ruff clean, `alembic check` clean, line coverage 87.6% measured with no threshold (the CLI runs in subprocesses and is not counted).
+
+**GitHub Actions** (executed, not only validated): run ids and results are listed in the worklog and the final report. First push `42a7800`: CI 47746317024, Security 47746317043 and Evaluation gate 47746317113 all concluded `success`, with 224/224 tests, PostgreSQL 16.15, head `0003_t03`, 0 skipped, gitleaks and pip-audit clean (26 packages) and artifacts present. Runs for the review-fix commit are recorded below.
+
+| AC | Expected | Actual T03 evidence | Status |
+|---|---|---|---|
+| A06 baseline | A green run cannot self-approve. Approval pins the immutable experiment and scope. Actor and predecessor history remain after supersession. A race fails cleanly | No code path approves without the explicit request and confirmation phrase. Evidence snapshot and manifest checksum pinned. Revision 2 keeps revision 1 and old reports are flagged superseded. 6 concurrent promotions give one 201 and five 409. Direct SQL cannot update, delete, fork or skip revisions, or approve an unfinished experiment | PASS for T03 |
+| A07 comparison | Critical case and recovered or still-failing ids visible. Checksum, scorer or mode mismatch rejected. Missing pairs carry coverage. Targets differ only by declared axes | Hand-made evidence covers every pair class, critical ids, eight controlled mismatches (rejected, exit 30), axis rules, partial and missing-row candidates | PASS for T03 |
+| A08 gate | Exact thresholds and reasons replay. PASS 0, FAIL 10, INCONCLUSIVE 20, error 30. Known fail beats incomplete checks. Missing baseline or data without failure gives nonzero INCONCLUSIVE. Keyless CI uploads sanitized JSON and blocks nonzero | Boundary tests at 0.75 and decimal drops, reducer truth table, replay identical, real CLI exit codes, GitHub gate run proved 0, 10 and 20 and uploaded JSON and HTML | PASS for T03 |
+| A09 report | Machine and human reports agree. Trace link after T04 | HTML rendered from the same dict as the JSON, parity of verdict, rule and case ids, escaping test. Trace link shown as unavailable (T04) | PASS for the T03 subset |
+| A03 / A18 subset | Mock only, secrets absent, no paid call | No model or network, ephemeral CI credentials and masked token, artifact leak check and report secret test | PASS for T03 subset |
+
+### Known limitations (T03)
+
+- Internal review only, not an external audit. Branch protection could not be enabled on the current plan. Branch required checks are therefore not enforced by GitHub.
+- All evidence is mock. `release_eligible` is always false in T03, and a `release` policy's `approved_by` is self-declared by the operator token holder because no release-policy approval flow exists yet.
+- Gate supports one repeat. Operational settings (attempts, timeout, concurrency, price table) differ without blocking and are listed as informational. Statistics beyond counts and deltas belong to T07.
+- The CI artifact leak check searches only for the token, database URL and password strings. The gitleaks action also uploads its own SARIF artifact with its default retention. Action SHAs were taken from the repositories' tag refs at the time of writing.

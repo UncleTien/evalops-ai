@@ -1,6 +1,6 @@
 # T03 · Cổng release và CI từ mock
 
-**PROPOSED design** pending review. It covers Baseline approvals, paired report, gate CLI/CI, report view. [Requirements](../requirements/task-03.md)
+**Authorized design**, implemented in T03. The refinements below record the exact behavior. It covers Baseline approvals, paired report, gate CLI/CI, report view. [Requirements](../requirements/task-03.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,10 @@ Approve T03 and ADR-03 rules. User separately authorizes mock baseline used in U
 ## T00.1 refinement
 
 Mount shared report evidence views and baseline/gate controls according to [UI design](ui_ux_design.md).
+
+## T03 implementation refinements
+
+- **Modules** — `regression.py` and `gates.py` are pure (no database, clock or randomness). `release.py` is the shared service for the API and the CLI. `release_models.py` and migration `0003_t03` hold append-only tables with triggers. `cli.py`, `report_html.py` and the T03 routes in `api.py` are thin adapters. Aggregates reuse the T01 `aggregate`.
+- **Evidence snapshot** — canonical JSON built once from a finished experiment: manifest checksum, dataset identity, case digests and critical flags, scoring versions, controls, axes, per-case per-metric results, cost and job state, with a digest. Target output text is never copied into it.
+- **Idempotency** — one report per (baseline approval, candidate, policy). Re-evaluation returns the stored report.
+- **Test oracle** — gate tests use hand-written evidence and hand-worked verdicts, not output from the production snapshot builder.

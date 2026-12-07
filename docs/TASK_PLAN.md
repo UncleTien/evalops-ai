@@ -1,6 +1,6 @@
 # Project task plan
 
-Dependency-based, no calendar deadlines. T00 is DONE following explicit user acceptance in the T01 authorization message. T01 is DONE following explicit user acceptance in the T02 authorization message (2026-12-07 ICT). T02 is DONE following explicit user acceptance in the T03 authorization message (2026-12-07 ICT). T02–T14 remain NOT_STARTED and gated by owner approval. T10/T11 are optional P2. Allowed statuses PROPOSED, NOT_STARTED, READY, IN_PROGRESS, BLOCKED, WAITING_CONFIRMATION, DONE. DONE requires verified evidence and user acceptance.
+Dependency-based, no calendar deadlines. T00 is DONE following explicit user acceptance in the T01 authorization message. T01 is DONE following explicit user acceptance in the T02 authorization message (2026-12-07 ICT). T02 is DONE following explicit user acceptance in the T03 authorization message (2026-12-07 ICT). T03 is WAITING_CONFIRMATION after implementation, review and GitHub Actions verification. T02–T14 remain NOT_STARTED and gated by owner approval. T10/T11 are optional P2. Allowed statuses PROPOSED, NOT_STARTED, READY, IN_PROGRESS, BLOCKED, WAITING_CONFIRMATION, DONE. DONE requires verified evidence and user acceptance.
 
 | Task ID | Task Name | Objective | Dependencies | Deliverables and detailed plan | Priority | Status |
 |---|---|---|---|---|---|---|
@@ -8,7 +8,7 @@ Dependency-based, no calendar deadlines. T00 is DONE following explicit user acc
 | T01 | Freeze và kiểm chứng dataset | Import, frozen fixture, scorer deterministic | T00 | [Requirements](requirements/task-01.md) · [Design](designs/task-01.md) | P0-A | DONE |
 | T02 | Thực thi mock có ledger | Keyless runner, job state và budget ledger | T01 | [Requirements](requirements/task-02.md) · [Design](designs/task-02.md) | P0-A | DONE |
 | T03 | Cổng release và CI từ mock | Baseline approvals, paired report, gate CLI/CI, report view | T02 | [Requirements](requirements/task-03.md) · [Design](designs/task-03.md) | P0-A | DONE |
-| T04 | Theo dõi trace từ report | Keyless Core Engine UAT, trace correlation và Langfuse integration | T03 | [Requirements](requirements/task-04.md) · [Design](designs/task-04.md) | P0-A | NOT_STARTED |
+| T04 | Theo dõi trace từ report | Keyless Core Engine UAT, trace correlation và Langfuse integration | T03 | [Requirements](requirements/task-04.md) · [Design](designs/task-04.md) | P0-A | WAITING_CONFIRMATION |
 | T05 | Đánh giá application qua HTTP | Restricted black-box HTTP adapter | T04 | [Requirements](requirements/task-05.md) · [Design](designs/task-05.md) | P0-B | NOT_STARTED |
 | T06 | Đánh giá model qua gateway | One approved direct model adapter. Integrate a second only with research justification | T04 | [Requirements](requirements/task-06.md) · [Design](designs/task-06.md) | P0-B | NOT_STARTED |
 | T07 | Đo stability và paired uncertainty | Repeated mock runs, paired inference và stability report | T12 | [Requirements](requirements/task-07.md) · [Design](designs/task-07.md) | P1 | NOT_STARTED |

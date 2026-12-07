@@ -40,7 +40,8 @@ def render(report: dict) -> str:
         ("policy checksum", report.get("policy_checksum")), ("baseline approval", baseline.get("approval_id")),
         ("baseline purpose", baseline.get("purpose")), ("baseline actor", baseline.get("actor")),
         ("candidate experiment", candidate.get("experiment_id")), ("reasons", ", ".join(report.get("reasons", []))),
-        ("trace link", "unavailable until T04"), ("evidence class", "mock-simulated: workflow evidence, not model quality")))
+        ("trace link", "unavailable until T04"), ("evidence class", candidate.get("evidence_class", "unknown")
+                           + (": workflow evidence, not model quality" if candidate.get("evidence_class") == "mock-simulated" else ""))))
     return (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>EvalOps gate report</title>"
         "<style>body{font-family:system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;margin:1rem 0}"

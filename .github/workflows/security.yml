@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: ["feat/**", "fix/**", "docs/**"]
+    branches: [main, "feat/**", "fix/**", "docs/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
