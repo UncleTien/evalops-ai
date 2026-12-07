@@ -55,3 +55,12 @@ Nếu workflow bắt buộc fail hoặc không xác minh được thì không me
 - Trước mọi lệnh Git có thể ghi đè working tree (`checkout <path>`, `restore`, `reset --hard`, `clean`, `stash drop`, `rebase`), chạy `git status` và `git diff --stat`. Nếu có thay đổi chưa commit, commit chúng, hoặc sao lưu bản patch/file vào scratchpad và xác minh bản sao, trước khi tiếp tục.
 - Không dùng `git checkout`/`git restore` để hoàn tác thử nghiệm (ví dụ mutation test). Làm việc trên bản sao ngoài repository hoặc dùng patch có thể đảo ngược, rồi so sánh bằng `diff` với bản sao lưu.
 - Chuyển nhánh bằng `git switch` chỉ khi working tree sạch. Ghi sự cố mất dữ liệu vào worklog bằng entry đính chính. (Sự cố T02: một lệnh checkout làm mất sửa chưa commit của `worker.py`, đã khôi phục từ bản sao.)
+
+## Quy tắc tài liệu và nhất quán
+
+- README là tài liệu giới thiệu sản phẩm, không phải nhật ký nghiên cứu. README chỉ mô tả chức năng đã có evidence trên đúng nhánh đó. Không đưa repository tham khảo vào định vị sản phẩm. Nguồn nghiên cứu và attribution nằm trong `docs/research`. Không đưa đường dẫn tuyệt đối của máy vào README.
+- Tài liệu hướng ra ngoài phải phản ánh evidence triển khai thực tế. Không tự đánh dấu task DONE, chỉ user nghiệm thu.
+- Trước mỗi báo cáo hoàn thành task, đối chiếu `docs/TASK_PLAN.md`, `handoff.md`, `worklog.md` và `docs/testing/acceptance_criteria.md`, rồi chạy `python scripts/check_docs.py` (cũng chạy trong CI). Kiểm tra nhất quán trước khi commit và push.
+- `main` chỉ phản ánh milestone đã nghiệm thu. Nhánh feature phản ánh trạng thái phát triển. Không sao chép handoff, worklog hoặc trạng thái task đang phát triển sang `main`, và không đưa claim chưa nghiệm thu vào README của `main`.
+- Cập nhật `main` khi chỉ có tài liệu đã duyệt bằng git worktree riêng, không chuyển nhánh trong workspace đang có thay đổi. Sau đó merge `main` vào nhánh feature.
+- Sai lệch tài liệu được sửa bằng entry đính chính trong worklog, không sửa lịch sử.

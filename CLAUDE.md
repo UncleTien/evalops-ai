@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project state and process
 
-EvalOps AI is a solo LLM evaluation / observability / release-reliability project that is **doc-driven and task-gated**. See the [handoff](handoff.md) for active work and the [README](README.md) for the verified product snapshot.
+EvalOps AI is a solo LLM evaluation / observability / release-reliability project that is **doc-driven and task-gated**. T01 to T03 are DONE (dataset registry and deterministic evaluation, mock runner with job queue and budget ledger, baseline registry with regression engine and release gates plus CI). T04 (observability) is in development and not accepted: on its feature branch it adds local trace evidence and an optional Langfuse exporter (see the T04 modules below). On `main` it does not exist yet. T05–T14 are NOT_STARTED and each needs its own explicit user authorization. `main` holds only accepted milestones, so read it as the accepted state and read the feature branch for development state. See the [handoff](handoff.md) for active work and the [README](README.md) for the verified product snapshot.
 
 - When resuming, read [handoff.md](handoff.md) (current state), [docs/TASK_PLAN.md](docs/TASK_PLAN.md), the latest [worklog.md](worklog.md) entry (append-only; fix history with correction entries), [docs/DECISIONS.md](docs/DECISIONS.md), then `docs/requirements/task-XX.md` and `docs/designs/task-XX.md` for the active task. Report any mismatch between files, Git and docs before continuing.
 - Finishing a task means updating docs (handoff, worklog, task status, ADR/BRD/design/README as relevant), setting `WAITING_CONFIRMATION`, and stopping. Only the user marks DONE. Never claim Human Review, benchmarks or tests that were not actually run.
@@ -33,9 +33,9 @@ export EVALOPS_TEST_DATABASE_URL=$(.venv/bin/python scripts/new_test_db.py)   # 
 .venv/bin/python -m pytest tests/test_t02_runner.py::test_name -q   # single test
 ```
 
-Never run `docker compose down -v`: it deletes the dev data volume. The postgres-marked T01 tests need a **fresh, empty database whose name starts with `evalops_test`**, and a new one for each full run. Run `.venv/bin/ruff check .` for lint.
+Never run `docker compose down -v`: it deletes the dev data volume. The postgres-marked T01 tests need a **fresh, empty database whose name starts with `evalops_test`**, and a new one for each full run. Ruff is the linter (`.venv/bin/ruff check .`), no formatter is enforced.
 
-## Architecture (T01 and T02)
+## Architecture (T01 to T03)
 
 The `evalops/` package layers upward. T01 modules:
 
@@ -51,6 +51,19 @@ T02 modules (mock execution, keyless, USD 0 actual cost):
 - [targets.py](evalops/targets.py) target contract and the deterministic `ScriptedMock` (no network). [experiments.py](evalops/experiments.py) builds manifests, creates experiments idempotently, cancels and builds the evidence report. [worker.py](evalops/worker.py) claims jobs with fenced leases, reserves budget with the dispatch intent, settles atomically and recovers only provably unsent work. Lock order is job, then work item or attempt, then budget account.
 - The runner reuses the T01 `evaluate` and `aggregate`. Do not add a second scoring path. Mock outputs are `mock-simulated` evidence, never model quality.
 
+T03 modules (baselines, comparison, gates, CLI):
+
+- [regression.py](evalops/regression.py) and [gates.py](evalops/gates.py) are pure: compatibility checks, case-level pairing, versioned JSON gate policies and the verdict reducer (any FAIL gives FAIL, else any INCONCLUSIVE gives INCONCLUSIVE, else PASS). [release.py](evalops/release.py) is the shared service for the API and CLI: evidence snapshots, append-only baseline approvals (explicit actor, confirmation phrase and expected predecessor), gate reports and replay. [cli.py](evalops/cli.py) exits 0 PASS, 10 FAIL, 20 INCONCLUSIVE, 30 invalid configuration, rejected comparison or system error. Only 0 is a successful gate.
+T04 modules (feature branch only until accepted): [telemetry.py](evalops/telemetry.py) and [instrument.py](evalops/instrument.py) record local trace evidence (`observation` table) in the same transaction as the business change, with an allowlist and secret scan and no prompt or output text. [telemetry_export.py](evalops/telemetry_export.py) exports closed observations as OTLP/HTTP JSON with SUBMITTED versus CONFIRMED status and an egress guard. Telemetry failure must never change a business outcome. Nothing is sent anywhere unless `EVALOPS_LANGFUSE_*` is configured and `EVALOPS_TELEMETRY_EGRESS_APPROVED=true` for a non-loopback host.
+- CI lives in `.github/workflows` (CI, Security, Evaluation gate), see [CI/CD design](docs/designs/ci_cd_design.md). `python scripts/check_docs.py` checks documentation consistency and runs in CI. Ruff is configured (`ruff check .`).
+
 Distinguish the **Engine Verification Suite** (original fixtures in `tests/fixtures`, with an oracle used to verify the engine) from **EvalBench** (official model-quality benchmark, not yet created). Never present oracle results as model quality.
 
 The [architecture](docs/ARCHITECTURE.md) and [decisions](docs/DECISIONS.md) cover the broader design. Use the README and verification record when describing shipped functionality.
+
+## Documentation rules
+
+- README is the product introduction, not a research diary. It describes what is implemented and evidenced on this branch. It never names the study reference repository (research sources and attribution live in `docs/research`) and never contains local absolute paths.
+- Never mark a task DONE. Only the user does, with explicit acceptance recorded in the worklog. Before reporting a task complete, reconcile `docs/TASK_PLAN.md`, `handoff.md`, `worklog.md` and `docs/testing/acceptance_criteria.md`, then run `python scripts/check_docs.py`.
+- `main` reflects accepted milestones. A feature branch reflects development state. Do not copy development-state files (handoff, worklog, task status) onto `main` and do not claim unaccepted work in the README on `main`.
+- Do not hardcode test counts or statuses where a script can derive them. Quote numbers only with their evidence (a run id or a recorded command).

@@ -104,3 +104,13 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Cost** — USD 0 inference. No external service used.
 - **Status** — T04 BLOCKED on the user's Langfuse environment decision. P0-A not complete.
 - **GitHub Actions** — Commit `d5275c6`: CI 47752879011, Security 47752879072, Evaluation gate 47752879076, all success (283/283 tests, coverage 88.3%). No gitleaks SARIF artifact was produced.
+## Documentation synchronization (correction entry)
+
+- **README on the homepage** — The default branch was already `main` (verified through the GitHub API: `default_branch=main`, private). The refreshed README (commit `88bfb3c`) existed only on `feat/t04-observability-langfuse`, so the repository homepage still showed the older README from `main`. Only the README from that commit was brought to `main`, because the same commit also changed handoff and worklog for T04 development state.
+- **Task plan error** — The task table on `main` listed T04 as DONE while the prose said IN_PROGRESS and handoff said IN_PROGRESS. T04 has no user acceptance. The mistake came from a scripted status edit made when T03 was accepted (an overly broad regular expression) and was not caught by review. Corrected: T04 is IN_PROGRESS on `main`. The earlier text "T02–T14 remain NOT_STARTED" was also stale and now reads T05–T14.
+- **Other fixes** — CLAUDE.md described T02 as awaiting acceptance and omitted T03 modules and Ruff. BRD gained a note that its status column is requirement approval, not implementation. AGENTS.md and CLAUDE.md gained documentation rules. `scripts/check_docs.py` now checks the invariants that failed here and runs in CI and in the test suite.
+
+## Documentation synchronization on the T04 branch (correction entry)
+
+- **Cause of the inconsistency** — On this branch the task table also listed T04 as DONE while the prose and handoff said BLOCKED. The error came from the same scripted status edit as on `main` (a regular expression that matched the wrong row) and survived review. It was corrected here and on `main`. T04 has no user acceptance. Its status on this branch is BLOCKED: implementation and keyless verification are complete, the required actual Langfuse proof (A10) is pending the user's environment decision. `main` shows T04 as IN_PROGRESS because it records only accepted milestones.
+- **Synchronization** — `main` received the README, AGENTS.md and CLAUDE.md guidance, the corrected task table and `scripts/check_docs.py` (commits `9293511`, `981bf91`, `dc74a18`, `3a74ba3`). They were brought to this branch with a merge of `main`, after resolving conflicts by keeping the T04 sections of README, handoff and worklog. No T04 source or test changed.
