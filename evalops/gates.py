@@ -275,8 +275,8 @@ def evaluate_gate(baseline: dict, candidate: dict, policy: GatePolicy, *, baseli
         release_blockers.append("baseline_is_test_fixture_setup")
     if candidate["evidence_class"] == "mock-simulated":
         release_blockers.append("mock_evidence_is_not_model_quality")
-    if candidate["mode"] == "http":
-        release_blockers.append("http_evidence_not_release_eligible")
+    if candidate["mode"] in ("http", "llm"):
+        release_blockers.append(f"{candidate['mode']}_evidence_not_release_eligible")
     report.update(
         verdict=verdict, rejected=False, exit_code=EXIT_CODES[verdict], rules=outcomes, comparison=comparison,
         release_eligible=not release_blockers, release_blockers=release_blockers,

@@ -18,7 +18,7 @@ import pytest
 
 
 def test_probe(monkeypatch):
-    assert not any(name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_")) for name in os.environ)
+    assert not any(name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_", "EVALOPS_LLM_")) for name in os.environ)
     assert os.environ["EVALOPS_TEST_PROBE"] == "keep"
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: pytest.fail("DNS must not be attempted"))
     with pytest.raises(RuntimeError, match="non-loopback HTTP"):

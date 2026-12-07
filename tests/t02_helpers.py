@@ -154,7 +154,7 @@ def check_ledger(env: Env, experiment_id) -> None:
         held = sum(e[3] for e in events)
         if state == "ABANDONED_UNSENT":
             assert terminal == ["RELEASE"]
-        elif provenance == "SIMULATED":
+        elif provenance in ("SIMULATED", "REPORTED", "COMPUTED"):
             assert terminal == ["SETTLE"] and sum(e[2] for e in events) == cost
         else:  # unknown or ambiguous: never zero, held at the full worst case until reconciled
             assert terminal == ["HOLD"]

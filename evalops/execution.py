@@ -89,6 +89,7 @@ class Attempt(Base):
     cost_micro: Mapped[int | None] = mapped_column(BigInteger)
     cost_provenance: Mapped[str | None] = mapped_column(String(12))
     reconciliation: Mapped[dict | None] = mapped_column(JSONB)
+    response_meta: Mapped[dict | None] = mapped_column(JSONB)
 
 
 class MockProviderReceipt(Base):

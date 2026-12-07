@@ -32,6 +32,7 @@ class TargetRequest(Contract):
     max_input_tokens: int
     max_output_tokens: int
     attempt_timeout_ms: int
+    system_prompt: str | None = None
 
 
 class TargetResponse(Contract):
@@ -43,6 +44,7 @@ class TargetResponse(Contract):
     simulated: bool = True
     http_status_class: Literal["2xx", "3xx", "4xx", "5xx", "other"] | None = None
     dispatch_started: bool | None = None
+    meta: dict | None = None
 
 
 class Step(Contract):

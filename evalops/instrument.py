@@ -30,6 +30,10 @@ def trace_context(manifest: dict) -> dict:
     target = manifest["target"]
     if target["mode"] == "mock":
         return BASE
+    if target["mode"] == "llm":
+        return {"evalops.evidence_class": manifest["evidence_class"], "evalops.target.mode": "llm",
+                "evalops.target.adapter": target["adapter"], "evalops.target.model": target["profile"]["model"],
+                "evalops.simulated": False}
     return {"evalops.evidence_class": manifest["evidence_class"], "evalops.target.mode": "http",
             "evalops.target.adapter": target["adapter"], "evalops.target.id": target["profile"]["target_id"],
             "evalops.target.revision": target["profile"]["revision"], "evalops.simulated": False}
@@ -118,7 +122,10 @@ class Trace:
             attrs[f"evalops.usage.input_tokens.{provenance}"] = attempt.usage["input_tokens"]
             attrs[f"evalops.usage.output_tokens.{provenance}"] = attempt.usage["output_tokens"]
         if attempt.cost_micro is not None:
-            attrs["evalops.cost_micro.simulated"] = attempt.cost_micro
+            kind = (attempt.cost_provenance or "SIMULATED").lower()
+            attrs[f"evalops.cost_micro.{kind}"] = attempt.cost_micro
+        if attempt.response_meta and attempt.response_meta.get("finish_reason"):
+            attrs["evalops.llm.finish_reason"] = attempt.response_meta["finish_reason"]
         r.close(session, experiment_id=experiment_id, oid=span, attrs=attrs, level=level, status=status)
         base = {**context, "evalops.attempt_id": str(attempt.id)}
         if budget_event:

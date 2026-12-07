@@ -34,7 +34,8 @@ ALLOWED: dict[str, type] = {
     "evalops.usage.input_tokens.simulated": int, "evalops.usage.output_tokens.simulated": int,
     "evalops.target.id": str, "evalops.target.revision": str, "evalops.http.status_class": str, "evalops.latency_ms.wall": int,
     "evalops.usage.input_tokens.reported": int, "evalops.usage.output_tokens.reported": int,
-    "evalops.output.chars": int, "evalops.cost_micro.simulated": int, "evalops.cost_provenance": str,
+    "evalops.output.chars": int, "evalops.cost_micro.simulated": int, "evalops.cost_micro.reported": int, "evalops.cost_micro.computed": int,
+    "evalops.target.model": str, "evalops.llm.finish_reason": str, "evalops.cost_provenance": str,
     "evalops.reserved_micro": int, "evalops.budget.event": str, "evalops.budget.amount_micro": int,
     "evalops.eval.metric": str, "evalops.eval.status": str, "evalops.eval.reason": str, "evalops.eval.evaluator_version": str,
     "evalops.recovery.action": str, "evalops.cancel.reason": str, "evalops.job.state": str, "evalops.job.completion": str,
@@ -69,6 +70,7 @@ def live_secrets() -> list[str]:
         values.append(match.group(1))
     values.extend(value for name, value in os.environ.items() if name.startswith("EVALOPS_HTTP_TARGET_TOKEN_")
                   and not name.startswith("EVALOPS_HTTP_TARGET_TOKEN_ENDPOINTS_"))
+    values.extend(value for name, value in os.environ.items() if name.startswith("EVALOPS_LLM_API_KEY_"))
     return [v for v in values if len(v) >= 8]
 
 

@@ -36,6 +36,7 @@ from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, Wor
 from evalops.experiments import DomainError, load_cases, render_prompt
 from evalops.http_target import HttpTarget, HttpTargetSpec
 from evalops.instrument import Trace, oid, trace_context
+from evalops.llm_gateway import LlmTarget, LlmTargetSpec, resolve_cost
 from evalops.targets import RETRYABLE, Scenario, ScriptedMock, Target, TargetRequest, TargetResponse
 from evalops.telemetry import Recorder
 from evalops.telemetry import now as utc_now
@@ -205,7 +206,7 @@ class Worker:
             attempt_id, request = admitted
             self.fault("after_intent", {"attempt_id": attempt_id, "claim": claim})
 
-            http = manifest["target"]["mode"] == "http"
+            http = manifest["target"]["mode"] in ("http", "llm")
 
             def check_send(stop_on_cancel: bool = http) -> None:
                 # An admitted mock attempt completes after a cancel request. An HTTP attempt is stopped
@@ -232,6 +233,8 @@ class Worker:
                 return outcome
 
     def _target(self, manifest: dict, *, before_post=None) -> Target:
+        if manifest["target"]["mode"] == "llm":
+            return LlmTarget(LlmTargetSpec.model_validate(manifest["target"]["profile"]), before_post=before_post)
         if manifest["target"]["mode"] == "http":
             return HttpTarget(HttpTargetSpec.model_validate(manifest["target"]["profile"]), before_post=before_post)
         return ScriptedMock(Scenario.model_validate(manifest["target"]["scenario"]),
@@ -266,7 +269,7 @@ class Worker:
     def _admit(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID):
         """Dispatch admission: fence check, budget compare-and-reserve and the durable intent in one transaction."""
         self.fault("before_intent", {"claim": claim, "item_id": item_id})
-        execution, table = manifest["execution"], budget.PRICE_TABLES[manifest["budget"]["price_table"]["version"]]
+        execution, table = manifest["execution"], budget.table_for(manifest)
         context = trace_context(manifest)
         reservation = budget.worst_case_attempt_micro(table, execution["max_input_tokens"],
                                                       execution["max_output_tokens"])
@@ -308,7 +311,9 @@ class Worker:
             attempt = Attempt(
                 id=uuid4(), work_item_id=item_id, experiment_id=claim.experiment_id, attempt_no=number,
                 fence=claim.fence, reserved_micro=reservation,
-                request_digest=hashlib.sha256(f"{item.case_id}|{item.repeat_index}|{number}|{prompt}".encode()).hexdigest(),
+                request_digest=hashlib.sha256(
+                    f"{item.case_id}|{item.repeat_index}|{number}|{manifest['prompt'].get('system') or ''}|{prompt}".encode()
+                ).hexdigest(),
             )
             session.add(attempt)
             session.flush()
@@ -318,7 +323,8 @@ class Worker:
             return attempt.id, TargetRequest(
                 attempt_id=str(attempt.id), case_id=item.case_id, repeat_index=item.repeat_index, attempt_no=number,
                 prompt=prompt, max_input_tokens=execution["max_input_tokens"],
-                max_output_tokens=execution["max_output_tokens"], attempt_timeout_ms=execution["attempt_timeout_ms"])
+                max_output_tokens=execution["max_output_tokens"], attempt_timeout_ms=execution["attempt_timeout_ms"],
+                system_prompt=manifest["prompt"].get("system"))
 
     def _abandon_unsent(self, claim: Claim, attempt_id: UUID, note: str, *, context: dict) -> None:
         with self.sessions() as session, session.begin():
@@ -360,7 +366,8 @@ class Worker:
                 response: TargetResponse, recovery: str | None = None) -> str:
         """One transaction: attempt outcome, ledger and item result. Stale workers write nothing."""
         context = trace_context(manifest)
-        http = manifest["target"]["mode"] == "http"
+        llm = manifest["target"]["mode"] == "llm"
+        http = manifest["target"]["mode"] in ("http", "llm")
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
             attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id).with_for_update()
@@ -370,7 +377,7 @@ class Worker:
             item = session.execute(select(WorkItem).where(WorkItem.id == item_id).with_for_update()
                                    .execution_options(populate_existing=True)).scalar_one()
             case = cases[item.case_id]
-            table = budget.PRICE_TABLES[manifest["budget"]["price_table"]["version"]]
+            table = budget.table_for(manifest)
             attempt.settled_at = func.now()
             attempt.target_status = response.outcome
             attempt.error_class = response.error_class
@@ -385,6 +392,23 @@ class Worker:
                 # No response: the provider may have processed and billed it. Keep the full hold.
                 attempt.state, attempt.cost_provenance = "AMBIGUOUS", "UNKNOWN"
                 budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "timeout")
+            elif llm:
+                resolved = resolve_cost(response.meta, response.usage, table)
+                attempt.response_meta = response.meta
+                if resolved is None:
+                    attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
+                    budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "usage_not_reported")
+                elif resolved[0] > attempt.reserved_micro:
+                    attempt.response_meta = {**(response.meta or {}), "cost": resolved[2] | {"exceeds_reservation": True}}
+                    attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
+                    budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro,
+                                "cost_exceeds_reservation")
+                else:
+                    actual, provenance, detail = resolved
+                    attempt.response_meta = {**(response.meta or {}), "cost": detail}
+                    attempt.state, attempt.cost_provenance, attempt.cost_micro = "SETTLED", provenance, actual
+                    budget.settle(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual,
+                                  provenance=provenance)
             elif http and manifest["budget"]["cost_provenance"] == "unknown":
                 attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
                 budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "http_cost_unknown")
@@ -573,7 +597,7 @@ def reconcile_hold(session: Session, attempt_id: UUID, *, actual_micro: int | No
     if attempt.reconciliation is not None:
         raise ValueError("already_reconciled")
     budget.resolve_hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual_micro,
-                        reason[:80])
+                        reason[:80], provenance="RECONCILED" if experiment.manifest["target"]["mode"] == "llm" else "SIMULATED")
     attempt.reconciliation = {"resolution": "SETTLED" if actual_micro is not None else "NOT_BILLED",
                               "actual_micro": actual_micro, "reason": reason, "provenance": "operator-declared"}
     session.flush()

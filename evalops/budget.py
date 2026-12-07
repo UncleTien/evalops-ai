@@ -105,8 +105,17 @@ def hold(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: int,
            provenance="UNKNOWN", note=note)
 
 
+def table_for(manifest: dict) -> "PriceTable":
+    """The price table frozen in the manifest. A real-provider run carries its own snapshot, never a global lookup."""
+    frozen = manifest["budget"]["price_table"]
+    if manifest["target"]["mode"] == "llm":
+        return PriceTable(frozen["version"], frozen["input_micro_usd_per_million_tokens"],
+                          frozen["output_micro_usd_per_million_tokens"], synthetic=False)
+    return PRICE_TABLES[frozen["version"]]
+
+
 def resolve_hold(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: int,
-                 actual: int | None, note: str) -> None:
+                 actual: int | None, note: str, *, provenance: str = "SIMULATED") -> None:
     """Audited reconciliation of a hold. actual=None means proven never billed."""
     if actual is None:
         _event(session, experiment_id, attempt_id, "HOLD_RELEASE", held=-reserved, provenance="NONE", note=note)
@@ -114,7 +123,7 @@ def resolve_hold(session: Session, experiment_id: UUID, attempt_id: UUID, reserv
         if actual > reserved:
             raise ValueError("actual_exceeds_hold")
         _event(session, experiment_id, attempt_id, "HOLD_SETTLE", held=-reserved, spent=actual,
-               provenance="SIMULATED", note=note)
+               provenance=provenance, note=note)
 
 
 def ledger_view(session: Session, experiment_id: UUID) -> dict:
@@ -132,18 +141,30 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
     manifest = session.get(Experiment, experiment_id).manifest
     evaluation_only = manifest["budget"]["cost_provenance"] == "unknown"
     fixture = manifest["target"]["mode"] == "http" and not evaluation_only
-    return {
+    llm = manifest["target"]["mode"] == "llm"
+    by_provenance = {}
+    for event in events:
+        by_provenance[event.provenance] = by_provenance.get(event.provenance, 0) + event.d_spent
+    extra = {}
+    if llm:
+        extra = {"spent_micro": account.spent_micro, "spent_usd": usd(account.spent_micro),
+                 "spent_reported_micro": by_provenance.get("REPORTED", 0),
+                 "spent_computed_micro": by_provenance.get("COMPUTED", 0),
+                 "spent_reconciled_micro": by_provenance.get("RECONCILED", 0)}
+    return extra | {
         "unreconciled_holds": unreconciled,
-        "currency": "USD", "unit": "micro-usd", "cost_class": "evaluation-only" if evaluation_only else "simulated",
+        "currency": "USD", "unit": "micro-usd", "cost_class": ("provider-metered" if llm else "evaluation-only" if evaluation_only else "simulated"),
         "cap_micro": account.cap_micro, "reserved_micro": account.reserved_micro,
-        "simulated_spent_micro": account.spent_micro, "held_unknown_micro": account.held_micro,
+        "simulated_spent_micro": 0 if llm else account.spent_micro, "held_unknown_micro": account.held_micro,
         "available_micro": available,
-        "cap_usd": usd(account.cap_micro), "simulated_spent_usd": usd(account.spent_micro),
+        "cap_usd": usd(account.cap_micro), "simulated_spent_usd": "0" if llm else usd(account.spent_micro),
         "reserved_usd": usd(account.reserved_micro), "held_unknown_usd": usd(account.held_micro),
         "available_usd": usd(available),
-        "actual_billed_micro": None if evaluation_only else 0,
-        "actual_billed_usd": None if evaluation_only else "0",
-        "billing": ("unknown: external billing is outside the evaluation-only contract" if evaluation_only
+        "actual_billed_micro": None if evaluation_only or llm else 0,
+        "actual_billed_usd": None if evaluation_only or llm else "0",
+        "billing": ("provider-metered: spend is provider-reported or computed from the price snapshot, "
+                    "not independently verified against an invoice" if llm
+                    else "unknown: external billing is outside the evaluation-only contract" if evaluation_only
                     else "none: controlled HTTP fixture" if fixture else "none: no provider was called"),
         "ledger_consistent": consistent,
         "events": [

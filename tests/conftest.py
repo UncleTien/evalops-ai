@@ -15,7 +15,7 @@ def pytest_configure(config: pytest.Config) -> None:
     patch = pytest.MonkeyPatch()
     config.add_cleanup(patch.undo)
     for name in tuple(os.environ):
-        if name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_")) or name.upper() in {
+        if name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_", "EVALOPS_LLM_")) or name.upper() in {
             "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
         }:
             patch.delenv(name)

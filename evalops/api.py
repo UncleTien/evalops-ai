@@ -38,6 +38,7 @@ from evalops.evaluation import Evidence, Metric, aggregate, evaluate
 from evalops.execution import Attempt, Experiment, Job
 from evalops.gates import GatePolicy
 from evalops.http_target import HttpTargetError, HttpTargetSpec, validate_target
+from evalops.llm_gateway import LlmTargetSpec, validate_llm
 from evalops.release_models import BaselineApproval, GateReport
 from evalops.report_html import render as render_report
 from evalops.worker import reconcile_hold
@@ -257,6 +258,16 @@ def validate_http_target(target_id: Key, body: HttpTargetSpec) -> dict:
     return {"valid": True, "target_id": target_id, "adapter_version": body.adapter_version}
 
 
+@router.post("/llm-targets/validate")
+def validate_llm_target(body: LlmTargetSpec) -> dict:
+    """Same authorization, model approval, credential and DNS policy as dispatch. No request reaches the provider."""
+    try:
+        validate_llm(body)
+    except HttpTargetError as error:
+        raise ApiError(403 if error.code in ("llm_destination_denied", "llm_model_not_approved") else 422, error.code) from None
+    return {"valid": True, "provider": body.provider, "model": body.model, "adapter_version": body.adapter_version}
+
+
 @router.post("/experiments/estimate")
 def estimate_experiment(body: xp.ExperimentRequest, session: Db) -> dict:
     return xp.estimate(session, body)
@@ -291,7 +302,7 @@ def experiment_cases(experiment_id: UUID, session: Db, limit: PageLimit = 50,
                      offset: Annotated[int, Query(ge=0)] = 0) -> dict:
     experiment = _experiment(session, experiment_id)
     return {"cases": xp.case_evidence(session, experiment_id, limit=limit, offset=offset,
-                                      http=experiment.manifest["target"]["mode"] == "http"),
+                                      http=experiment.manifest["target"]["mode"] in ("http", "llm")),
             "limit": limit, "offset": offset}
 
 
@@ -368,7 +379,7 @@ def reconcile_attempt(experiment_id: UUID, attempt_id: UUID, body: ReconcileRequ
             raise ApiError(409, str(error)) from None
         except IntegrityError:
             raise ApiError(409, "reconciliation_exceeds_hold") from None
-        return {"attempt": xp.attempt_view(attempt, http=experiment.manifest["target"]["mode"] == "http"),
+        return {"attempt": xp.attempt_view(attempt, http=experiment.manifest["target"]["mode"] in ("http", "llm")),
                 "budget": {k: v for k, v in ledger.ledger_view(session, experiment_id).items() if k != "events"}}
 
 

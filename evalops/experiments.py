@@ -1,6 +1,7 @@
 """Experiment registry service: manifest, estimate, creation, cancellation and the evidence report."""
 
 import hashlib
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -11,11 +12,12 @@ from sqlalchemy.orm import Session
 
 from evalops import budget, telemetry_export
 from evalops.database import DatasetVersion, verify_integrity
-from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, digest
+from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, Key, digest
 from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
 from evalops.http_target import HttpTargetError, HttpTargetSpec, authorize_target
+from evalops.llm_gateway import LlmTargetSpec, authorize_llm
 from evalops.targets import ADAPTER, ADAPTER_VERSION, Scenario, capabilities, scenario_digest
 
 SOFTWARE_VERSION = "0.2.0"
@@ -34,6 +36,28 @@ class TargetSpec(Contract):
     adapter_version: Literal["1"] = ADAPTER_VERSION
     scenario: Scenario
     receipt_lookup: bool = True
+
+
+class PromptAsset(Contract):
+    """An exact, immutable prompt version. The manifest snapshots it, so later edits cannot change a run."""
+
+    prompt_id: Key
+    version: Key
+    system: Annotated[str, Field(min_length=1, max_length=2_000)] | None = None
+    template: Annotated[str, Field(min_length=1, max_length=4_000)]
+
+    @model_validator(mode="after")
+    def check_variables(self) -> "PromptAsset":
+        if "{input}" not in self.template:
+            raise ValueError("The prompt template must contain {input}")
+        unknown = set(re.findall(r"\{([^{}]*)\}", self.template)) - {"input", "context"}
+        if unknown:
+            raise ValueError("Unknown template variable")
+        return self
+
+    def checksum(self) -> str:
+        return digest({"prompt_id": self.prompt_id, "version": self.version, "system": self.system,
+                       "template": self.template})
 
 
 class ExecutionSpec(Contract):
@@ -63,7 +87,8 @@ class ExperimentRequest(Contract):
     dataset_version_id: UUID = Field(strict=False)
     metrics: list[Metric] = Field(min_length=1, max_length=4)
     prompt_template: Annotated[str, Field(min_length=1, max_length=4_000)] = DEFAULT_TEMPLATE
-    target: TargetSpec | HttpTargetSpec
+    prompt: PromptAsset | None = None
+    target: TargetSpec | HttpTargetSpec | LlmTargetSpec
     execution: ExecutionSpec = Field(default_factory=ExecutionSpec)
     budget: BudgetSpec
 
@@ -73,6 +98,12 @@ class ExperimentRequest(Contract):
             raise ValueError("Metrics must be unique")
         if "{input}" not in self.prompt_template:
             raise ValueError("The prompt template must contain {input}")
+        if self.prompt is not None and self.prompt_template != DEFAULT_TEMPLATE:
+            raise ValueError("Use either prompt or prompt_template")
+        if isinstance(self.target, LlmTargetSpec) and self.prompt is None:
+            raise ValueError("A model target requires a versioned prompt")
+        if self.prompt is not None and self.prompt.system and not isinstance(self.target, LlmTargetSpec):
+            raise ValueError("A system prompt requires a model target")
         return self
 
 
@@ -104,13 +135,22 @@ def _frozen_version(session: Session, version_id: UUID) -> tuple[DatasetVersion,
     return version, load_cases(version)
 
 
+def _price_table(request: ExperimentRequest) -> budget.PriceTable:
+    if isinstance(request.target, LlmTargetSpec):
+        pricing = request.target.pricing
+        inp, out = pricing.micro_per_mtok()
+        return budget.PriceTable(pricing.version, inp, out, synthetic=False)
+    return budget.PRICE_TABLES[request.budget.price_table_version]
+
+
 def estimate_for(request: ExperimentRequest, case_count: int) -> dict:
-    table = budget.PRICE_TABLES[request.budget.price_table_version]
+    table = _price_table(request)
     per_attempt = budget.worst_case_attempt_micro(table, request.execution.max_input_tokens,
                                                   request.execution.max_output_tokens)
     items = case_count * request.execution.repeats
-    http = isinstance(request.target, HttpTargetSpec)
-    evaluation_only = http and request.target.budget_mode == "evaluation-only"
+    llm = isinstance(request.target, LlmTargetSpec)
+    http = isinstance(request.target, (HttpTargetSpec, LlmTargetSpec))
+    evaluation_only = http and not llm and request.target.budget_mode == "evaluation-only"
     max_attempts = 1 if http else request.execution.max_attempts
     worst_total = items * max_attempts * per_attempt
     cap = request.budget.cap_micro_usd
@@ -122,7 +162,9 @@ def estimate_for(request: ExperimentRequest, case_count: int) -> dict:
         "cap_micro": cap, "cap_usd": budget.usd(cap),
         "fully_funded": cap >= worst_total, "min_attempts_funded": cap // per_attempt,
         "can_dispatch_one_attempt": cap >= per_attempt,
-        "price_table": table.as_dict(), "actual_billed_micro": None if evaluation_only else 0,
+        "price_table": table.as_dict(), "actual_billed_micro": None if evaluation_only or llm else 0,
+        **({"pricing_snapshot": request.target.pricing.model_dump(mode="json"),
+            "input_bound": "bytes plus framing, conservative for byte-level tokenizers"} if llm else {}),
     }
 
 
@@ -135,7 +177,13 @@ def estimate(session: Session, request: ExperimentRequest) -> dict:
     return result
 
 
-def _authorize_profile(target: TargetSpec | HttpTargetSpec) -> None:
+def _authorize_profile(target: TargetSpec | HttpTargetSpec | LlmTargetSpec) -> None:
+    if isinstance(target, LlmTargetSpec):
+        try:
+            authorize_llm(target)
+        except HttpTargetError as error:
+            denied = error.code in ("llm_destination_denied", "llm_model_not_approved")
+            raise DomainError(403 if denied else 422, error.code) from None
     if isinstance(target, HttpTargetSpec):
         try:
             authorize_target(target)
@@ -145,11 +193,34 @@ def _authorize_profile(target: TargetSpec | HttpTargetSpec) -> None:
 
 def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: list[Case]) -> dict:
     estimated = estimate_for(request, len(cases))
-    table = budget.PRICE_TABLES[request.budget.price_table_version]
+    table = _price_table(request)
     applicable = {m for m in request.metrics if any(METRIC_TASK[m] == case.task_type for case in cases)}
     if applicable != set(request.metrics):
         raise DomainError(422, "metric_without_applicable_cases")
-    if isinstance(request.target, HttpTargetSpec):
+    prompt = {"template": request.prompt_template,
+              "digest": hashlib.sha256(request.prompt_template.encode()).hexdigest()}
+    if request.prompt is not None:
+        if "{context}" in request.prompt.template and any(not case.context for case in cases):
+            raise DomainError(422, "prompt_missing_context")
+        prompt = {"template": request.prompt.template, "digest": request.prompt.checksum(),
+                  "prompt_id": request.prompt.prompt_id, "version": request.prompt.version,
+                  "system": request.prompt.system}
+    pricing_snapshot = None
+    if isinstance(request.target, LlmTargetSpec):
+        profile = request.target.model_dump(mode="json")
+        target = {
+            "adapter": request.target.adapter, "adapter_version": request.target.adapter_version, "mode": "llm",
+            "capabilities": {"network": True, "mode": "llm", "provider": request.target.provider,
+                             "reports_usage": "required-for-settlement", "receipt_lookup": False,
+                             "returns_simulated_output": False, "idempotency": "none-documented",
+                             "provider_fallback": "disabled", "determinism": "not-guaranteed"},
+            "profile": profile, "profile_digest": digest(profile),
+        }
+        fixture = request.target.endpoint.startswith("http:")
+        evidence_class = "llm-fixture-synthetic" if fixture else "llm-real-inference"
+        provenance = "provider-metered"
+        pricing_snapshot = profile["pricing"]
+    elif isinstance(request.target, HttpTargetSpec):
         profile = request.target.model_dump(mode="json")
         target = {
             "adapter": request.target.adapter, "adapter_version": request.target.adapter_version, "mode": "http",
@@ -178,18 +249,18 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
         },
         "scoring": {"spec_version": SCORING_SPEC_VERSION, "evaluator_version": EVALUATOR_VERSION,
                     "metrics": list(request.metrics)},
-        "prompt": {"template": request.prompt_template,
-                   "digest": hashlib.sha256(request.prompt_template.encode()).hexdigest()},
+        "prompt": prompt,
         "target": target,
         "execution": request.execution.model_dump(mode="json") | {"max_attempts": estimated["max_attempts_per_item"]},
         "budget": {
             "currency": "USD", "unit": "micro-usd", "cap_micro": request.budget.cap_micro_usd,
             "price_table": table.as_dict(), "price_table_digest": digest(table.as_dict()),
-            "cost_provenance": provenance, "estimate": {k: estimated[k] for k in (
+            "cost_provenance": provenance, "pricing_snapshot": pricing_snapshot, "estimate": {k: estimated[k] for k in (
                 "work_items", "worst_case_attempt_micro", "worst_case_total_micro", "fully_funded")},
         },
         "provenance": {"software_version": SOFTWARE_VERSION, "created_via": "api",
-                       "inference": "unknown" if evidence_class == "http-evaluation-only" else "none"},
+                       "inference": ("provider" if evidence_class == "llm-real-inference"
+                                    else "unknown" if evidence_class == "http-evaluation-only" else "none")},
     }
 
 
@@ -289,6 +360,7 @@ def attempt_view(attempt: Attempt, *, http: bool = False) -> dict:
         "reserved_micro": attempt.reserved_micro, "cost_micro": attempt.cost_micro,
         "cost_usd": budget.usd(attempt.cost_micro), "cost_provenance": attempt.cost_provenance or "NONE",
         "output_provenance": "external-http" if http else "simulated-mock", "reconciliation": attempt.reconciliation,
+        "response_meta": attempt.response_meta,
         "request_digest": attempt.request_digest,
         "settled_at": attempt.settled_at.astimezone(UTC) if attempt.settled_at else None,
     }
@@ -323,6 +395,39 @@ def aggregates(session: Session, experiment: Experiment) -> list[dict]:
     return out
 
 
+def llm_summary(session: Session, experiment: Experiment, ledger: dict) -> dict:
+    """Operational facts of a real-provider run. Descriptive only: no ranking, no significance claim."""
+    attempts = session.scalars(select(Attempt).where(Attempt.experiment_id == experiment.id)).all()
+    sent = [a for a in attempts if a.state != "ABANDONED_UNSENT"]
+    usage = [a.usage for a in sent if a.usage]
+    latencies = sorted(a.latency_ms for a in sent if a.latency_ms is not None)
+    items = session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment.id)).all()
+    results = [r for item in items for r in (item.evaluation or []) if r["status"] != "N/A"]
+    operational = sum(1 for r in results if r["status"] in ("TARGET_ERROR", "EVALUATOR_ERROR", "MISSING"))
+    evaluated = {item.id for item in items if any(r["status"] in ("PASS", "FAIL") for r in item.evaluation or [])}
+    spent = ledger["spent_micro"]
+    return {
+        "model": experiment.manifest["target"]["profile"]["model"],
+        "returned_models": sorted({a.response_meta["returned_model"] for a in sent
+                                   if a.response_meta and a.response_meta.get("returned_model")}),
+        "attempts_sent": len(sent), "input_tokens": sum(u["input_tokens"] for u in usage),
+        "output_tokens": sum(u["output_tokens"] for u in usage), "attempts_without_usage": len(sent) - len(usage),
+        "latency_ms": {"mean": round(sum(latencies) / len(latencies), 1) if latencies else None,
+                       "median": latencies[len(latencies) // 2] if latencies else None,
+                       "max": latencies[-1] if latencies else None, "provenance": "measured-wall"},
+        "operational_error_rate": operational / len(results) if results else None,
+        "cases_evaluated": len(evaluated),
+        "spent_micro": spent, "spent_usd": ledger["spent_usd"], "held_unknown_micro": ledger["held_unknown_micro"],
+        "cost_per_evaluated_case_micro": spent // len(evaluated) if evaluated and not ledger["unreconciled_holds"] else None,
+        "cost_per_case_note": "undefined while unreconciled holds exist" if ledger["unreconciled_holds"] else None,
+        "exceeds_reservation_attempts": sum(1 for a in sent if a.response_meta
+                                            and (a.response_meta.get("cost") or {}).get("exceeds_reservation")),
+        "cost_mismatch_attempts": sum(1 for a in sent if a.response_meta
+                                      and (a.response_meta.get("cost") or {}).get("difference_micro") not in (None, 0)),
+        "claim": "descriptive evidence for this run only, not a model ranking",
+    }
+
+
 def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: int = 0) -> dict:
     experiment = session.get(Experiment, experiment_id)
     if experiment is None:
@@ -338,7 +443,8 @@ def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: i
         "job": job_view(job), "progress": progress(session, experiment_id), "budget": ledger,
         "telemetry": telemetry_export.summary(session, experiment_id),
         "aggregates": aggregates(session, experiment),
+        **({"llm_summary": llm_summary(session, experiment, ledger)} if experiment.manifest["target"]["mode"] == "llm" else {}),
         "cases": case_evidence(session, experiment_id, limit=limit, offset=offset,
-                               http=experiment.manifest["target"]["mode"] == "http"),
+                               http=experiment.manifest["target"]["mode"] in ("http", "llm")),
         "limit": limit, "offset": offset,
     }
