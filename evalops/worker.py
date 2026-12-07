@@ -291,8 +291,13 @@ class Worker:
             number = (session.scalar(select(func.max(Attempt.attempt_no)).where(Attempt.work_item_id == item_id)) or 0) + 1
             case = cases[item.case_id]
             account = budget.snapshot(session, claim.experiment_id, lock=True)
-            if account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro < reservation:
-                if account.cap_micro - account.spent_micro - account.held_micro >= reservation:
+            # Interim breach policy: once a provider cost above a reservation was observed, the real liability is
+            # larger than the ledger shows, so no further request is admitted until the owner reviews it.
+            breach = manifest["target"]["mode"] == "llm" and bool(session.scalar(select(func.count()).where(
+                Attempt.experiment_id == claim.experiment_id,
+                Attempt.response_meta["cost"]["exceeds_reservation"].as_boolean())))
+            if breach or account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro < reservation:
+                if not breach and account.cap_micro - account.spent_micro - account.held_micro >= reservation:
                     return "wait"  # only other in-flight reservations are in the way: they settle or release soon
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"

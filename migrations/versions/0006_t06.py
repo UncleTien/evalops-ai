@@ -39,6 +39,14 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Refuses to run once real-provider rows exist. Roll forward or restore a backup instead: the provenance
+    values and response metadata are financial evidence and must not be discarded or relabelled."""
+    bind = op.get_bind()
+    rows = bind.execute(sa.text(
+        "SELECT (SELECT count(*) FROM attempt WHERE cost_provenance IN ('REPORTED','COMPUTED') OR response_meta IS NOT NULL)"
+        " + (SELECT count(*) FROM budget_event WHERE provenance IN ('REPORTED','COMPUTED','RECONCILED'))")).scalar_one()
+    if rows:
+        raise RuntimeError("0006_t06 downgrade refused: real-provider cost evidence exists")
     _rewrite_guard(False)
     op.drop_constraint("ck_budget_event_provenance", "budget_event", type_="check")
     op.create_check_constraint("ck_budget_event_provenance", "budget_event", "provenance IN ('SIMULATED','UNKNOWN','NONE')")

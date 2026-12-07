@@ -212,7 +212,8 @@ def test_successful_run_uses_reported_cost_and_exact_request_contract(env, stock
         assert (path, auth) == ("/ok", f"Bearer {FIXTURE_CREDENTIAL}")
         assert set(payload) == {"model", "messages", "max_tokens", "stream", "provider", "temperature", "seed"}
         assert payload["model"] == "fixture/model-a" and payload["max_tokens"] == 40 and payload["stream"] is False
-        assert payload["provider"] == {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"}
+        assert payload["provider"] == {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny",
+                                       "max_price": {"prompt": 0.5, "completion": 1.5}}
         assert [m["role"] for m in payload["messages"]] == ["system", "user"]
         assert payload["messages"][0]["content"] == "Answer tersely."
         assert (payload["temperature"], payload["seed"]) == (0, 7)
@@ -233,7 +234,6 @@ def test_computed_cost_when_provider_reports_none(env, stock_dataset, provider):
 @pytest.mark.parametrize(("path", "error", "held"), [
     ("no-usage", None, 640), ("bad-gateway", "llm_provider_error", 640), ("body-error", "llm_provider_error", 640),
     ("malformed", "llm_response_contract", 640), ("leak", "llm_response_contract", 640),
-    ("over-cost", None, 640),
 ])
 def test_unknown_or_unbounded_cost_is_held_never_zero(env, stock_dataset, provider, path, error, held):
     experiment, report = run(env, stock_dataset, provider, path=path)
@@ -243,9 +243,6 @@ def test_unknown_or_unbounded_cost_is_held_never_zero(env, stock_dataset, provid
         assert attempt["error_class"] == error
     assert report["budget"]["unreconciled_holds"] == 4
     assert report["llm_summary"]["cost_per_evaluated_case_micro"] is None
-    if path == "over-cost":
-        assert all(a["response_meta"]["cost"]["exceeds_reservation"] for a in attempts(report))
-        assert report["llm_summary"]["exceeds_reservation_attempts"] == 4
     assert FIXTURE_CREDENTIAL not in json.dumps(report) and "private diagnostic" not in json.dumps(report)
     check_ledger(env, experiment["id"])
 
@@ -262,13 +259,30 @@ def test_truncated_output_is_an_operational_error_with_billed_usage(env, stock_d
 
 
 @pytest.mark.parametrize(("path", "error"), [("auth", "llm_auth_failed"), ("rate", "llm_rate_limited")])
-def test_rejections_before_processing_cost_zero_and_are_never_retried(env, stock_dataset, provider, path, error):
+def test_provider_rejections_are_typed_never_retried_and_held_until_reconciled(env, stock_dataset, provider, path, error):
     experiment, report = run(env, stock_dataset, provider, path=path, max_attempts=3)
     assert len(provider.requests) == 4  # one POST per case: no automatic retry
     for attempt in attempts(report):
-        assert (attempt["error_class"], attempt["cost_provenance"], attempt["cost_micro"]) == (error, "COMPUTED", 0)
-        assert attempt["response_meta"]["rejected_before_processing"] is True
-    assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": 0}
+        assert (attempt["error_class"], attempt["cost_provenance"], attempt["cost_micro"]) == (error, "UNKNOWN", None)
+    # No billing rule is documented for these statuses, so no zero cost is assumed.
+    assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": 640}
+    first = attempts(report)[0]["attempt_id"]
+    released = env.client.post(f"/v1/experiments/{experiment['id']}/attempts/{first}/reconcile",
+                               json={"reason": "provider activity log shows no charge"})
+    assert released.status_code == 200, released.text
+    assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": 480}
+    check_ledger(env, experiment["id"])
+
+
+def test_cost_above_the_reservation_is_held_flagged_and_stops_further_dispatch(env, stock_dataset, provider):
+    experiment, report = run(env, stock_dataset, provider, path="over-cost")
+    assert len(provider.requests) == 1  # interim breach policy: nothing else is admitted
+    assert sorted(env.item_states(experiment["id"]).values()) == ["BUDGET_BLOCKED"] * 3 + ["SETTLED"]
+    [sent] = attempts(report)
+    assert sent["response_meta"]["cost"] == {"computed_micro": 10, "reported_micro": 1_000_000, "difference_micro": 999_990,
+                                            "exceeds_reservation": True}
+    assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": RESERVATION}
+    assert report["llm_summary"]["exceeds_reservation_attempts"] == 1 and report["job"]["completion"] == "PARTIAL"
     check_ledger(env, experiment["id"])
 
 

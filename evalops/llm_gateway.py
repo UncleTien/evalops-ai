@@ -39,11 +39,10 @@ _ALLOW_LOOPBACK = "EVALOPS_LLM_ALLOW_LOOPBACK"
 _KEY_PREFIX = "EVALOPS_LLM_API_KEY_"
 _MODEL = r"^[a-z0-9][a-z0-9._-]{0,40}/[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$"
 _SAFE_META = re.compile(r"^[A-Za-z0-9_.:/@+=-]{1,100}$")
-# Documented as rejections before generation: no billing is expected. Anything else without usage stays held.
-REJECTED_BEFORE_PROCESSING = {401: "llm_auth_failed", 402: "llm_insufficient_credits", 403: "llm_forbidden",
-                              429: "llm_rate_limited"}
-# A 400 or 404 may be relayed from an upstream provider after processing began, so its cost stays unknown.
-TYPED_BUT_COST_UNKNOWN = {400: "llm_invalid_request", 404: "llm_invalid_request"}
+# Typed for diagnosis only. The provider documents no billing rule for these statuses and says an upstream provider
+# may still charge prompt processing, so their cost stays unknown and the reservation is held until reconciled.
+TYPED_STATUS = {400: "llm_invalid_request", 401: "llm_auth_failed", 402: "llm_insufficient_credits",
+                403: "llm_forbidden", 404: "llm_invalid_request", 429: "llm_rate_limited"}
 FINISH_ERRORS = {"length": "llm_output_truncated", "content_filter": "llm_content_filtered",
                  "error": "llm_provider_error", "tool_calls": "llm_unexpected_tool_call"}
 
@@ -86,7 +85,10 @@ class LlmTargetSpec(Contract):
 
 def routing(spec: LlmTargetSpec) -> dict:
     """Fixed, conservative provider routing. Fallback is off so the requested model is the model that runs."""
-    chosen = {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"}
+    # max_price makes the pinned price snapshot a provider-side limit: an endpoint priced above it is not used.
+    chosen = {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny",
+              "max_price": {"prompt": float(Decimal(spec.pricing.input_usd_per_million_tokens)),
+                            "completion": float(Decimal(spec.pricing.output_usd_per_million_tokens))}}
     if spec.zdr:
         chosen["zdr"] = True
     return chosen
@@ -268,11 +270,8 @@ class LlmTarget:
                     async with client.stream("POST", endpoint, headers=headers, content=body,
                                              extensions=extensions) as response:
                         status = _status_class(response.status_code)
-                        if response.status_code in REJECTED_BEFORE_PROCESSING:
-                            meta["rejected_before_processing"] = True
-                            raise HttpTargetError(REJECTED_BEFORE_PROCESSING[response.status_code])
-                        if response.status_code in TYPED_BUT_COST_UNKNOWN:
-                            raise HttpTargetError(TYPED_BUT_COST_UNKNOWN[response.status_code])
+                        if response.status_code in TYPED_STATUS:
+                            raise HttpTargetError(TYPED_STATUS[response.status_code])
                         if status == "3xx":
                             raise HttpTargetError("llm_redirect")
                         if status != "2xx":
@@ -306,8 +305,6 @@ def resolve_cost(meta: dict | None, usage: Usage | None, table) -> tuple[int, st
     The comparison between the two is kept as evidence and never silently reconciled.
     """
     from evalops import budget
-    if meta and meta.get("rejected_before_processing"):
-        return 0, "COMPUTED", {"basis": "rejected_before_processing"}
     if usage is None:
         return None
     computed = budget.cost_micro(table, usage.input_tokens, usage.output_tokens)

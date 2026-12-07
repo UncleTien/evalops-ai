@@ -95,7 +95,8 @@ def test_request_body_contains_only_documented_fields_with_fixed_routing():
         "model": "vendor/model-a", "max_tokens": 40, "stream": False, "temperature": 0.2, "seed": 3,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Question?"}],
-        "provider": {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"},
+        "provider": {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny",
+                     "max_price": {"prompt": 0.5, "completion": 1.5}},
     }
     minimal = json.loads(build_body(spec(zdr=True), request()))
     assert set(minimal) == {"model", "messages", "max_tokens", "stream", "provider"}
@@ -175,7 +176,7 @@ def test_cost_resolution_prefers_reported_keeps_the_difference_and_never_invents
     assert resolve_cost({}, usage, table) == (10, "COMPUTED", {"computed_micro": 10, "reported_micro": None})
     assert resolve_cost({}, None, table) is None
     assert resolve_cost({"reported_cost_micro": 5}, None, table) is None  # a cost without usage is not trusted alone
-    assert resolve_cost({"rejected_before_processing": True}, None, table)[:2] == (0, "COMPUTED")
+    assert resolve_cost({"rejected_before_processing": True}, None, table) is None  # no evidence of zero cost
 
 
 # ---- transport -------------------------------------------------------------------------------------------------
@@ -237,12 +238,12 @@ def test_non_public_resolution_is_refused_without_dispatch(monkeypatch, address)
 
 
 @pytest.mark.parametrize(("status", "error", "rejected"), [
-    (400, "llm_invalid_request", False), (401, "llm_auth_failed", True), (402, "llm_insufficient_credits", True),
-    (403, "llm_forbidden", True), (404, "llm_invalid_request", False), (429, "llm_rate_limited", True),
+    (400, "llm_invalid_request", False), (401, "llm_auth_failed", False), (402, "llm_insufficient_credits", False),
+    (403, "llm_forbidden", False), (404, "llm_invalid_request", False), (429, "llm_rate_limited", False),
     (408, "llm_provider_timeout", False), (500, "llm_provider_error", False), (502, "llm_provider_error", False),
     (503, "llm_provider_error", False), (302, "llm_redirect", False),
 ])
-def test_http_statuses_are_classified_and_only_documented_rejections_are_cost_free(monkeypatch, status, error, rejected):
+def test_http_statuses_are_typed_and_none_is_assumed_cost_free(monkeypatch, status, error, rejected):
     public(monkeypatch)
     mock_http(monkeypatch, lambda _: reply(b'{"error": {"code": 1, "message": "private detail"}}', status,
                                            {"Location": "/x"} if status == 302 else None))
