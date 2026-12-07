@@ -12,7 +12,7 @@
   "expected": {"answers": ["51"]}, "split": "test", "source_family": "pilot-general",
   "metadata": {"provenance": "hand-authored T06 pilot fixture"}},
  {"id": "p-ext-1", "task_type": "extraction",
-  "input": "Return only a JSON object with keys \"item\" (string) and \"qty\" (integer). Text: Please ship 4 lamps by Friday.",
+  "input": "Return only a JSON object with keys \"item\" (string) and \"qty\" (integer). Copy the item word exactly as written in the source text. Text: Please ship 4 lamps by Friday.",
   "expected": {"value": {"item": "lamps", "qty": 4}, "paths": ["/item", "/qty"],
                "schema": {"type": "object", "required": ["item", "qty"], "additionalProperties": false,
                           "properties": {"item": {"type": "string"}, "qty": {"type": "integer"}}}},

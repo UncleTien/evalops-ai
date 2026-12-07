@@ -1,81 +1,96 @@
 # T06 live inference pilot plan
 
-**Status: PREPARED, NOT EXECUTED.** No live request has been made. No live request is allowed until the owner approves the provider, two models, the dataset review, the financial semantics and the budget below. Authorized inference budget today: USD 0. Nothing here is an authorization.
+**Status: PREPARED, NOT EXECUTED.** No inference request has been made. Authorized inference budget today: USD 0. The owner selected the provider and models, but live execution still needs the owner's confirmation of the final dataset, the pricing snapshot, account readiness and the go decision. Nothing here is an authorization.
+
+## Approved technical decisions (owner, T06.2)
+
+Provider OpenRouter. Models `mistralai/mistral-nemo` and `openai/gpt-4o-mini`. No `:free` model. Proposed pilot budget USD 0.01. At most 12 inference requests (6 cases per model), no automatic retry.
 
 ## Purpose
 
-Verify the real provider integration end to end: request contract, returned model, usage, cost unit, error handling, ledger settlement, evidence and replay. The pilot does **not** rank models. Six cases support no quality conclusion and the report states that.
+Verify the real provider integration end to end: request contract, routing, returned model, usage, cost unit, error handling, the overrun-aware ledger, evidence and replay. It does **not** rank models. Six cases support no quality conclusion.
 
-## Scope proposed for approval
+## Metadata verification (public GET only, 2026-12-07T10:17Z)
 
-| Item | Proposal |
+Three unauthenticated GET requests, no inference: `GET /api/v1/models`, `GET /api/v1/models/mistralai/mistral-nemo/endpoints` and `GET /api/v1/models/openai/gpt-4o-mini/endpoints`. Evidence: [reduced JSON](../research/data/openrouter_candidates_2026-12-07.json). Both slugs are listed, have no `expiration_date`, and the catalog prices equal those of the previous check.
+
+| | `mistralai/mistral-nemo` | `openai/gpt-4o-mini` |
+|---|---|---|
+| Family | Mistral, open weight | OpenAI GPT, proprietary |
+| Catalog price per million tokens, input / output | USD 0.029 / 0.03 | USD 0.15 / 0.60 |
+| Endpoints (provider, quantization, input / output USD per million) | Io Net fp8 0.0175 / 0.0228 · DeepInfra fp8 flex 0.0232 / 0.024 · DeepInfra fp8 0.029 / 0.03 · Parasail fp8 0.03 / 0.03 · NextBit int4 0.03 / 0.03 | Azure 0.15 / 0.60 · OpenAI 0.15 / 0.60 |
+| Endpoints that satisfy `max_price` of the catalog price | Io Net, DeepInfra flex, DeepInfra (3 of 5). Parasail and NextBit are priced above 0.029 input and are excluded | Both |
+| Endpoints that list `max_tokens`, `temperature`, `seed` (what we send, so what `require_parameters: true` requires) | All five | **OpenAI only.** The Azure endpoint lists `max_completion_tokens` instead of `max_tokens`, so it is excluded |
+| `response_format` / `structured_outputs` | Not used by the pilot (plain text). Io Net does not list `response_format` | Not used by the pilot |
+| Extra pricing dimensions in the metadata | Cache-read prices on some endpoints, none are used by a request without caching | `input_cache_read` only |
+| Tokenizer (catalog) | Mistral | GPT |
+
+Findings and what they mean:
+
+1. **Both models can be routed** with no fallback and `require_parameters: true`, because at least one endpoint satisfies every parameter we send and the price limit.
+2. **Data collection `deny` cannot be verified from public metadata.** The endpoint objects carry no data-policy field. Whether `deny` leaves an endpoint depends on the provider policies and the account privacy setting. If none remains, the request fails and the pilot stops. This is the main open risk for `openai/gpt-4o-mini`.
+3. **`max_price` semantics are documented, not live-verified**: a maximum price in USD per million tokens, applied to the endpoint that serves the request. With the catalog price as the limit, `mistral-nemo` excludes two of five endpoints. If the unit were misread the request would fail rather than overspend, and that outcome would stop the pilot.
+4. **Fixed routing never selects a model fallback.** The adapter sends no `models` array, `allow_fallbacks: false`, and no `order` or `only`, so within the allowed endpoints OpenRouter still picks among them. The returned `model` and the generation id are recorded, but the serving provider name is not stored (a documented follow-up).
+5. No additional fee or pricing dimension applies to a text request without caching, tools or web search.
+
+If either model were unavailable I would report it and propose a replacement. None was needed. I have not substituted any model.
+
+## Scope
+
+| Item | Value |
 |---|---|
-| Provider | OpenRouter chat completions, one adapter. |
-| Models | The owner picks two of the three candidates below. |
-| Dataset | [Six synthetic cases](t06_pilot_dataset_review.md), status NOT_REVIEWED. Not EvalBench. |
-| Prompt | `pilot-qa` version 1, system "Answer with the shortest correct answer only. No explanation.", template `{input}`. |
-| Metrics | `normalized-exact-match` (QA), `schema-validity`, `field-accuracy` (extraction). |
-| Requests | 6 per model, one attempt each, no retry. At most 12 inference requests. |
-| Limits | `max_output_tokens` 64 (sent to the provider as `max_tokens`), timeout 20 s, `temperature` 0, `seed` 7 (recorded, no determinism claim). `max_input_tokens` 320 is a **local** check only (see below). |
-| Routing | `allow_fallbacks: false`, `require_parameters: true`, `data_collection: deny` and `max_price` equal to the price snapshot. |
-| Not requested | No `GET /api/v1/generation`, no endpoint listing, no model fallbacks, no streaming, no tools. |
+| Dataset | [Six synthetic cases](t06_pilot_dataset_review.md), including the wording fix for p-ext-1. Status NOT_REVIEWED. Not EvalBench. |
+| Prompt | [`pilot-qa` version 1](../../tests/fixtures/t06_pilot_prompt.json), checksum `394686905063bbf0616ccd8cc611777a469ba72c21da7688af443365ff62d22c`. |
+| Metrics | `normalized-exact-match` (QA), `schema-validity` and `field-accuracy` (extraction). Evaluator unchanged. |
+| Requests | 6 per model, one attempt each, at most 12. No retry. |
+| Limits | `max_output_tokens` 64 (sent as `max_tokens`, a provider limit). Timeout 20 s. `temperature` 0, `seed` 7. `max_input_tokens` 320 is a **local estimate** limit, not a provider limit. |
+| Routing | `allow_fallbacks: false`, `require_parameters: true`, `data_collection: deny`, `max_price` equal to the snapshot price. |
+| Not requested | No `GET /api/v1/generation`, no streaming, tools, plugins or fallbacks. |
 
-## Candidate models (public catalog, `GET /api/v1/models`, verified 2026-12-07)
+## Cost plan (prices of 2026-12-07)
 
-Source for every price: <https://openrouter.ai/api/v1/models>, the public catalog read with no key. The slug, price and supported parameters are copied from it. All three are non-reasoning text models, not `:free`, with no `expiration_date` and no conditional price overrides listed. All list `max_tokens`, `temperature`, `seed`, `response_format` and `structured_outputs` as supported, so `require_parameters` can be satisfied at the model level. Endpoint-level support and whether `data_collection: deny` leaves an endpoint available are **not verified** (the docs say support is per endpoint).
+Worst case per request is `ceil(320 × p_in) + ceil(64 × p_out)` micro-USD, exactly the reservation the ledger holds. Expected cost assumes the six prompts count about 47, 45, 46, 44, 71 and 58 input tokens (characters divided by 4, plus framing), and 5 output tokens for QA and 22 for extraction, with each request rounded up to a micro-USD.
 
-| | A | B | C |
+| | `mistral-nemo` | `gpt-4o-mini` | Both |
 |---|---|---|---|
-| Exact slug | `mistralai/mistral-nemo` | `meta-llama/llama-3.1-8b-instruct` | `openai/gpt-4o-mini` |
-| Family | Mistral (open weight) | Meta Llama 3 (open weight) | OpenAI GPT (proprietary) |
-| Input USD per million tokens | 0.029 | 0.05 | 0.15 |
-| Output USD per million tokens | 0.03 | 0.08 | 0.60 |
-| Context | 131,072 | 131,072 | 128,000 |
-| Tokenizer (catalog) | Mistral | Llama3 | GPT |
-| JSON output | `response_format`, `structured_outputs` | same | same |
-| Known limitations | Several hosts at different prices, so `max_price` may exclude some. Catalog default temperature 0.3, overridden to 0. | Small 8B model, expect formatting slips. Several hosts. | Moderated (`content_filter` possible). Whether `deny` leaves an endpoint is unknown. Highest price of the three. |
-| Worst case, 6 cases | USD 0.000072 | USD 0.000132 | USD 0.000522 |
-| Expected, 6 cases (rough) | about USD 0.00002 | about USD 0.00002 | about USD 0.00009 |
+| Reservation per request | 12 micro-USD | 87 micro-USD | |
+| Conservative worst case, 6 requests | USD 0.000072 | USD 0.000522 | USD 0.000594 |
+| Expected, 6 requests (rough) | about USD 0.000019 | about USD 0.000089 | about USD 0.000108 |
 
-Alternates seen in the same catalog: `google/gemma-3-4b-it` (Google, 0.05 / 0.10) and `qwen/qwen3-30b-a3b-instruct-2507` (Alibaba, 0.10 / 0.30). I have not chosen any model.
+**What bounds the spend, and what does not.** The 64-token output limit is enforced by the provider. The 320-token input limit is only a local estimate: the provider bills with each model's own tokenizer, and the six rendered prompts have a local bound between 192 and 303. The ledger refuses any request above the estimate and records any provider cost above a reservation as an overrun, then stops. **USD 0.01 is not a guaranteed provider spending limit.** It is a budget for our ledger. The only provider-side limits are the 64-token output cap, `max_price`, the 12-request count and whatever limit the OpenRouter account or key carries. The owner decides whether to set a credit limit on the key and how much credit to buy, and I have not verified OpenRouter's minimum purchase or any fee on credits.
 
-## Cost method and bounds
+Per-experiment cap proposed: USD 0.005 each, so the two together stay within USD 0.01. Both are far above their worst cases.
 
-Worst case per attempt is `ceil(320 × p_in) + ceil(64 × p_out)` in micro-USD using the price in micro-USD per million tokens, exactly what `POST /v1/experiments/estimate` reports. For the three candidates that is 12, 22 and 87 micro-USD, so six cases cost at most 72, 132 and 522 micro-USD. Any two of them total at most 654 micro-USD, which is **USD 0.000654**. The expected figure assumes about 44 input tokens (characters divided by 4 plus framing) and about 6 output tokens for QA and 22 for extraction per case, with each request rounded up. It is a rough estimate, not a measurement.
+Factors that can make the cost differ: native tokenization and chat-template tokens, endpoint choice within `max_price`, a possible charge for prompt processing on a failed request, provider rounding of the reported cost, the unconfirmed credit-to-USD relation, and a price change before the run (the snapshot must be re-read on the day).
 
-**Proposed maximum total budget: USD 0.05 as you proposed, which is about 76 times the worst case of any pair. I recommend a lower hard cap of USD 0.01 (still over 15 times the worst case), because the real exposure of the pilot is the provider account's own minimum, not our inference cost.** I have not verified OpenRouter's minimum credit purchase or any fee on credits. That is your decision and is outside this repository's ledger. Either figure is only a proposal.
+## Staged execution
 
-Factors that could make the real cost differ:
+Stage 1 per model: send only the first request and inspect it before continuing. Check the returned `model`, finish reason, token counts against the local estimate, reported cost against the computed cost and the reservation, the response and error shapes, and that no secret or prompt appears in the report or traces. Stage 2: the remaining five cases of that model. Then the second model the same way. The total stays at 12 requests.
 
-1. Native tokenization and chat-template tokens add a few tokens per request, and the provider's count may exceed our local bound. A larger cost is held, flagged and stops further dispatch.
-2. Several hosts serve the same model at different prices. `max_price` caps this at the snapshot.
-3. Failed or empty responses may still be charged for prompt processing. The ledger holds them at the full reservation until you reconcile them.
-4. A model that emits hidden reasoning would bill it as output. The candidates are non-reasoning.
-5. Provider cost rounding, the unconfirmed credit-to-USD relation and any per-request fee not shown in the catalog.
-6. The catalog price can change before the run. The snapshot must be re-read on the day of the run.
+The current worker has no built-in checkpoint. Until one exists, the supported control is manual: run one model at a time and cancel the experiment through `POST /v1/experiments/{id}/cancel` after the first attempt appears. A cancel does not stop a request that was already admitted. A built-in "stop after N dispatches" worker option would make this reliable. It is **not implemented** and needs the owner's decision.
 
-## What the input limit really enforces
-
-`max_input_tokens` is **not** a provider parameter and the provider will not reject a long prompt on our behalf. The gateway refuses to send a request whose local bound (UTF-8 bytes plus 16 per message plus 16) exceeds the limit, and that bound is only a heuristic because billing uses each model's own tokenizer. The six pilot prompts have a bound between 165 and 221, all under 320. The provider's `max_tokens` (64) is the only limit the provider itself applies. The pilot compares reported prompt tokens with the bound to learn how far apart they are.
+Dispatch stops for any of these: a recorded overrun, a routing mismatch (returned model differs from the requested one in a way the owner did not expect), a privacy concern, an unexpected error class, a cost above the estimate by more than the owner accepts, or an incompatible response.
 
 ## Expected evidence
 
-Per attempt: requested and returned model, finish reason, generation id, token usage, reported cost, computed cost and their difference, wall latency and error class. Per run: spend by provenance, holds, operational error rate, tokens, cost per evaluated case and evaluation results. A manual balance check before and after the run confirms the cost unit and any unexplained hold. Traces stay in PostgreSQL.
+Per attempt: requested and returned model, finish reason, generation id, token usage, reported and computed cost, difference, wall latency, error class. Per run: liability, spend by provenance, overrun and breach state, holds, error rate, tokens, cost per evaluated case, evaluation results, gate replay. A manual balance check before and after confirms the cost unit and explains every hold.
 
-## Environment variables
+## Environment configuration
+
+Checked by presence and format only (no value displayed). Result today: the approved endpoint line is correct, the key line is present and well formed, the models line still holds the two placeholders, and the loopback flag is unset. Required content:
 
 ```
 EVALOPS_LLM_APPROVED_ENDPOINTS=https://openrouter.ai/api/v1/chat/completions
-EVALOPS_LLM_APPROVED_MODELS=<exact slug 1>,<exact slug 2>
-EVALOPS_LLM_API_KEY_OPENROUTER=<key>
+EVALOPS_LLM_APPROVED_MODELS=mistralai/mistral-nemo,openai/gpt-4o-mini
+EVALOPS_LLM_API_KEY_OPENROUTER=<keep your existing key>
 ```
 
-`EVALOPS_LLM_ALLOW_LOOPBACK` stays unset. Replace the angle-bracket placeholders with the real values and do not paste the key in chat. A value containing `<` or `>` makes the shell fail to source `.env`.
+Leave `EVALOPS_LLM_ALLOW_LOOPBACK` unset. The credential alias in the target profile is `OPENROUTER`. A value containing `<` or `>` makes the shell fail when sourcing `.env`.
 
-## Execution steps after approval
+## Steps after you approve
 
-1. `POST /v1/llm-targets/validate` for each model. No provider traffic.
-2. Import and freeze the reviewed dataset after your approval.
-3. `POST /v1/experiments/estimate`, confirm the worst case is within the approved budget and the price snapshot is the one you approved.
-4. Run one model, read the report and the ledger, then run the next.
-5. Reconcile every hold by hand and record the results and the balance check in the [acceptance evidence](acceptance_criteria.md). Stop on any unexpected spend, authentication failure or error class outside this plan.
+1. `POST /v1/llm-targets/validate` for each model (no provider traffic).
+2. Import and freeze the reviewed dataset (an owner-approved action).
+3. `POST /v1/experiments/estimate` and compare with the approved budget and snapshot.
+4. Stage 1 then stage 2 for the first model, review, then the second model.
+5. Reconcile every hold by hand and record results and the balance check in the [acceptance evidence](acceptance_criteria.md). Stop on any condition listed above.

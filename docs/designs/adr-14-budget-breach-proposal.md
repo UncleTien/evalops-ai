@@ -1,6 +1,6 @@
 # ADR-14 proposal: provider cost above the reservation (budget breach)
 
-**Status: PROPOSED. Not implemented. Needs the owner's approval before any schema or ledger change.**
+**Status: APPROVED by the owner (T06.2) and IMPLEMENTED in migration `0007_t06_overrun`.** The original proposal text follows, then the implementation notes at the end.
 
 ## Problem
 
@@ -42,3 +42,14 @@ Independent SQL checks that account equals the event sums including overrun, tha
 ## Decision requested
 
 Approve, change or reject the proposal. Until then the interim stop rule applies and the pilot's tiny worst case (see the pilot plan) makes a breach very unlikely.
+
+## Implementation notes (T06.2)
+
+- **Schema.** `budget_account.overrun_micro` (non-negative), `budget_event.d_overrun`, event kind `OVERRUN` (`d_reserved = d_spent = d_held = 0`, `d_overrun > 0`), every other kind requires `d_overrun = 0`, and a partial unique index allows one `OVERRUN` per attempt. The trigger that applies events to the account and the empty-start guard were rewritten from the live function definitions. The oversubscription CHECK `reserved + spent + held <= cap` is unchanged, so admission invariants are preserved.
+- **Accounting.** When a provider cost `C` exceeds the reservation `R`: `SETTLE` records `spent = R`, then `OVERRUN` records `C - R`. `attempt.cost_micro = C`, so spent plus overrun equals the actual cost with no double counting. Reconciling a held attempt above its hold writes `HOLD_SETTLE` (spent = hold) and `OVERRUN` (excess), provenance `RECONCILED`. Mock and HTTP modes keep their old rule: a reconcile above the hold is refused.
+- **Terms in the API.** `liability_micro = spent + held + overrun` (reserved in-flight money is exposure, not yet liability). `reservation_overrun` is `overrun > 0`. `budget_breach` is `liability > cap`. `dispatch_halted` is `overrun > 0`. `available_micro` subtracts overrun.
+- **Admission.** Under the account row lock, nothing is admitted while `overrun > 0` and otherwise only if the reservation fits in the available budget. Attempts already in flight still settle and each records its own overrun.
+- **Reconciliation.** Audited, once per attempt. The identical request (same actual and reason) returns the recorded result with no new event. A different request gets 409. Concurrent identical requests record the excess once.
+- **Gate.** An experiment with a recorded overrun adds a `budget-integrity` outcome with status INCONCLUSIVE, only when the overrun is positive and only for model targets, so no historical report digest changes. FAIL keeps precedence. A baseline from such an experiment is refused (`baseline_has_budget_breach`).
+- **Downgrade.** `0007` refuses to downgrade once any overrun exists. Rollback strategy: roll forward, or restore the backup taken before the upgrade. Rolling back an empty overrun history is allowed and tested. `0006` refuses once real-provider evidence exists (tested).
+- **Not done.** A dedicated acknowledgement of an overrun (clearing `dispatch_halted`) does not exist. A halted experiment stays halted, which is the conservative choice. Account-level, cross-experiment caps are out of scope.

@@ -70,18 +70,23 @@ def snapshot(session: Session, experiment_id: UUID, *, lock: bool = False) -> Bu
 
 
 def _event(session: Session, experiment_id: UUID, attempt_id: UUID | None, kind: str, *,
-           reserved: int = 0, spent: int = 0, held: int = 0, provenance: str, note: str | None = None) -> None:
+           reserved: int = 0, spent: int = 0, held: int = 0, overrun: int = 0, provenance: str,
+           note: str | None = None) -> None:
     session.execute(insert(BudgetEvent).values(
         experiment_id=experiment_id, attempt_id=attempt_id, kind=kind, d_reserved=reserved, d_spent=spent,
-        d_held=held, provenance=provenance, note=note,
+        d_held=held, d_overrun=overrun, provenance=provenance, note=note,
     ))
+
+
+def available(account: BudgetAccount) -> int:
+    """Budget still open for a new reservation. Recorded overrun is liability and is never available."""
+    return account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro - account.overrun_micro
 
 
 def reserve(session: Session, experiment_id: UUID, attempt_id: UUID, amount: int) -> None:
     """Compare-and-reserve under the account row lock. The caller holds the same transaction as the intent."""
     account = snapshot(session, experiment_id, lock=True)
-    available = account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro
-    if amount > available:
+    if account.overrun_micro > 0 or amount > available(account):
         raise BudgetExceeded
     _event(session, experiment_id, attempt_id, "RESERVE", reserved=amount, provenance="NONE")
 
@@ -92,6 +97,19 @@ def settle(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: in
     if actual > reserved:
         raise ValueError("actual_exceeds_reservation")
     _event(session, experiment_id, attempt_id, "SETTLE", reserved=-reserved, spent=actual, provenance=provenance)
+
+
+def settle_with_overrun(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: int, actual: int, *,
+                        provenance: str) -> int:
+    """Record the full provider liability. The part within the reservation is settled and the excess is an OVERRUN
+    event, so spent plus overrun equals the actual cost and nothing is counted twice. Returns the overrun."""
+    settled = min(actual, reserved)
+    _event(session, experiment_id, attempt_id, "SETTLE", reserved=-reserved, spent=settled, provenance=provenance)
+    excess = actual - settled
+    if excess:
+        _event(session, experiment_id, attempt_id, "OVERRUN", overrun=excess, provenance=provenance,
+               note="actual_exceeds_reservation")
+    return excess
 
 
 def release(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: int, note: str) -> None:
@@ -115,15 +133,19 @@ def table_for(manifest: dict) -> "PriceTable":
 
 
 def resolve_hold(session: Session, experiment_id: UUID, attempt_id: UUID, reserved: int,
-                 actual: int | None, note: str, *, provenance: str = "SIMULATED") -> None:
-    """Audited reconciliation of a hold. actual=None means proven never billed."""
+                 actual: int | None, note: str, *, provenance: str = "SIMULATED") -> int:
+    """Audited reconciliation of a hold. actual=None means proven never billed. An actual above the hold records
+    the excess as overrun (ADR-14). Returns the overrun."""
     if actual is None:
         _event(session, experiment_id, attempt_id, "HOLD_RELEASE", held=-reserved, provenance="NONE", note=note)
-    else:
-        if actual > reserved:
-            raise ValueError("actual_exceeds_hold")
-        _event(session, experiment_id, attempt_id, "HOLD_SETTLE", held=-reserved, spent=actual,
-               provenance=provenance, note=note)
+        return 0
+    settled = min(actual, reserved)
+    _event(session, experiment_id, attempt_id, "HOLD_SETTLE", held=-reserved, spent=settled,
+           provenance=provenance, note=note)
+    excess = actual - settled
+    if excess:
+        _event(session, experiment_id, attempt_id, "OVERRUN", overrun=excess, provenance=provenance, note=note)
+    return excess
 
 
 def ledger_view(session: Session, experiment_id: UUID) -> dict:
@@ -131,10 +153,12 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
     events = session.scalars(
         select(BudgetEvent).where(BudgetEvent.experiment_id == experiment_id).order_by(BudgetEvent.id)
     ).all()
-    sums = {name: sum(getattr(event, name) for event in events) for name in ("d_reserved", "d_spent", "d_held")}
-    consistent = (sums["d_reserved"], sums["d_spent"], sums["d_held"]) == (
-        account.reserved_micro, account.spent_micro, account.held_micro)
-    available = account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro
+    sums = {name: sum(getattr(event, name) for event in events)
+            for name in ("d_reserved", "d_spent", "d_held", "d_overrun")}
+    consistent = (sums["d_reserved"], sums["d_spent"], sums["d_held"], sums["d_overrun"]) == (
+        account.reserved_micro, account.spent_micro, account.held_micro, account.overrun_micro)
+    open_budget = available(account)
+    liability = account.spent_micro + account.held_micro + account.overrun_micro
     unreconciled = session.scalar(select(func.count()).where(
         Attempt.experiment_id == experiment_id, Attempt.reconciliation.is_(None),
         (Attempt.state == "AMBIGUOUS") | ((Attempt.state == "SETTLED") & (Attempt.cost_provenance == "UNKNOWN"))))
@@ -156,10 +180,14 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
         "currency": "USD", "unit": "micro-usd", "cost_class": ("provider-metered" if llm else "evaluation-only" if evaluation_only else "simulated"),
         "cap_micro": account.cap_micro, "reserved_micro": account.reserved_micro,
         "simulated_spent_micro": 0 if llm else account.spent_micro, "held_unknown_micro": account.held_micro,
-        "available_micro": available,
+        "available_micro": open_budget,
+        "overrun_micro": account.overrun_micro, "liability_micro": liability,
+        "reservation_overrun": account.overrun_micro > 0, "budget_breach": liability > account.cap_micro,
+        "dispatch_halted": account.overrun_micro > 0,
         "cap_usd": usd(account.cap_micro), "simulated_spent_usd": "0" if llm else usd(account.spent_micro),
         "reserved_usd": usd(account.reserved_micro), "held_unknown_usd": usd(account.held_micro),
-        "available_usd": usd(available),
+        "available_usd": usd(open_budget), "overrun_usd": usd(account.overrun_micro),
+        "liability_usd": usd(liability),
         "actual_billed_micro": None if evaluation_only or llm else 0,
         "actual_billed_usd": None if evaluation_only or llm else "0",
         "billing": ("provider-metered: spend is provider-reported or computed from the price snapshot, "
@@ -169,7 +197,7 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
         "ledger_consistent": consistent,
         "events": [
             {"id": e.id, "attempt_id": e.attempt_id, "kind": e.kind, "d_reserved_micro": e.d_reserved,
-             "d_spent_micro": e.d_spent, "d_held_micro": e.d_held, "provenance": e.provenance,
+             "d_spent_micro": e.d_spent, "d_held_micro": e.d_held, "d_overrun_micro": e.d_overrun, "provenance": e.provenance,
              "note": e.note, "created_at": e.created_at}
             for e in events
         ],

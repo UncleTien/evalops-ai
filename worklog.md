@@ -199,3 +199,13 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **`.env` observation** — The ignored `.env` already holds the three `EVALOPS_LLM_*` names, but the models line still contains angle-bracket placeholders, which makes the shell fail to source it. I did not read the key, did not edit `.env` and used no key. Tests clear `EVALOPS_LLM_*` before collection.
 - **Cost** — USD 0 inference. One free public GET for the catalog.
 - **Status** — T06 BLOCKED (PENDING_USER_ACTION), not accepted, not merged.
+
+## T06.2 · Financial accounting completion and live pilot readiness
+
+- **Owner decisions** — OpenRouter with `mistralai/mistral-nemo` and `openai/gpt-4o-mini`, no free models, proposed budget USD 0.01, at most 12 requests, no retry. ADR-14 approved. No live inference approved. T06 stays BLOCKED (PENDING_USER_ACTION).
+- **ADR-14** — Migration `0007_t06_overrun`, `overrun_micro`, `OVERRUN` event, unique one-overrun-per-attempt index, admission halt after an overrun, idempotent audited reconciliation, gate `budget-integrity` outcome, baseline refusal, report and API fields (liability, cap, overrun, breach, halted). Two bugs found by my own tests while building it: an autoflush ordering error in the settle path and a missing model index (caught by `alembic check`).
+- **Verification** — Independent oracle and PostgreSQL tests for the required cases, migration tests on throw-away databases, a separate read-only review (no Critical or Major). Development database upgraded additively with `alembic upgrade head`. Nothing destructive.
+- **Dataset** — `p-ext-1` input gained "Copy the item word exactly as written in the source text." with unchanged ground truth. The pilot prompt now forbids explanation, Markdown and added punctuation. Evaluators unchanged. Ground truth is pinned in `tests/test_t06_pilot_fixture.py`. Status NOT_REVIEWED.
+- **Metadata** — Three public GET requests at 2026-12-07T10:17Z (catalog and the two endpoint listings). No inference, no key use. Evidence in `docs/research/data/`. Findings: both models available and unexpired, prices unchanged, Azure endpoint of `gpt-4o-mini` excluded by `require_parameters`, two of five `mistral-nemo` endpoints excluded by `max_price`, data-collection compatibility not verifiable from public metadata.
+- **`.env`** — Checked by presence and format only. The endpoint line is correct, the key line is present and well formed, the models line still holds placeholders, the loopback flag is unset. Not edited.
+- **Cost** — USD 0 inference. Three free public GET requests.

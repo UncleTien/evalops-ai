@@ -55,3 +55,7 @@ Additional pages read: [structured outputs](https://openrouter.ai/docs/guides/fe
 | Rate limits | `:free` models are limited. Paid models have no published per-model limit in the pages read. | D | The pilot sends at most 12 requests, sequentially. |
 
 Fixture-verified behavior is the parse, classification, settlement and ledger handling described in the [design](../designs/task-06.md). Live-verified behavior: none.
+
+## Endpoint-level verification (T06.2, 2026-12-07T10:17Z)
+
+Three public GET requests (catalog and the two endpoint listings), no key, no inference. Reduced evidence: [openrouter_candidates_2026-12-07.json](data/openrouter_candidates_2026-12-07.json). Findings are in the [pilot plan](../testing/llm_pilot_plan.md#metadata-verification-public-get-only-2026-12-07t1017z). In short: both slugs are listed and unexpired, prices unchanged, `mistral-nemo` has five endpoints of which three satisfy `max_price`, and `openai/gpt-4o-mini` has two endpoints of which only the OpenAI one lists `max_tokens`. Public metadata has no data-collection field, so `deny` compatibility, the `max_price` semantics and the credit-to-USD relation remain **documented only**, not live-verified.

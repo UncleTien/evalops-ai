@@ -133,14 +133,16 @@ def check_ledger(env: Env, experiment_id) -> None:
     """Independent invariants, computed in SQL from raw rows. Not derived from production helpers."""
     exp = str(experiment_id)
     acct = env.account(exp)
-    sums = env.sql("SELECT coalesce(sum(d_reserved),0), coalesce(sum(d_spent),0), coalesce(sum(d_held),0) "
-                   "FROM budget_event WHERE experiment_id = :id", id=exp)[0]
-    assert (acct["reserved"], acct["spent"], acct["held"]) == tuple(sums), "account diverged from ledger"
+    sums = env.sql("SELECT coalesce(sum(d_reserved),0), coalesce(sum(d_spent),0), coalesce(sum(d_held),0), "
+                   "coalesce(sum(d_overrun),0) FROM budget_event WHERE experiment_id = :id", id=exp)[0]
+    overrun = env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :id", id=exp)[0][0]
+    assert (acct["reserved"], acct["spent"], acct["held"], overrun) == tuple(sums), "account diverged from ledger"
+    assert overrun >= 0
     assert acct["reserved"] + acct["spent"] + acct["held"] <= acct["cap"], "oversubscribed"
     for attempt_id, state, reserved, provenance, cost, reconciliation in env.sql(
             "SELECT id, state, reserved_micro, cost_provenance, cost_micro, reconciliation FROM attempt "
             "WHERE experiment_id = :id", id=exp):
-        events = env.sql("SELECT kind, d_reserved, d_spent, d_held FROM budget_event WHERE attempt_id = :a "
+        events = env.sql("SELECT kind, d_reserved, d_spent, d_held, d_overrun FROM budget_event WHERE attempt_id = :a "
                         "ORDER BY id", a=attempt_id)
         kinds = [e[0] for e in events]
         assert kinds[0] == "RESERVE" and events[0][1] == reserved
@@ -155,14 +157,15 @@ def check_ledger(env: Env, experiment_id) -> None:
         if state == "ABANDONED_UNSENT":
             assert terminal == ["RELEASE"]
         elif provenance in ("SIMULATED", "REPORTED", "COMPUTED"):
-            assert terminal == ["SETTLE"] and sum(e[2] for e in events) == cost
+            assert terminal == ["SETTLE"] and sum(e[2] + e[4] for e in events) == cost
+            assert sum(1 for k in kinds if k == "OVERRUN") == (1 if cost > reserved else 0)
         else:  # unknown or ambiguous: never zero, held at the full worst case until reconciled
             assert terminal == ["HOLD"]
             assert held == (0 if reconciliation else reserved)
     spent_from_attempts = env.sql(
         "SELECT coalesce(sum(cost_micro),0) + coalesce(sum((reconciliation->>'actual_micro')::bigint),0) "
         "FROM attempt WHERE experiment_id = :id", id=exp)[0][0]
-    assert acct["spent"] == spent_from_attempts, "spend does not equal attempt costs"
+    assert acct["spent"] + overrun == spent_from_attempts, "spend plus overrun does not equal attempt costs"
 
 
 def threads(count: int, target):

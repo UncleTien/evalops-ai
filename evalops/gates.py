@@ -265,6 +265,13 @@ def evaluate_gate(baseline: dict, candidate: dict, policy: GatePolicy, *, baseli
     comparison = compare(baseline, candidate, metrics)
     outcomes = [_required_evidence(policy, comparison, candidate)]
     outcomes += [_check(rule, comparison, candidate) for rule in policy.rules]
+    overrun = candidate["cost"].get("overrun_micro") or 0
+    if overrun:  # ADR-14: an unresolved provider overrun can block a PASS but never hides a FAIL
+        outcomes.append({"rule_id": "budget-integrity", "type": "budget_integrity", "metric": None,
+                         "status": "INCONCLUSIVE", "reason_code": "budget_overrun_recorded",
+                         "expected": {"overrun_micro": 0},
+                         "actual": {"overrun_micro": overrun, "liability_micro": candidate["cost"].get("liability_micro"),
+                                    "budget_breach": candidate["cost"].get("budget_breach")}})
     verdict = reduce_verdict(outcomes)
     release_blockers = []
     if verdict != "PASS":

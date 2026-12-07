@@ -80,7 +80,9 @@ def build_evidence(session: Session, experiment_id: UUID) -> dict:
         "results": results,
         "cost": {"simulated_spent_micro": ledger["simulated_spent_micro"], "held_unknown_micro": ledger["held_unknown_micro"],
                  "unreconciled_holds": ledger["unreconciled_holds"], "actual_billed_micro": ledger["actual_billed_micro"],
-                 "spent_micro": ledger.get("spent_micro")},
+                 "spent_micro": ledger.get("spent_micro"),
+                 **({"overrun_micro": ledger["overrun_micro"], "liability_micro": ledger["liability_micro"],
+                     "budget_breach": ledger["budget_breach"]} if target["mode"] == "llm" else {})},
         "built_by": SOFTWARE_VERSION, "evaluator_version": EVALUATOR_VERSION,
     }
     snapshot["evidence_digest"] = digest(snapshot)
@@ -136,6 +138,8 @@ def approve_baseline(session: Session, request: ApprovalRequest) -> BaselineAppr
         raise DomainError(409, "baseline_evidence_incomplete")
     if evidence["cost"]["unreconciled_holds"]:
         raise DomainError(409, "baseline_has_unreconciled_cost")
+    if evidence["cost"].get("overrun_micro"):
+        raise DomainError(409, "baseline_has_budget_breach")
     row = BaselineApproval(
         id=uuid4(), scope_key=request.scope_key, revision=(current.revision if current else 0) + 1,
         predecessor_id=current.id if current else None, experiment_id=request.experiment_id,

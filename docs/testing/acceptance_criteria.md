@@ -202,3 +202,21 @@ All results are local: a loopback provider fixture written from the documented O
 | Real contract check | Live provider behavior | NOT_RUN. Cost unit, rejection billing, routing availability and token basis are unverified. | PENDING_USER_ACTION |
 
 Review: a separate read-only reviewer agent (not an external audit) found no Critical or Major issue. Fixed from its notes (and later, in T06.1, no status settles at zero): provider metadata is secret-scanned, prompt rendering is single pass (a case input containing `{context}` is no longer substituted). Accepted residual risks: a cost above the reservation is held at the reservation (the ledger cannot record spend above a hold, the figure stays in `response_meta`, and ADR-14 is proposed to fix it), a malformed 200 discards billed usage and holds pessimistically, a computed cost depends on the owner's price snapshot, the 0006 downgrade fails if real-provider rows exist.
+
+## T06.2 financial accounting evidence (ADR-14, keyless)
+
+All local: PostgreSQL 16.15, a loopback provider fixture and an independent oracle (`oracle()` in `tests/test_t06_financial.py`, written from the ADR and not calling production code). No provider request, no key use, USD 0.
+
+| Criterion | Expected | Actual | Status |
+|---|---|---|---|
+| Actual below, equal to, above the reservation (within cap and above cap) and unknown | Account equals the oracle for each path | Five paths match: 12 per request, 160 per request, 3 × 12 + 200, 1,000,000, and four holds. Overrun, liability and breach flags match. | PASS (local) |
+| No double counting | Spent plus overrun equals actual cost, one overrun per attempt | `check_ledger` (SQL from raw rows) holds in every test. A second `OVERRUN` for an attempt, a wrongly shaped event and a direct account update are rejected by the database. | PASS (local) |
+| Overrun versus breach | Reservation overrun below the cap is not a breach | `over-last`: overrun 40, liability 236, breach false. `over-cost`: liability 1,000,000, breach true. | PASS (local) |
+| Dispatch after an overrun | No new admission, in-flight requests still settle | Sequential run: 1 request, 3 blocked. Four concurrent requests all in flight: four overruns recorded, ledger consistent. | PASS (local) |
+| Reconciliation | Audited, idempotent, concurrent-safe | Overrun recorded once. The identical request returns the same record with no new event. A different actual or reason gets 409. Four racing identical requests record one overrun. | PASS (local) |
+| Failure handling | Cancel, crash, late settlement, recovery | Cancel after an overrun keeps liability and cancels the rest. A crash after the request is recovered as a hold, not resent, then reconciled with an overrun. A stale worker records nothing. | PASS (local) |
+| Gate | An overrun cannot PASS. A FAIL stays FAIL | Overrun alone gives INCONCLUSIVE (exit 20). With a failing critical rule the verdict is FAIL (exit 10) and the report lists `budget-integrity` INCONCLUSIVE. Replays are identical. A baseline from an overrun run is refused. | PASS (local) |
+| Backward compatibility | Historical rows and digests unchanged | Mock and earlier provider rows read as zero overrun after `0007` up, down and up. New evidence keys appear only for model targets, and the new outcome only when an overrun exists. | PASS (local) |
+| Migrations | Guards on real rows, safe rollback | `0007` rolls back and forward over provider rows and refuses once an overrun exists. `0006` refuses with `REPORTED` rows. Both run on throw-away test databases. The development database was upgraded additively only. | PASS (local) |
+
+Review: a separate read-only agent (not an external audit) found no Critical or Major defect. Minor items: the per-event audit list lacked the overrun delta (fixed, with a test) and a hold flagged by the older interim rule would not halt dispatch (no such persisted run exists in the development database, which I did not scan beyond its migration state).

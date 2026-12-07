@@ -406,7 +406,7 @@ def llm_summary(session: Session, experiment: Experiment, ledger: dict) -> dict:
     results = [r for item in items for r in (item.evaluation or []) if r["status"] != "N/A"]
     operational = sum(1 for r in results if r["status"] in ("TARGET_ERROR", "EVALUATOR_ERROR", "MISSING"))
     evaluated = {item.id for item in items if any(r["status"] in ("PASS", "FAIL") for r in item.evaluation or [])}
-    spent = ledger["spent_micro"]
+    spent = ledger["spent_micro"] + ledger["overrun_micro"]  # actual settled cost, overrun included
     return {
         "model": experiment.manifest["target"]["profile"]["model"],
         "returned_models": sorted({a.response_meta["returned_model"] for a in sent
@@ -418,7 +418,9 @@ def llm_summary(session: Session, experiment: Experiment, ledger: dict) -> dict:
                        "max": latencies[-1] if latencies else None, "provenance": "measured-wall"},
         "operational_error_rate": operational / len(results) if results else None,
         "cases_evaluated": len(evaluated),
-        "spent_micro": spent, "spent_usd": ledger["spent_usd"], "held_unknown_micro": ledger["held_unknown_micro"],
+        "spent_micro": spent, "spent_usd": budget.usd(spent), "overrun_micro": ledger["overrun_micro"],
+        "liability_micro": ledger["liability_micro"], "budget_breach": ledger["budget_breach"],
+        "held_unknown_micro": ledger["held_unknown_micro"],
         "cost_per_evaluated_case_micro": spent // len(evaluated) if evaluated and not ledger["unreconciled_holds"] else None,
         "cost_per_case_note": "undefined while unreconciled holds exist" if ledger["unreconciled_holds"] else None,
         "exceeds_reservation_attempts": sum(1 for a in sent if a.response_meta

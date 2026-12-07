@@ -1,0 +1,58 @@
+# ruff: noqa: F401, F811
+"""Migrations 0006 and 0007 on a database that holds real-provider rows. Runs on its own throw-away test database."""
+
+import pytest
+from alembic import command
+from sqlalchemy import text
+
+from tests.t02_helpers import check_ledger
+from tests.test_t06_llm_workflow import provider, run, stock_dataset
+
+pytestmark = pytest.mark.postgres
+
+
+def revision(env):
+    return env.sql("SELECT version_num FROM alembic_version")[0][0]
+
+
+def columns(env, table):
+    return {row[0] for row in env.sql(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = :t", t=table)}
+
+
+def test_0007_rolls_back_and_forward_over_historical_provider_rows(env, stock_dataset, provider):
+    experiment, _ = run(env, stock_dataset, provider, path="ok")
+    mock = env.create(env.body({"default": [{"kind": "correct"}]}, metrics=["exact-match"]))
+    env.run(mock["id"])
+    assert revision(env) == "0007_t06_overrun"
+    command.downgrade(env.config, "0006_t06")  # no overrun exists, so the rollback is allowed
+    assert revision(env) == "0006_t06" and "overrun_micro" not in columns(env, "budget_account")
+    assert "d_overrun" not in columns(env, "budget_event")
+    command.upgrade(env.config, "head")
+    assert revision(env) == "0007_t06_overrun"
+    for old in (experiment["id"], mock["id"]):  # historical experiments are unchanged and read as zero overrun
+        assert env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :e", e=old)[0][0] == 0
+        check_ledger(env, old)
+    assert env.report(experiment["id"])["budget"]["overrun_micro"] == 0
+
+
+def test_0006_downgrade_is_refused_while_real_provider_rows_exist(env, stock_dataset, provider):
+    run(env, stock_dataset, provider, path="ok")
+    before = env.sql("SELECT count(*) FROM attempt WHERE cost_provenance = 'REPORTED'")[0][0]
+    assert before > 0
+    with pytest.raises(RuntimeError, match="0006_t06 downgrade refused"):
+        command.downgrade(env.config, "0005_t041")
+    assert env.sql("SELECT count(*) FROM attempt WHERE cost_provenance = 'REPORTED'")[0][0] == before
+    command.upgrade(env.config, "head")
+    assert revision(env) == "0007_t06_overrun"
+
+
+def test_0007_downgrade_is_refused_once_an_overrun_is_recorded(env, stock_dataset, provider):
+    experiment, _ = run(env, stock_dataset, provider, path="over-last")
+    recorded = env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :e", e=experiment["id"])[0][0]
+    assert recorded == 40
+    with pytest.raises(RuntimeError, match="0007_t06_overrun downgrade refused"):
+        command.downgrade(env.config, "0006_t06")
+    assert revision(env) == "0007_t06_overrun"
+    assert env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :e", e=experiment["id"])[0][0] == 40
+    check_ledger(env, experiment["id"])

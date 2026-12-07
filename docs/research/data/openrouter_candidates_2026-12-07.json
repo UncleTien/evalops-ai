@@ -1,0 +1,274 @@
+{
+ "verified_utc": {
+  "catalog": "2026-12-07T10:17:02Z",
+  "endpoints": "2026-12-07T10:17:03Z"
+ },
+ "sources": [
+  "https://openrouter.ai/api/v1/models",
+  "https://openrouter.ai/api/v1/models/mistralai/mistral-nemo/endpoints",
+  "https://openrouter.ai/api/v1/models/openai/gpt-4o-mini/endpoints"
+ ],
+ "note": "Public unauthenticated GET responses, reduced to the fields used by the pilot plan. No inference request was made.",
+ "models": {
+  "mistralai/mistral-nemo": {
+   "catalog_pricing": {
+    "prompt": "0.000000029",
+    "completion": "0.00000003"
+   },
+   "expiration_date": null,
+   "tokenizer": "Mistral",
+   "catalog_supported_parameters": [
+    "frequency_penalty",
+    "logit_bias",
+    "logprobs",
+    "max_tokens",
+    "min_p",
+    "presence_penalty",
+    "repetition_penalty",
+    "response_format",
+    "seed",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_k",
+    "top_logprobs",
+    "top_p"
+   ],
+   "endpoints": [
+    {
+     "provider": "Io Net",
+     "tag": "io-net/fp8",
+     "quantization": "fp8",
+     "pricing": {
+      "prompt": "0.00000001748",
+      "completion": "0.0000000228",
+      "input_cache_read": "0.0000000114",
+      "discount": 0.24
+     },
+     "max_completion_tokens": 128000,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logprobs",
+      "max_tokens",
+      "min_p",
+      "presence_penalty",
+      "repetition_penalty",
+      "seed",
+      "stop",
+      "temperature",
+      "tool_choice",
+      "tools",
+      "top_k",
+      "top_logprobs",
+      "top_p"
+     ]
+    },
+    {
+     "provider": "DeepInfra",
+     "tag": "deepinfra/fp8/flex",
+     "quantization": "fp8",
+     "pricing": {
+      "prompt": "0.0000000232",
+      "completion": "0.000000024",
+      "discount": 0
+     },
+     "max_completion_tokens": 104857,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logit_bias",
+      "max_tokens",
+      "min_p",
+      "presence_penalty",
+      "repetition_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "top_k",
+      "top_p"
+     ]
+    },
+    {
+     "provider": "DeepInfra",
+     "tag": "deepinfra/fp8",
+     "quantization": "fp8",
+     "pricing": {
+      "prompt": "0.000000029",
+      "completion": "0.00000003",
+      "discount": 0
+     },
+     "max_completion_tokens": 16384,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logit_bias",
+      "max_tokens",
+      "min_p",
+      "presence_penalty",
+      "repetition_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "tool_choice",
+      "tools",
+      "top_k",
+      "top_p"
+     ]
+    },
+    {
+     "provider": "NextBit",
+     "tag": "nextbit/int4",
+     "quantization": "int4",
+     "pricing": {
+      "prompt": "0.00000003",
+      "completion": "0.00000003",
+      "input_cache_read": "0.00000003",
+      "discount": 0
+     },
+     "max_completion_tokens": 104857,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logprobs",
+      "max_tokens",
+      "presence_penalty",
+      "repetition_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "tool_choice",
+      "tools",
+      "top_logprobs",
+      "top_p"
+     ]
+    },
+    {
+     "provider": "Parasail",
+     "tag": "parasail/fp8",
+     "quantization": "fp8",
+     "pricing": {
+      "prompt": "0.00000003",
+      "completion": "0.00000003",
+      "discount": 0
+     },
+     "max_completion_tokens": 104857,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logit_bias",
+      "logprobs",
+      "max_tokens",
+      "presence_penalty",
+      "repetition_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "top_k",
+      "top_logprobs",
+      "top_p"
+     ]
+    }
+   ]
+  },
+  "openai/gpt-4o-mini": {
+   "catalog_pricing": {
+    "prompt": "0.00000015",
+    "completion": "0.0000006",
+    "input_cache_read": "0.000000075"
+   },
+   "expiration_date": null,
+   "tokenizer": "GPT",
+   "catalog_supported_parameters": [
+    "frequency_penalty",
+    "logit_bias",
+    "logprobs",
+    "max_completion_tokens",
+    "max_tokens",
+    "prediction",
+    "presence_penalty",
+    "response_format",
+    "seed",
+    "stop",
+    "structured_outputs",
+    "temperature",
+    "tool_choice",
+    "tools",
+    "top_logprobs",
+    "top_p",
+    "web_search_options"
+   ],
+   "endpoints": [
+    {
+     "provider": "Azure",
+     "tag": "azure",
+     "quantization": "unknown",
+     "pricing": {
+      "prompt": "0.00000015",
+      "completion": "0.0000006",
+      "input_cache_read": "0.000000075",
+      "discount": 0
+     },
+     "max_completion_tokens": 16384,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logit_bias",
+      "logprobs",
+      "max_completion_tokens",
+      "presence_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "top_logprobs",
+      "top_p",
+      "web_search_options"
+     ]
+    },
+    {
+     "provider": "OpenAI",
+     "tag": "openai",
+     "quantization": "unknown",
+     "pricing": {
+      "prompt": "0.00000015",
+      "completion": "0.0000006",
+      "input_cache_read": "0.000000075",
+      "discount": 0
+     },
+     "max_completion_tokens": 16384,
+     "uptime_last_30m": 100,
+     "supported_parameters": [
+      "frequency_penalty",
+      "logit_bias",
+      "logprobs",
+      "max_tokens",
+      "prediction",
+      "presence_penalty",
+      "response_format",
+      "seed",
+      "stop",
+      "structured_outputs",
+      "temperature",
+      "tool_choice",
+      "tools",
+      "top_logprobs",
+      "top_p",
+      "web_search_options"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -5,6 +5,7 @@ The fixture is written from the provider's documented response shapes. It never 
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID
 
@@ -36,7 +37,7 @@ FIXTURE_CREDENTIAL = "fixture-llm-credential-0001"
 MODELS = "fixture/model-a,fixture/model-b"
 METRICS = ["exact-match", "schema-validity", "field-accuracy"]
 PATHS = ("ok", "ok2", "no-cost", "no-usage", "truncated", "auth", "rate", "bad-gateway", "body-error", "malformed",
-         "over-cost", "leak", "delayed", "redirect")
+         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow")
 # Prices: 0.5 and 1.5 USD per million tokens. Reservation = ceil(200*0.5) + ceil(40*1.5) = 100 + 60 = 160 micro-USD.
 # Usage (10, 3) computes to ceil(5.0) + ceil(4.5) = 10. A reported cost of 0.000012 USD is 12 micro-USD.
 RESERVATION = 160
@@ -68,7 +69,7 @@ class ProviderFixture:
                 user = payload["messages"][-1]["content"]
                 answer = ANSWERS[user]
                 name = self.path.strip("/")
-                if name == "ok2" and user == "Q: Which planet is red?":
+                if name in ("ok2", "ok2-over-last") and user == "Q: Which planet is red?":
                     answer = "venus"
                 responses = {
                     "ok": lambda: completion(answer, cost=0.000012),
@@ -77,6 +78,11 @@ class ProviderFixture:
                     "no-usage": lambda: completion(answer, usage=None),
                     "truncated": lambda: completion(answer[:2], usage=(10, 40), finish="length"),
                     "over-cost": lambda: completion(answer, cost=1.0),
+                    "eq-res": lambda: completion(answer, cost=0.00016),
+                    "over-last": lambda: completion(answer, cost=0.0002 if user == "Q: Largest ocean?" else 0.000012),
+                    "ok2-over-last": lambda: completion(answer, model="fixture/model-b",
+                                                        cost=0.0002 if user == "Q: Largest ocean?" else 0.000012),
+                    "over-slow": lambda: completion(answer, cost=1.0),
                     "leak": lambda: completion(f"the key is {FIXTURE_CREDENTIAL}"),
                     "malformed": lambda: {"id": "gen-x", "choices": []},
                     "body-error": lambda: {"error": {"code": 502, "message": "upstream private diagnostic"}},
@@ -89,6 +95,8 @@ class ProviderFixture:
                     return self.reply(502, {"error": {"code": 502, "message": "private diagnostic"}})
                 if name == "redirect":
                     return self.reply(302, {}, location=app.url("/ok"))
+                if name == "over-slow":
+                    time.sleep(0.4)  # keeps every request in flight until all were admitted
                 if name == "delayed":
                     app.release.wait(timeout=5)
                     return None
@@ -271,18 +279,6 @@ def test_provider_rejections_are_typed_never_retried_and_held_until_reconciled(e
                                json={"reason": "provider activity log shows no charge"})
     assert released.status_code == 200, released.text
     assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": 480}
-    check_ledger(env, experiment["id"])
-
-
-def test_cost_above_the_reservation_is_held_flagged_and_stops_further_dispatch(env, stock_dataset, provider):
-    experiment, report = run(env, stock_dataset, provider, path="over-cost")
-    assert len(provider.requests) == 1  # interim breach policy: nothing else is admitted
-    assert sorted(env.item_states(experiment["id"]).values()) == ["BUDGET_BLOCKED"] * 3 + ["SETTLED"]
-    [sent] = attempts(report)
-    assert sent["response_meta"]["cost"] == {"computed_micro": 10, "reported_micro": 1_000_000, "difference_micro": 999_990,
-                                            "exceeds_reservation": True}
-    assert env.account(experiment["id"]) == {"cap": 10_000, "reserved": 0, "spent": 0, "held": RESERVATION}
-    assert report["llm_summary"]["exceeds_reservation_attempts"] == 1 and report["job"]["completion"] == "PARTIAL"
     check_ledger(env, experiment["id"])
 
 

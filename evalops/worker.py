@@ -291,13 +291,12 @@ class Worker:
             number = (session.scalar(select(func.max(Attempt.attempt_no)).where(Attempt.work_item_id == item_id)) or 0) + 1
             case = cases[item.case_id]
             account = budget.snapshot(session, claim.experiment_id, lock=True)
-            # Interim breach policy: once a provider cost above a reservation was observed, the real liability is
-            # larger than the ledger shows, so no further request is admitted until the owner reviews it.
-            breach = manifest["target"]["mode"] == "llm" and bool(session.scalar(select(func.count()).where(
-                Attempt.experiment_id == claim.experiment_id,
-                Attempt.response_meta["cost"]["exceeds_reservation"].as_boolean())))
-            if breach or account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro < reservation:
-                if not breach and account.cap_micro - account.spent_micro - account.held_micro >= reservation:
+            # ADR-14: a recorded overrun means the worst-case bound was wrong, so nothing new is admitted. Requests that
+            # were already in flight still settle. Otherwise admit only if the reservation fits in the open budget.
+            halted = account.overrun_micro > 0
+            if halted or budget.available(account) < reservation:
+                if not halted and (account.cap_micro - account.spent_micro - account.held_micro
+                                   - account.overrun_micro >= reservation):
                     return "wait"  # only other in-flight reservations are in the way: they settle or release soon
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
@@ -403,17 +402,15 @@ class Worker:
                 if resolved is None:
                     attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
                     budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "usage_not_reported")
-                elif resolved[0] > attempt.reserved_micro:
-                    attempt.response_meta = {**(response.meta or {}), "cost": resolved[2] | {"exceeds_reservation": True}}
-                    attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
-                    budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro,
-                                "cost_exceeds_reservation")
                 else:
                     actual, provenance, detail = resolved
+                    excess = max(0, actual - attempt.reserved_micro)
+                    if excess:
+                        detail = detail | {"exceeds_reservation": True, "overrun_micro": excess}
                     attempt.response_meta = {**(response.meta or {}), "cost": detail}
                     attempt.state, attempt.cost_provenance, attempt.cost_micro = "SETTLED", provenance, actual
-                    budget.settle(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual,
-                                  provenance=provenance)
+                    budget.settle_with_overrun(session, attempt.experiment_id, attempt.id, attempt.reserved_micro,
+                                               actual, provenance=provenance)
             elif http and manifest["budget"]["cost_provenance"] == "unknown":
                 attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
                 budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "http_cost_unknown")
@@ -600,11 +597,18 @@ def reconcile_hold(session: Session, attempt_id: UUID, *, actual_micro: int | No
     if not held:
         raise ValueError("not_held")
     if attempt.reconciliation is not None:
+        # Idempotent: the identical request returns the recorded result without a second ledger event.
+        if (attempt.reconciliation.get("actual_micro"), attempt.reconciliation.get("reason")) == (actual_micro, reason):
+            return attempt
         raise ValueError("already_reconciled")
-    budget.resolve_hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual_micro,
-                        reason[:80], provenance="RECONCILED" if experiment.manifest["target"]["mode"] == "llm" else "SIMULATED")
+    llm = experiment.manifest["target"]["mode"] == "llm"
+    if actual_micro is not None and actual_micro > attempt.reserved_micro and not llm:
+        raise ValueError("actual_exceeds_hold")  # only provider-metered runs record an overrun
+    overrun = budget.resolve_hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual_micro,
+                                  reason[:80], provenance="RECONCILED" if llm else "SIMULATED")
     attempt.reconciliation = {"resolution": "SETTLED" if actual_micro is not None else "NOT_BILLED",
-                              "actual_micro": actual_micro, "reason": reason, "provenance": "operator-declared"}
+                              "actual_micro": actual_micro, "reason": reason, "provenance": "operator-declared",
+                              **({"overrun_micro": overrun} if overrun else {})}
     session.flush()
     return attempt
 

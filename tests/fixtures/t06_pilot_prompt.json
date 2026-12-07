@@ -1,0 +1,6 @@
+{
+ "prompt_id": "pilot-qa",
+ "version": "1",
+ "system": "Answer with only the short answer. No explanation, no Markdown and no added punctuation.",
+ "template": "{input}"
+}

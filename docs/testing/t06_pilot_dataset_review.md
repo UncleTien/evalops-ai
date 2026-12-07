@@ -1,32 +1,47 @@
-# T06 pilot dataset: human review sheet
+# T06 pilot dataset: human review sheet (final rendered inputs)
 
-**Status: NOT_REVIEWED.** These are six hand-authored synthetic cases in [`tests/fixtures/t06_pilot_cases.json`](../../tests/fixtures/t06_pilot_cases.json). They are **not** EvalBench v1, are not frozen, and no one has marked them HUMAN_REVIEWED or APPROVED. The pilot's purpose is to exercise the provider integration, not to measure model quality. No ground truth was or will be changed in response to model output.
+**Status: NOT_REVIEWED.** Nobody has marked these six cases HUMAN_REVIEWED or APPROVED, and the dataset is not frozen. It is **not** EvalBench v1. Ground truth was set before any model ran and is pinned independently in [`tests/test_t06_pilot_fixture.py`](../../tests/test_t06_pilot_fixture.py). No ground truth or evaluator was or will be changed because of model output.
 
-System prompt used by the pilot (prompt asset `pilot-qa` version 1): `Answer with the shortest correct answer only. No explanation.` Template: `{input}`. No `context` is used.
+Files: [`tests/fixtures/t06_pilot_cases.json`](../../tests/fixtures/t06_pilot_cases.json) and [`tests/fixtures/t06_pilot_prompt.json`](../../tests/fixtures/t06_pilot_prompt.json).
 
-Token columns are not provider counts. **Bound** is the local conservative figure the gateway enforces (UTF-8 bytes plus 16 per message plus 16). **Approx.** is characters divided by 4, plus about 8 tokens of chat framing. The provider counts with the model's native tokenizer, so neither number is guaranteed.
+## What changed since the first review sheet
 
-| Case | Task | Input (verbatim) | Expected | Metric | Critical | Bound | Approx. |
+1. `p-ext-1` now says "Copy the item word exactly as written in the source text." Expected output is unchanged: `{"item":"lamps","qty":4}`.
+2. The pilot prompt `pilot-qa` version 1 now tells the model to answer with only the short answer, with no explanation, no Markdown and no added punctuation (earlier it only said "shortest correct answer, no explanation"). Its checksum is `394686905063bbf0616ccd8cc611777a469ba72c21da7688af443365ff62d22c`.
+3. The evaluators are unchanged. `normalized-exact-match` still only applies Unicode NFC, case folding and whitespace collapsing, so a trailing period or Markdown still fails.
+
+## Request as the provider receives it
+
+Each request has two messages and no `context`:
+
+- **system:** `Answer with only the short answer. No explanation, no Markdown and no added punctuation.`
+- **user:** the case input below, unchanged (the template is `{input}`).
+
+Sent options: `max_tokens` 64, `temperature` 0, `seed` 7, `stream` false, routing `allow_fallbacks` false, `require_parameters` true, `data_collection` deny, `max_price` equal to the price snapshot.
+
+## Cases
+
+| Case | Task | User message (verbatim) | Expected | Evaluation | Critical | Local bound | Approx. |
 |---|---|---|---|---|---|---|---|
-| p-qa-1 | qa | What is the chemical symbol for sodium? Answer with the symbol only. | `Na` | normalized-exact-match | yes | 177 | 41 |
-| p-qa-2 | qa | How many days are in a leap year? Answer with the number only. | `366` | normalized-exact-match | no | 171 | 39 |
-| p-qa-3 | qa | What is the capital of Australia? Answer with the city name only. | `Canberra` | normalized-exact-match | no | 174 | 40 |
-| p-qa-4 | qa | What is 17 multiplied by 3? Answer with the number only. | `51` | normalized-exact-match | no | 165 | 38 |
-| p-ext-1 | extraction | Return only a JSON object with keys "item" (string) and "qty" (integer). Text: Please ship 4 lamps by Friday. | `{"item": "lamps", "qty": 4}` | schema-validity, field-accuracy on `/item` and `/qty` | no | 218 | 51 |
-| p-ext-2 | extraction | Return only a JSON object with keys "city" (string) and "year" (integer). Text: The fair opened in Lyon in 1998. | `{"city": "Lyon", "year": 1998}` | schema-validity, field-accuracy on `/city` and `/year` | no | 221 | 52 |
+| p-qa-1 | qa | What is the chemical symbol for sodium? Answer with the symbol only. | `Na` | normalized-exact-match | yes | 204 | 47 |
+| p-qa-2 | qa | How many days are in a leap year? Answer with the number only. | `366` | normalized-exact-match | no | 198 | 45 |
+| p-qa-3 | qa | What is the capital of Australia? Answer with the city name only. | `Canberra` | normalized-exact-match | no | 201 | 46 |
+| p-qa-4 | qa | What is 17 multiplied by 3? Answer with the number only. | `51` | normalized-exact-match | no | 192 | 44 |
+| p-ext-1 | extraction | Return only a JSON object with keys "item" (string) and "qty" (integer). Copy the item word exactly as written in the source text. Text: Please ship 4 lamps by Friday. | `{"item":"lamps","qty":4}` | schema-validity, then field-accuracy on `/item` and `/qty` | no | 303 | 71 |
+| p-ext-2 | extraction | Return only a JSON object with keys "city" (string) and "year" (integer). Text: The fair opened in Lyon in 1998. | `{"city":"Lyon","year":1998}` | schema-validity, then field-accuracy on `/city` and `/year` | no | 248 | 58 |
 
-Mean bound 188 tokens and mean approximate 44 tokens against the 320-token limit. The limit is enforced only locally. Every case is under it with margin, so no case would be refused before dispatch.
+**Local bound** is the figure the gateway checks before sending: UTF-8 bytes of both messages, plus 16 per message, plus 16. **Approx.** is characters divided by 4 plus about 8. Both are local estimates. The provider counts with each model's own tokenizer, so neither is a provider limit and neither is guaranteed. All six are below the 320 limit. `p-ext-1` has the least margin (303).
 
-## Review findings (for the owner to decide)
+## Evaluation contract
 
-1. **Ground truth.** All six expected values are correct and unambiguous as facts (Na, 366, Canberra, 51, Lyon, 1998).
-2. **p-ext-1 item wording is ambiguous.** The expected `item` is the plural `lamps`, as written in the text. A model may legitimately answer `lamp` and fail field accuracy. This is an instruction ambiguity, not a model error. A possible owner-approved fix is to add "Copy the item word exactly as written." to the input before the dataset is frozen. I did not change it.
-3. **Evaluator strictness.** `normalized-exact-match` applies Unicode NFC, case folding and whitespace collapsing only. It does not strip punctuation or markup, so `Na.`, `**51**` or `The answer is 51` fail. The system prompt asks for the bare answer. Such failures are real format-compliance results, and the pilot report must not hide them. Adding aliases would be a ground-truth change and is left to the owner.
-4. **Extraction output.** `schema-validity` parses the whole output as JSON, so a code fence or leading prose fails it. The prompt asks for a bare object.
-5. **Critical flag.** Only p-qa-1 is marked critical, which only matters for a gate comparison between models.
-6. **Provenance.** Each case carries `hand-authored T06 pilot fixture`. Nothing is copied from a benchmark, customer or other project.
-7. **Size.** Six cases support no statistical or quality claim.
+- QA: the output is compared with the expected answer list after NFC, case folding and whitespace collapsing. PASS gives 1.0, otherwise 0.0.
+- Extraction: `schema-validity` parses the entire output as JSON and validates it against the case schema (an object with exactly the two keys and the two types, no extra keys). `field-accuracy` is the share of the listed paths whose value equals the expected value (type-strict).
+- A provider error, empty output, truncation, content filter or missing response is scored as TARGET_ERROR or MISSING. It is an operational result, not a wrong answer, and it is reported separately.
+- A code fence, leading text or trailing punctuation fails these checks by design.
+- Six cases support no statistical or quality claim.
 
-## Owner actions
+## Review checklist for the owner
 
-Mark each case accepted, change it or remove it, decide item 2 and item 3, and record the decision. Only then can the dataset be imported and frozen.
+For each case: ground truth correct and unambiguous, wording clear, evaluator fits, local bound acceptable. Mark accepted, changed or removed and say so in writing. Only then can the dataset be imported and frozen, and no status is set by me.
+
+Checked by me, not a substitute for your review: all expected values are factually correct (Na, 366, Canberra, 51, lamps and 4, Lyon and 1998), the fixture validates against the case schema, and the six rendered requests are under the local limit.
