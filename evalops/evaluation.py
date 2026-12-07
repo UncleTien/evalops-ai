@@ -6,8 +6,17 @@ from typing import Literal
 from pydantic import Field, JsonValue
 
 from evalops.datasets import (
-    AnswerKey, Case, Contract, ExtractionKey, MAX_CONTENT_BYTES, MISSING,
-    SUITE, at_pointer, inline_schema_validator, normalize, parse_json,
+    MAX_CONTENT_BYTES,
+    MISSING,
+    SUITE,
+    AnswerKey,
+    Case,
+    Contract,
+    ExtractionKey,
+    at_pointer,
+    inline_schema_validator,
+    normalize,
+    parse_json,
 )
 
 Metric = Literal["exact-match", "normalized-exact-match", "schema-validity", "field-accuracy"]
@@ -56,7 +65,7 @@ def _equal(left: JsonValue | object, right: JsonValue | object) -> bool:
     if type(left) is not type(right):
         return False
     if isinstance(left, list):
-        return len(left) == len(right) and all(_equal(a, b) for a, b in zip(left, right))
+        return len(left) == len(right) and all(_equal(a, b) for a, b in zip(left, right, strict=True))
     if isinstance(left, dict):
         return left.keys() == right.keys() and all(_equal(value, right[key]) for key, value in left.items())
     return left == right

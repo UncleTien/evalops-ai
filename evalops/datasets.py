@@ -13,7 +13,8 @@ from typing import Annotated, Literal
 
 import rfc8785
 from jsonschema import Draft202012Validator, validators
-from jsonschema.exceptions import SchemaError, ValidationError as SchemaValidationError
+from jsonschema.exceptions import SchemaError
+from jsonschema.exceptions import ValidationError as SchemaValidationError
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
 
 MAX_CONTENT_BYTES = 1_000_000
@@ -229,7 +230,7 @@ def _decode_csv(text: str) -> Iterator[tuple[int, JsonValue | Issue]]:
         if len(cells) != len(headers):
             yield row, Issue(code="invalid_csv_row", row=row)
             continue
-        values = dict(zip(headers, cells))
+        values = dict(zip(headers, cells, strict=False))  # width is validated by the caller
         for key in optional & values.keys():
             if values[key] == "":
                 del values[key]

@@ -18,20 +18,27 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, defer, sessionmaker
 from starlette.requests import ClientDisconnect
 
-from evalops.database import Dataset, DatasetVersion, Settings, add_version, verify_integrity
-from evalops.datasets import (
-    SCORING_SPEC_VERSION, SUITE, Case, Contract, DatasetImport, Issue, Key,
-    parse_json, prepare_import,
-)
 from evalops import budget as ledger
 from evalops import experiments as xp
+from evalops import release as rel
+from evalops.database import Dataset, DatasetVersion, Settings, add_version, verify_integrity
+from evalops.datasets import (
+    SCORING_SPEC_VERSION,
+    SUITE,
+    Case,
+    Contract,
+    DatasetImport,
+    Issue,
+    Key,
+    parse_json,
+    prepare_import,
+)
 from evalops.evaluation import Evidence, Metric, aggregate, evaluate
 from evalops.execution import Attempt, Experiment, Job
-from evalops.worker import reconcile_hold
-from evalops import release as rel
 from evalops.gates import GatePolicy
+from evalops.release_models import BaselineApproval, GateReport
 from evalops.report_html import render as render_report
-from evalops.release_models import BaselineApproval, GateReport, GatePolicyRow
+from evalops.worker import reconcile_hold
 
 MAX_REQUEST_BYTES = 6_000_000
 PageLimit = Annotated[int, Query(ge=1, le=100)]

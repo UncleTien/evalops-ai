@@ -5,14 +5,15 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import Field, JsonValue, ValidationError, model_validator
-from sqlalchemy import func, insert, select, text, update
+from pydantic import Field, ValidationError, model_validator
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session
 
 from evalops import budget
 from evalops.database import DatasetVersion, verify_integrity
 from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, digest
-from evalops.evaluation import METRIC_TASK, VERSION as EVALUATOR_VERSION, Evidence, Metric, Result, aggregate, evaluate
+from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
+from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
 from evalops.targets import ADAPTER, ADAPTER_VERSION, Scenario, capabilities, scenario_digest
 

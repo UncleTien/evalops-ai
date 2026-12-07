@@ -2,20 +2,20 @@
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, text
+from pydantic import Field
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from evalops import budget
 from evalops.database import DatasetVersion
 from evalops.datasets import Contract, Key, digest
-from evalops.experiments import SOFTWARE_VERSION, DomainError
+from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Experiment, Job, WorkItem
+from evalops.experiments import SOFTWARE_VERSION, DomainError
 from evalops.gates import EXIT_CODES, EXIT_ERROR, GatePolicy, evaluate_gate, policy_checksum, report_digest
 from evalops.regression import EVIDENCE_VERSION
 from evalops.release_models import BaselineApproval, GatePolicyRow, GateReport
-from evalops.evaluation import VERSION as EVALUATOR_VERSION
-from pydantic import Field
 
 CONFIRMATION = "approve-baseline"
 

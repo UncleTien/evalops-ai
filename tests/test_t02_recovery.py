@@ -15,7 +15,7 @@ import pytest
 from evalops.database import DatasetVersion
 from evalops.execution import Experiment
 from evalops.experiments import load_cases
-from evalops.worker import Claim, SimulatedCrash, StaleWorker, Worker
+from evalops.worker import SimulatedCrash, StaleWorker, Worker
 from tests.t02_helpers import WORST, check_ledger, threads
 
 pytestmark = pytest.mark.postgres

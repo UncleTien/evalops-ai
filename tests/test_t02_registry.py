@@ -9,7 +9,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from tests.t02_helpers import ALL_METRICS, CASES, HEADERS, WORST, check_ledger, threads
+from tests.t02_helpers import ALL_METRICS, CASES, WORST, check_ledger, threads
 
 pytestmark = pytest.mark.postgres
 CORRECT = {"default": [{"kind": "correct"}]}

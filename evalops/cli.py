@@ -18,7 +18,8 @@ from sqlalchemy.orm import sessionmaker
 from evalops import release as rel
 from evalops.database import Settings, add_version
 from evalops.datasets import DatasetImport, prepare_import
-from evalops.experiments import DomainError, ExperimentRequest, create_experiment, report as experiment_report
+from evalops.experiments import DomainError, ExperimentRequest, create_experiment
+from evalops.experiments import report as experiment_report
 from evalops.gates import EXIT_ERROR, GatePolicy
 from evalops.report_html import render
 from evalops.worker import Worker

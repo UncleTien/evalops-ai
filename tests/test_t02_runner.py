@@ -4,7 +4,6 @@ come from the runner, the ledger or the scenario code."""
 
 import pytest
 
-from evalops.evaluation import Result
 from evalops.worker import Worker
 from tests.t02_helpers import WORST, check_ledger
 
