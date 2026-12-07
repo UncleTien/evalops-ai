@@ -60,7 +60,7 @@ Store dataset/version/case, target config version, optional prompt snapshot, exp
 
 ### Release, review and trace
 
-A maintains a keyless end-to-end path using a local sink and the same trace IDs, export mapping and status model. Langfuse transport, export and deep-link correctness require a separate isolated integration run, approved in T04.2 and verified against the dedicated Langfuse Cloud Japan project. [Execution record](testing/langfuse_integration_plan.md#t042-execution-record) UI fallback always exposes case evidence and trace status. B adds actual HTTP/model evidence, immutable prompt revision capture and an authorized pilot. T13 audits both checkpoints and T14 packages delivery.
+A maintains a keyless end-to-end path using a local sink and the same trace IDs, export mapping and status model. P0-A was accepted with separate keyless and controlled JP evidence. T04.2 confirmed transport, export and the deep link. Local PostgreSQL and loopback HTTP tests verify gate invariance through export and read-back. [Execution record](testing/langfuse_integration_plan.md#t042-execution-record) UI fallback always exposes case evidence and trace status. B adds actual HTTP/model evidence, immutable prompt revision capture and an authorized pilot. T13 audits both checkpoints and T14 packages delivery.
 
 
 ```mermaid

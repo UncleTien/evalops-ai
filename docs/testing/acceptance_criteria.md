@@ -136,7 +136,7 @@ Vertical slice exercised by tests and by the CI evaluation gate: frozen dataset,
 | A10 keyless local hierarchy | PASS |
 | A10 actual Langfuse integration proof, required separately for P0-A exit | **PASS** on Langfuse Cloud Japan, 38/38 observations confirmed. See [T04.2](#t042-controlled-integration-preflight). |
 
-Result: **local keyless vertical slice and controlled JP export/read-back verified**. P0-A is VERIFIED and waiting for user acceptance. See the T04.2 record for live business invariance and the fixture gate replay.
+Result: **local keyless vertical slice and controlled JP export/read-back verified**. P0-A is ACCEPTED following the owner's conditional approval and completed final checks. See the T04.2 record for live business invariance and the fixture gate replay.
 
 
 ## T04.1 pre-integration hardening evidence

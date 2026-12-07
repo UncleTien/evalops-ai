@@ -133,9 +133,9 @@ Inspect a trace with `GET /v1/experiments/{id}/telemetry` or `python -m evalops.
 
 GitHub Actions separates [application tests](.github/workflows/ci.yml), [security checks](.github/workflows/security.yml), and the [keyless evaluation gate](.github/workflows/evaluation-gate.yml). Application CI runs Ruff, validates migrations and the lockfile, and tests against PostgreSQL. Security CI runs Gitleaks and pip-audit. Evaluation CI verifies that a critical regression and missing required evidence block a release and uploads the generated reports.
 
-The accepted T03 milestone recorded **231 passing tests** and **87.6% statement coverage**. The [CI run on the accepted main snapshot](https://github.com/UncleTien/evalops-ai/actions/runs/47750143382) completed successfully. These figures describe the accepted milestone.
+The accepted Core Engine recorded **353 passing tests** and **88.6% statement coverage** on PostgreSQL. The [verified T04 branch CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) covers the final isolation and gate regression checks.
 
-Run the suite against a fresh test database. Pytest strips inherited Langfuse settings before test collection and confines its default HTTPX transports to loopback. The approved cloud integration runs separately through the operator CLI.
+With the local database settings loaded from `.env`, run the suite against a fresh test database. Pytest strips inherited Langfuse settings before test collection and confines its default HTTPX transports to loopback. The approved cloud integration runs separately through the operator CLI.
 
 ```sh
 .venv/bin/ruff check .
