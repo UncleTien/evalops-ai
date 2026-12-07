@@ -1,6 +1,6 @@
 # Controlled Langfuse integration plan (T04.1)
 
-**Status: PREPARED, NOT EXECUTED.** No external request has been made. It runs only after the user supplies the values below and confirms this plan. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
+**Status: APPROVED, EXECUTION BLOCKED.** The user approved the controlled T04.2 plan on 2026-12-07 ICT. All five settings below are missing, so no external request has been made. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
 
 ## Scope and data policy
 
@@ -42,7 +42,7 @@ Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, j
 | External service cost | USD 0 expected. No paid plan, no overage on Hobby. Rate limits apply per organization to the tracing and general API buckets (see the Langfuse API limits page) |
 | Inference cost | USD 0 |
 
-## Procedure (after confirmation)
+## Procedure (after configuration passes preflight)
 
 1. `python -m evalops.cli telemetry export --experiment <id> --preflight` prints destination, project, counts, planned request count and the payload policy check. Nothing is sent.
 2. `python -m evalops.cli telemetry export --experiment <id> --confirm` sends one batch, records the HTTP outcome, then reads back with the Observations API v2 (bounded) and compares id, project, trace, type, name, parent and level.
@@ -63,4 +63,21 @@ Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, j
    EVALOPS_LANGFUSE_PROJECT_ID=...
    ```
    Use the origin of the region you created the project in (`https://us.cloud.langfuse.com` for US).
-5. Tell me that the values are in `.env` and confirm this plan. I will not ask for the keys.
+5. Tell the operator that all five settings are in `.env`. The plan is already approved. Keep key values in the local file.
+
+
+## T04.2 execution record
+
+Preflight on `81b7b21` (2026-12-07 ICT) found `.env` ignored and untracked, with mode 0600. The base URL, destination approval, project ID, public key and secret key were absent from both the file and process environment. Project ownership, selected origin and Hobby headroom remain unverified. Vendor contract review used the [pricing page](https://langfuse.com/pricing), [Public API documentation](https://langfuse.com/docs/api-and-data-platform/features/public-api) and [OTLP integration documentation](https://langfuse.com/integrations/native/opentelemetry). Those sources describe the service, and do not attest to the missing project.
+
+| Check | Expected | Actual / status |
+|---|---|---|
+| Dedicated project, allowed origin, project keys and free capacity | Configured, exact destination match | **BLOCKED**, all five settings missing |
+| Controlled run and outgoing payload | One mock experiment with metadata-only policy | **NOT_RUN** |
+| Trace and observation counts | One trace, 38 observations | **NOT_RUN**, no remote counts observed |
+| Service requests and usage | One POST expected, at most 3 POST and 6 GET. 39 estimated units, max estimated 117 | **0 POST, 0 GET**, zero units submitted by EvalOps AI. Provider usage not queried. |
+| Submission/read-back and identity | Confirm hierarchy, project, IDs, timing, simulated labels and deep link | **NOT_RUN**, no remote or UI evidence |
+| Controlled before/after business and gate invariants | Same results, execution, ledger, verdict and digest after live export | **NOT_RUN** for live export. Local and stub evidence remains in the acceptance record. |
+| Cost | USD 0 inference and service cost | **USD 0 incurred by this checkpoint** |
+
+The prior overhead benchmark remains 0.355 s OFF and 0.535 s ON (about 50.7%, approximately 10 ms per work item) on the mock workload. [T13 follow-up](../designs/task-13.md#telemetry-overhead-follow-up) tracks a real-inference measurement separately.

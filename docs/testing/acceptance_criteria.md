@@ -153,3 +153,17 @@ Result: **local keyless vertical slice VERIFIED. Actual Langfuse integration NOT
 | Actual Langfuse integration (A10) | Export, read back, compare, deep link | **NOT_RUN**: no credentials exist. Prepared in [the plan](langfuse_integration_plan.md) | PENDING_USER_ACTION |
 
 Remaining limitations: unverified compatibility with the real Langfuse service (id mapping, response shape, ingestion delay, unit counting), overhead on a real inference workload is unmeasured, texts under 3 characters are not scanned in payloads, mixed destinations after a destination change are reported but not merged.
+
+
+## T04.2 controlled integration preflight
+
+The user accepted T04.1 local hardening and approved the single-run integration plan. Configuration is missing. The historical local PASS results remain scoped to the keyless sink and stub.
+
+| AC | Expected | Actual | Status | Evidence |
+|---|---|---|---|---|
+| A10 OBS-04 | Actual Langfuse submission and read-back for one trace and 38 observations | No experiment submitted. No observed remote trace or observation counts. | NOT_RUN / BLOCKED | [Preflight and request counts](langfuse_integration_plan.md#t042-execution-record) |
+| A09 link | Working link to the matching project and trace | No remote trace or UI evidence | NOT_RUN | [Execution record](langfuse_integration_plan.md#t042-execution-record) |
+| A18 outbound privacy | Metadata-only payload and exact approved destination | No data sent. Local and stub policy checks remain separate evidence. | NOT_RUN for external payload | [Scope and data policy](langfuse_integration_plan.md#scope-and-data-policy) |
+| P0-A | Complete vertical slice with real export/read-back and no business or gate changes | Local slice previously verified. Actual telemetry invariance and external proof pending. | NOT VERIFIED | [Checkpoint evidence](#p0-a-checkpoint-verification-checkpoint-a-core-engine) |
+
+T04.2 local regression re-run: **352 passed, 0 failed, 0 skipped**, 88.6% statement coverage and 88.1% combined coverage on PostgreSQL Docker. Migration `0005_t041`, Alembic drift, Ruff, and documentation consistency checks passed. These are local results. [Commands and evidence](../../worklog.md#t042--controlled-integration-preflight)

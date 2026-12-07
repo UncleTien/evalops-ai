@@ -21,3 +21,6 @@ Internal review by a separate read-only agent of the destination, provenance, re
 No defect found in: URL authorization rules (userinfo, backslashes, ports, schemes, loopback look-alikes), credentials never reaching another host (redirects, proxies, read-back), provenance and link construction, credential leakage into logs, rows, API and CLI output, POST bounds, migration downgrade and business-state isolation.
 
 Limits: the read-back tests use stubs shaped from the documented Observations API v2, so they cannot reveal a mismatch with the real response. That is what the controlled run is for.
+
+
+The user accepted these local hardening results in the T04.2 authorization. Real service behavior and compatibility remain unverified pending the missing project configuration. [T04.2 execution record](langfuse_integration_plan.md#t042-execution-record)

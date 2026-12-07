@@ -46,3 +46,8 @@ Trade-off: writing evidence in the business transaction gives atomicity with the
 Authorization, provenance and read-back are implemented as described in the [requirements](../requirements/task-04.md). The export unit of work is: preflight (payload policy), at most one POST per batch, record destination and outcome per row, then an explicit bounded read-back that upgrades rows to CONFIRMED or MISMATCH. The read-back compares ids, project and structure, not just the existence of the trace root. The controlled run is described in the [integration plan](../testing/langfuse_integration_plan.md).
 
 Trade-offs kept: observation writes stay in the business transaction (atomicity with the outcome over lowest lock time), measured by `scripts/bench_telemetry.py`. Export remains explicit and never automatic.
+
+
+## T04.2 execution boundary
+
+The controlled cloud run is approved for one dedicated eligible Hobby project, a single synthetic experiment and metadata-only telemetry, within the [documented budget](../testing/langfuse_integration_plan.md#limits-the-run-stops-at-any-of-them-and-asks). Missing project configuration blocks execution. Local/stub proof does not satisfy A10 actual Langfuse evidence. No compatibility change was made.

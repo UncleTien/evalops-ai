@@ -1,6 +1,6 @@
 # T04 · Theo dõi trace từ report
 
-**IN_PROGRESS**. Authorized by the user on 2026-12-07 ICT for the keyless local sink and the Langfuse adapter. The Langfuse environment, credentials, data egress and any external account are NOT approved. The refinements below are the implemented behavior.
+**BLOCKED**. The keyless sink and adapter were authorized in T04. The user accepted T04.1 local hardening and approved the one-experiment, metadata-only T04.2 integration. The dedicated project configuration is missing. [Execution record](../testing/langfuse_integration_plan.md#t042-execution-record)
 
 - **Objective** — Trace hierarchy, export status và Langfuse drill-down.
 - **Requirement IDs** — R-03 R-09 R-10 R-18.
