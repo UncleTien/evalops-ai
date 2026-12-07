@@ -1,0 +1,23 @@
+# Local development PostgreSQL for EvalOps AI. Credentials come from .env (never committed).
+services:
+  postgres:
+    image: ${EVALOPS_POSTGRES_IMAGE:-postgres:16-alpine}
+    container_name: evalops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${EVALOPS_POSTGRES_USER:-evalops}
+      POSTGRES_PASSWORD: ${EVALOPS_POSTGRES_PASSWORD:?set EVALOPS_POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: evalops_dev
+    ports:
+      # Loopback only. Not reachable from other hosts.
+      - "127.0.0.1:${EVALOPS_POSTGRES_PORT:-55433}:5432"
+    volumes:
+      - evalops_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d evalops_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+volumes:
+  evalops_pgdata:
+    name: evalops_pgdata
