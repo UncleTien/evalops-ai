@@ -311,7 +311,7 @@ def test_concurrent_reservations_cannot_oversubscribe_the_budget(env):
                                  id=exp)]
     results, errors = threads(8, lambda i: worker._admit(claim, manifest, cases, ids[i]))
     assert not errors
-    assert sum(1 for r in results if isinstance(r, tuple)) == 3 and sum(1 for r in results if r == "blocked") == 5
+    assert sum(1 for r in results if isinstance(r, tuple)) == 3 and sum(1 for r in results if r == "wait") == 5  # funds exist but are reserved by in-flight work
     assert env.account(exp) == {"cap": 330, "reserved": 330, "spent": 0, "held": 0}
     assert attempts(env, exp, "INTENT") == 3
     check_ledger(env, exp)
@@ -350,3 +350,52 @@ def test_background_worker_loop_runs_a_job_to_completion_with_heartbeats(env):
     thread.join(timeout=10)
     assert env.job(exp)["state"] == "COMPLETED" and env.account(exp)["spent"] == FULL
     check_ledger(env, exp)
+
+
+def test_send_racing_with_recovery_is_settled_not_resent(env):
+    """Regression for a review finding: recovery saw no receipt, then the old owner's send landed before the abandon."""
+    exp = env.create(env.body(CORRECT))["id"]
+    env.crash_at(exp, "after_intent")  # ext-a: reserved, not yet sent
+    env.expire_lease(exp)
+    attempt = env.sql("SELECT id FROM attempt WHERE experiment_id = :id AND state = 'INTENT'", id=exp)[0][0]
+    manifest, cases = context(env, exp)
+    state = {"done": False}
+
+    def late_send(point, ctx):
+        if point == "recover_before_abandon" and not state["done"]:
+            state["done"] = True  # the old owner's request reaches the provider after recovery's lookup
+            request = _request(env, exp, attempt, manifest, cases)
+            Worker(env.sessions, worker_id="old-A")._target(manifest).send(request, cases["ext-a"])
+    env.run(exp, Worker(env.sessions, worker_id="B", fault=late_send))
+    assert state["done"]
+    assert attempts(env, exp) == 6 and attempts(env, exp, "ABANDONED_UNSENT") == 0 and receipts(env, exp) == 6
+    assert env.account(exp) == {"cap": 10_000, "reserved": 0, "spent": FULL, "held": 0}
+    check_ledger(env, exp)
+
+
+def _request(env, exp, attempt, manifest, cases):
+    from evalops.targets import TargetRequest
+    return TargetRequest(attempt_id=str(attempt), case_id="ext-a", repeat_index=0, attempt_no=1,
+                         prompt=cases["ext-a"].input, max_input_tokens=100, max_output_tokens=40, attempt_timeout_ms=1000)
+
+
+def test_lease_shorter_than_three_attempt_timeouts_is_rejected(env):
+    body = env.body(CORRECT, lease_ttl_seconds=5, attempt_timeout_ms=10_000)
+    assert env.client.post("/v1/experiments", json=body, headers={"Idempotency-Key": "ttl-too-short-01"}).status_code == 422
+    ok = env.body(CORRECT, lease_ttl_seconds=30, attempt_timeout_ms=10_000)
+    assert env.client.post("/v1/experiments/estimate", json=ok).status_code == 200
+
+
+def test_budget_blocking_only_when_the_budget_is_truly_short(env):
+    # cap 150, worst case 110: an item may be blocked only once spent + held exceeds 40. Transient in-flight
+    # reservations must make it wait instead. One slot is exact: ext-a, ext-b, qa-a and qa-b spend 15+14+6+6 = 41,
+    # leaving 109, so qa-c and qa-d are blocked. Two slots may reorder which items run, so only the bound is exact.
+    for slots in (1, 2):
+        exp = env.create(env.body(CORRECT, cap=150, concurrency=slots), key=f"timing-slots-{slots}-xx")["id"]
+        env.run(exp)
+        blocked = sorted(k for k, v in env.item_states(exp).items() if v == "BUDGET_BLOCKED")
+        spent = env.account(exp)["spent"]
+        assert not blocked or spent > 40, (slots, blocked, spent)  # never blocked while 110 was still obtainable
+        if slots == 1:
+            assert blocked == ["qa-c/0", "qa-d/0"] and spent == 41
+        check_ledger(env, exp)

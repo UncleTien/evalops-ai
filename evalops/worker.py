@@ -2,8 +2,9 @@
 
 Guarantees (each verified by tests on PostgreSQL):
 - A claim is one atomic UPDATE ... FOR UPDATE SKIP LOCKED. It returns a monotonically increasing fence token.
-- Every state write re-checks the fence and a lease that has not expired, under the job row lock. A stale
-  worker cannot settle, release, finalize or authorize a dispatch.
+- Every state write except one re-checks the fence and a lease that has not expired, under the job row lock. A stale
+  worker cannot settle, release, finalize or authorize a dispatch. The exception is a worker abandoning its own
+  attempt before sending (`_abandon_unsent`), which is conditional on the attempt still being INTENT.
 - Dispatch intent and its worst-case reservation commit in one transaction before the (out-of-transaction) send.
 - Intent alone never proves a send or a non-send. Recovery reclaims work only with proof (mock provider receipt
   lookup says nothing was recorded). Otherwise the hold stays and the item is AMBIGUOUS. No automatic resend.
@@ -187,6 +188,9 @@ class Worker:
         """Returns 'done', 'blocked' or 'stop' (cancel requested)."""
         while True:
             admitted = self._admit(claim, manifest, cases, item_id)
+            if admitted == "wait":
+                time.sleep(0.02)
+                continue
             if isinstance(admitted, str):
                 return admitted
             attempt_id, request = admitted
@@ -250,12 +254,16 @@ class Worker:
             sent = session.scalar(select(func.count()).where(
                 Attempt.work_item_id == item_id, Attempt.state != "ABANDONED_UNSENT"))
             if sent >= execution["max_attempts"]:
-                raise AssertionError("A pending item has exhausted its attempts")
+                item.state, item.updated_at = "SETTLED", func.now()  # defensive: never loop on a poisoned item
+                item.evaluation = self._evaluation(cases[item.case_id], manifest, Evidence(status="TARGET_ERROR"))
+                return "done"
             number = (session.scalar(select(func.max(Attempt.attempt_no)).where(Attempt.work_item_id == item_id)) or 0) + 1
             case = cases[item.case_id]
             account = budget.snapshot(session, claim.experiment_id, lock=True)
             if account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro < reservation:
-                # Known required reservation exceeds the available budget: nothing is dispatched.
+                if account.cap_micro - account.spent_micro - account.held_micro >= reservation:
+                    return "wait"  # only other in-flight reservations are in the way: they settle or release soon
+                # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
                 item.evaluation = self._evaluation(case, manifest, Evidence(status="MISSING"))
                 return "blocked"
@@ -367,18 +375,29 @@ class Worker:
                 # Crashed after the send. The outcome is on record: settle it exactly once.
                 self._settle(claim, manifest, cases, item_id, attempt_id, receipt)
             elif lookup:
-                # Provider has no record and the old owner's lease expired: proven unsent.
-                self._abandon_unsent_fenced(claim, attempt_id, "recovered_unsent")
+                # No record at lookup time. The abandon re-checks under the attempt row lock, which the provider's
+                # receipt write also takes, so a send racing with recovery is settled instead of resent.
+                self.fault("recover_before_abandon", {"attempt_id": attempt_id, "claim": claim})
+                late = self._abandon_unsent_fenced(claim, attempt_id, "recovered_unsent")
+                if late is not None:
+                    self._settle(claim, manifest, cases, item_id, attempt_id, late)
             else:
                 self._mark_ambiguous(claim, manifest, cases, item_id, attempt_id)
 
-    def _abandon_unsent_fenced(self, claim: Claim, attempt_id: UUID, note: str) -> None:
+    def _abandon_unsent_fenced(self, claim: Claim, attempt_id: UUID, note: str) -> TargetResponse | None:
+        """Returns the provider's response if a receipt appeared before the abandon could win the row lock."""
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
             attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id).with_for_update()
                                       .execution_options(populate_existing=True)).scalar_one()
-            if attempt.state == "INTENT":
-                self._abandon(session, attempt, note)
+            if attempt.state != "INTENT":
+                return None
+            stored = session.scalar(select(MockProviderReceipt.response)
+                                    .where(MockProviderReceipt.attempt_id == attempt_id))
+            if stored is not None:
+                return TargetResponse.model_validate(stored)
+            self._abandon(session, attempt, note)
+            return None
 
     def _mark_ambiguous(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID,
                         attempt_id: UUID) -> None:

@@ -43,6 +43,13 @@ class ExecutionSpec(Contract):
     attempt_timeout_ms: int = Field(default=1_000, ge=10, le=60_000)
     lease_ttl_seconds: int = Field(default=30, ge=5, le=600)
 
+    @model_validator(mode="after")
+    def lease_outlives_attempt(self) -> "ExecutionSpec":
+        # The heartbeat leaves at least 2/3 of the TTL, and a send is refused unless the lease outlives it.
+        if self.lease_ttl_seconds * 1000 < 3 * self.attempt_timeout_ms:
+            raise ValueError("lease_ttl_seconds must be at least three times attempt_timeout_ms")
+        return self
+
 
 class BudgetSpec(Contract):
     cap_micro_usd: int = Field(gt=0, le=10_000_000_000)
@@ -203,7 +210,9 @@ def cancel_experiment(session: Session, experiment_id: UUID, cases: dict[str, Ca
     if job.state == "QUEUED":
         experiment = session.get(Experiment, experiment_id)
         version = session.get(DatasetVersion, experiment.dataset_version_id)
-        by_id = cases or {case.id: case for case in load_cases(version)}
+        # Cancelling must not depend on re-validating the dataset: parse the pinned cases without the integrity gate.
+        by_id = cases or {c["id"]: Case.model_validate({k: v for k, v in c.items() if k != "content_digest"})
+                          for c in version.manifest["cases"]}
         metrics = experiment.manifest["scoring"]["metrics"]
         items = session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment_id)).all()
         for item in items:

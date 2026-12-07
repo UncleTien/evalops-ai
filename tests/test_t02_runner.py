@@ -155,6 +155,7 @@ def test_unknown_usage_is_never_treated_as_zero_and_blocks_later_dispatch(env):
     em = agg(report, "exact-match")
     assert (em["planned"], em["eligible"], em["valid"], em["coverage"], em["mean"]) == (6, 4, 1, 0.25, 1.0)
     assert report["budget"]["available_micro"] == 0
+    assert report["budget"]["unreconciled_holds"] == 3  # completion alone must not hide unresolved cost
     check_ledger(env, exp)
 
 

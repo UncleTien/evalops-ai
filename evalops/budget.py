@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
-from evalops.execution import BudgetAccount, BudgetEvent
+from evalops.execution import Attempt, BudgetAccount, BudgetEvent
 
 MICRO_PER_USD = 1_000_000
 TOKENS_PER_MILLION = 1_000_000
@@ -126,7 +126,11 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
     consistent = (sums["d_reserved"], sums["d_spent"], sums["d_held"]) == (
         account.reserved_micro, account.spent_micro, account.held_micro)
     available = account.cap_micro - account.reserved_micro - account.spent_micro - account.held_micro
+    unreconciled = session.scalar(select(func.count()).where(
+        Attempt.experiment_id == experiment_id, Attempt.reconciliation.is_(None),
+        (Attempt.state == "AMBIGUOUS") | ((Attempt.state == "SETTLED") & (Attempt.cost_provenance == "UNKNOWN"))))
     return {
+        "unreconciled_holds": unreconciled,
         "currency": "USD", "unit": "micro-usd", "cost_class": "simulated",
         "cap_micro": account.cap_micro, "reserved_micro": account.reserved_micro,
         "simulated_spent_micro": account.spent_micro, "held_unknown_micro": account.held_micro,
