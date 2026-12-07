@@ -1,0 +1,3 @@
+# Fake test credentials introduced by commit e1679f7 (renamed in the next commit). They are not secrets.
+e1679f7f06a57520a4154a4316850b922fd18973:tests/test_llm_gateway.py:generic-api-key:20
+e1679f7f06a57520a4154a4316850b922fd18973:tests/test_t06_llm_workflow.py:generic-api-key:35

@@ -185,3 +185,4 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Not done** — No live request. The pilot plan, a 6-case synthetic dataset and the exact owner actions are prepared. No key, account or credit exists.
 - **Cost** — USD 0 inference, USD 0 external service.
 - **Status** — T06 BLOCKED (PENDING_USER_ACTION). Not merged. T07 not started.
+- **Security scan** — Gitleaks run 47793625283 flagged two fake fixture credentials (rule generic-api-key) in `tests/` from commit `e1679f7`. They are inert test strings, not secrets. They were renamed so current code no longer matches, and the two historical fingerprints are listed in `.gitleaksignore`. History was not rewritten.

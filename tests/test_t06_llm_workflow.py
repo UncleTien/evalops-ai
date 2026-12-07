@@ -32,7 +32,7 @@ ANSWERS = {  # keyed by the user message the template renders: "Q: <input>"
     "Q: Item: lamp, qty 3.": '{"item": "lamp", "qty": 3}', "Q: Which planet is red?": "mars",
     "Q: Capital of France?": "paris", "Q: Largest ocean?": "pacific",
 }
-KEY = "fixture-llm-key-0001"
+FIXTURE_CREDENTIAL = "fixture-llm-credential-0001"
 MODELS = "fixture/model-a,fixture/model-b"
 METRICS = ["exact-match", "schema-validity", "field-accuracy"]
 PATHS = ("ok", "ok2", "no-cost", "no-usage", "truncated", "auth", "rate", "bad-gateway", "body-error", "malformed",
@@ -63,7 +63,7 @@ class ProviderFixture:
             def do_POST(self):
                 payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 app.requests.append((self.path, payload, self.headers.get("Authorization")))
-                if self.headers.get("Authorization") != f"Bearer {KEY}":
+                if self.headers.get("Authorization") != f"Bearer {FIXTURE_CREDENTIAL}":
                     return self.reply(401, {"error": {"code": 401, "message": "No auth"}})
                 user = payload["messages"][-1]["content"]
                 answer = ANSWERS[user]
@@ -77,7 +77,7 @@ class ProviderFixture:
                     "no-usage": lambda: completion(answer, usage=None),
                     "truncated": lambda: completion(answer[:2], usage=(10, 40), finish="length"),
                     "over-cost": lambda: completion(answer, cost=1.0),
-                    "leak": lambda: completion(f"the key is {KEY}"),
+                    "leak": lambda: completion(f"the key is {FIXTURE_CREDENTIAL}"),
                     "malformed": lambda: {"id": "gen-x", "choices": []},
                     "body-error": lambda: {"error": {"code": 502, "message": "upstream private diagnostic"}},
                 }
@@ -123,7 +123,7 @@ def provider(monkeypatch):
     monkeypatch.setenv("EVALOPS_LLM_ALLOW_LOOPBACK", "1")
     monkeypatch.setenv("EVALOPS_LLM_APPROVED_ENDPOINTS", ",".join(app.url(f"/{p}") for p in PATHS))
     monkeypatch.setenv("EVALOPS_LLM_APPROVED_MODELS", MODELS)
-    monkeypatch.setenv("EVALOPS_LLM_API_KEY_FIXTURE", KEY)
+    monkeypatch.setenv("EVALOPS_LLM_API_KEY_FIXTURE", FIXTURE_CREDENTIAL)
     app.thread.start()
     try:
         yield app
@@ -209,7 +209,7 @@ def test_successful_run_uses_reported_cost_and_exact_request_contract(env, stock
     # The wire request: only documented fields, fixed routing, no fallback, no streaming, key only as Bearer.
     assert len(provider.requests) == 4
     for path, payload, auth in provider.requests:
-        assert (path, auth) == ("/ok", f"Bearer {KEY}")
+        assert (path, auth) == ("/ok", f"Bearer {FIXTURE_CREDENTIAL}")
         assert set(payload) == {"model", "messages", "max_tokens", "stream", "provider", "temperature", "seed"}
         assert payload["model"] == "fixture/model-a" and payload["max_tokens"] == 40 and payload["stream"] is False
         assert payload["provider"] == {"allow_fallbacks": False, "require_parameters": True, "data_collection": "deny"}
@@ -220,7 +220,7 @@ def test_successful_run_uses_reported_cost_and_exact_request_contract(env, stock
     assert manifest["prompt"]["prompt_id"] == "stock-qa" and len(manifest["prompt"]["digest"]) == 64
     assert manifest["budget"]["pricing_snapshot"]["version"] == "fixture-price-1"
     assert manifest["target"]["capabilities"]["provider_fallback"] == "disabled"
-    assert KEY not in json.dumps([report, manifest, env.client.get(f"/v1/experiments/{experiment['id']}/telemetry").json()])
+    assert FIXTURE_CREDENTIAL not in json.dumps([report, manifest, env.client.get(f"/v1/experiments/{experiment['id']}/telemetry").json()])
 
 
 def test_computed_cost_when_provider_reports_none(env, stock_dataset, provider):
@@ -246,7 +246,7 @@ def test_unknown_or_unbounded_cost_is_held_never_zero(env, stock_dataset, provid
     if path == "over-cost":
         assert all(a["response_meta"]["cost"]["exceeds_reservation"] for a in attempts(report))
         assert report["llm_summary"]["exceeds_reservation_attempts"] == 4
-    assert KEY not in json.dumps(report) and "private diagnostic" not in json.dumps(report)
+    assert FIXTURE_CREDENTIAL not in json.dumps(report) and "private diagnostic" not in json.dumps(report)
     check_ledger(env, experiment["id"])
 
 
@@ -427,7 +427,7 @@ def test_telemetry_is_local_metadata_only(env, stock_dataset, provider):
     experiment, _ = run(env, stock_dataset, provider)
     telemetry = env.client.get(f"/v1/experiments/{experiment['id']}/telemetry")
     text = telemetry.text
-    assert KEY not in text and "Which planet is red?" not in text and "Answer tersely." not in text
+    assert FIXTURE_CREDENTIAL not in text and "Which planet is red?" not in text and "Answer tersely." not in text
     attempts_seen = [o["attributes"] for o in telemetry.json()["observations"] if o["attributes"].get("evalops.cost_micro.reported")]
     assert len(attempts_seen) == 4
     assert all(a["evalops.target.model"] == "fixture/model-a" and a["evalops.target.mode"] == "llm" for a in attempts_seen)

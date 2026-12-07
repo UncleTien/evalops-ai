@@ -17,7 +17,7 @@ from evalops.llm_gateway import LlmTarget, LlmTargetSpec, build_body, input_uppe
 from evalops.targets import TargetRequest, Usage
 
 HTTPS = "https://openrouter.example.test/api/v1/chat/completions"
-KEY = "fixture-llm-key-0002"
+FIXTURE_CREDENTIAL = "fixture-llm-credential-0002"
 PRICING = {"version": "p1", "source": "https://example.test/pricing", "verified_on": "2026-12-07",
            "input_usd_per_million_tokens": "0.5", "output_usd_per_million_tokens": "1.5"}
 
@@ -26,7 +26,7 @@ PRICING = {"version": "p1", "source": "https://example.test/pricing", "verified_
 def configured(monkeypatch):
     monkeypatch.setenv("EVALOPS_LLM_APPROVED_ENDPOINTS", HTTPS)
     monkeypatch.setenv("EVALOPS_LLM_APPROVED_MODELS", "vendor/model-a")
-    monkeypatch.setenv("EVALOPS_LLM_API_KEY_FIXTURE", KEY)
+    monkeypatch.setenv("EVALOPS_LLM_API_KEY_FIXTURE", FIXTURE_CREDENTIAL)
 
 
 def spec(**values):
@@ -111,14 +111,14 @@ def test_input_bound_is_bytes_plus_framing_and_oversized_prompts_never_dispatch(
 
 def test_runtime_secrets_in_prompts_are_refused(monkeypatch):
     monkeypatch.setenv("EVALOPS_OPERATOR_TOKEN", "operator-secret-value-123")
-    for values in ({"prompt": "leak operator-secret-value-123"}, {"system_prompt": f"key {KEY}"}):
+    for values in ({"prompt": "leak operator-secret-value-123"}, {"system_prompt": f"key {FIXTURE_CREDENTIAL}"}):
         with pytest.raises(HttpTargetError, match="llm_request_contract"):
             build_body(spec(), request(**values))
 
 
 def test_completion_normalization_records_requested_and_returned_models_and_reported_cost():
     output, usage, meta, error = parse_completion(spec(), completion(model="vendor/model-a-2026-01", usage={
-        "prompt_tokens": 10, "completion_tokens": 3, "cost": 0.0000125}), KEY)
+        "prompt_tokens": 10, "completion_tokens": 3, "cost": 0.0000125}), FIXTURE_CREDENTIAL)
     assert (output, error) == ("yes", None)
     assert usage == Usage(input_tokens=10, output_tokens=3, provenance="reported")
     assert meta["requested_model"] == "vendor/model-a" and meta["returned_model"] == "vendor/model-a-2026-01"
@@ -131,7 +131,7 @@ def test_completion_normalization_records_requested_and_returned_models_and_repo
 def test_incomplete_finish_reasons_are_operational_errors_that_keep_usage(finish, error):
     document = json.loads(completion())
     document["choices"][0]["finish_reason"] = finish
-    output, usage, _, code = parse_completion(spec(), json.dumps(document).encode(), KEY)
+    output, usage, _, code = parse_completion(spec(), json.dumps(document).encode(), FIXTURE_CREDENTIAL)
     assert (output, code) == (None, error) and usage.output_tokens == 3
 
 
@@ -139,8 +139,8 @@ def test_http_success_with_empty_or_error_body_is_not_a_correct_answer():
     for content in ("", "   ", None):
         document = json.loads(completion())
         document["choices"][0]["message"]["content"] = content
-        assert parse_completion(spec(), json.dumps(document).encode(), KEY)[3] == "llm_empty_output"
-    output, usage, _, code = parse_completion(spec(), b'{"error": {"code": 502, "message": "x"}}', KEY)
+        assert parse_completion(spec(), json.dumps(document).encode(), FIXTURE_CREDENTIAL)[3] == "llm_empty_output"
+    output, usage, _, code = parse_completion(spec(), b'{"error": {"code": 502, "message": "x"}}', FIXTURE_CREDENTIAL)
     assert (output, usage, code) == (None, None, "llm_provider_error")
 
 
@@ -157,13 +157,13 @@ def test_http_success_with_empty_or_error_body_is_not_a_correct_answer():
 ])
 def test_malformed_documents_are_rejected(document):
     with pytest.raises(ValueError):
-        parse_completion(spec(), document, KEY)
+        parse_completion(spec(), document, FIXTURE_CREDENTIAL)
 
 
 def test_credential_and_unsafe_metadata_never_enter_the_result():
     with pytest.raises(ValueError):
-        parse_completion(spec(), completion(choices=[{"finish_reason": "stop", "message": {"content": f"k {KEY}"}}]), KEY)
-    _, _, meta, _ = parse_completion(spec(), completion(id="gen id with spaces", model="x" * 300), KEY)
+        parse_completion(spec(), completion(choices=[{"finish_reason": "stop", "message": {"content": f"k {FIXTURE_CREDENTIAL}"}}]), FIXTURE_CREDENTIAL)
+    _, _, meta, _ = parse_completion(spec(), completion(id="gen id with spaces", model="x" * 300), FIXTURE_CREDENTIAL)
     assert meta["generation_id"] is None and meta["returned_model"] is None
 
 
@@ -222,7 +222,7 @@ def test_https_request_is_pinned_to_the_checked_address_with_original_host_and_b
     [sent] = seen
     assert (result.outcome, result.output, result.dispatch_started, result.http_status_class) == ("OK", "yes", True, "2xx")
     assert sent.url.host == "93.184.216.34" and sent.headers["Host"] == "openrouter.example.test"
-    assert sent.headers["Authorization"] == f"Bearer {KEY}" and sent.headers["Accept-Encoding"] == "identity"
+    assert sent.headers["Authorization"] == f"Bearer {FIXTURE_CREDENTIAL}" and sent.headers["Accept-Encoding"] == "identity"
     assert "Idempotency-Key" not in sent.headers  # the provider documents no idempotency support
     assert result.simulated is False and result.usage.provenance == "reported"
 
@@ -299,7 +299,7 @@ def test_shared_egress_helpers_are_the_t05_ones():
 
 
 def test_a_secret_echoed_in_provider_metadata_is_dropped():
-    _, _, meta, _ = parse_completion(spec(), completion(id=KEY, model="vendor/model-a"), KEY)
+    _, _, meta, _ = parse_completion(spec(), completion(id=FIXTURE_CREDENTIAL, model="vendor/model-a"), FIXTURE_CREDENTIAL)
     assert meta["generation_id"] is None and meta["returned_model"] == "vendor/model-a"
 
 
