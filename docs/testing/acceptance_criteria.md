@@ -82,7 +82,7 @@ Exact commands are in the [worklog](../../worklog.md). Review: [T02 technical re
 
 **Local** (PostgreSQL 16.15 in Docker, Python 3.13): 231 passed, 0 failed, 0 skipped, 0 not run (74 T01, 73 T02, 84 T03: 53 pure gate and regression, 18 PostgreSQL release and API, 2 CLI and harness, 11 workflow policy). Ruff clean, `alembic check` clean, line coverage 87.6% measured with no threshold (the CLI runs in subprocesses and is not counted).
 
-**GitHub Actions** (executed, not only validated): run ids and results are listed in the worklog and the final report. First push `42a7800`: CI 47746317024, Security 47746317043 and Evaluation gate 47746317113 all concluded `success`, with 224/224 tests, PostgreSQL 16.15, head `0003_t03`, 0 skipped, gitleaks and pip-audit clean (26 packages) and artifacts present. Runs for the review-fix commit are recorded below.
+**GitHub Actions** (executed, not only validated): run ids and results are listed in the worklog and the final report. First push `42a7800`: CI 47746317024, Security 47746317043 and Evaluation gate 47746317113 all concluded `success`, with 224/224 tests, PostgreSQL 16.15, head `0003_t03`, 0 skipped, gitleaks and pip-audit clean (26 packages) and artifacts present. Review-fix commit `429572a`: CI 47747398529 (231/231, 0 skipped, PostgreSQL 16.15, head `0003_t03`, coverage 87.6%), Security 47747398581 (gitleaks and pip-audit clean) and Evaluation gate 47747398630 (PASS, FAIL, INCONCLUSIVE reports produced and the expected exit codes confirmed) all `success`. Run URLs: https://github.com/UncleTien/evalops-ai/actions/runs/<id>.
 
 | AC | Expected | Actual T03 evidence | Status |
 |---|---|---|---|
