@@ -64,7 +64,7 @@ def test_database_is_an_ephemeral_digest_pinned_service(name):
 def test_ci_runs_every_required_check_without_skips_or_paid_services():
     text = (WORKFLOWS[0].parent / "ci.yml").read_text()
     for needle in ("uv sync --locked", "alembic upgrade head", "alembic check", "ruff check", "uv lock --check",
-                   "--junitxml", "--cov=evalops", "scripts/ci_summary.py", "wait_for_db.py"):
+                   "--junitxml", "--cov=evalops", "scripts/ci_summary.py", "wait_for_db.py", "scripts/check_docs.py"):
         assert needle in text, needle
     assert "continue-on-error" not in text and "|| true" not in text
     for path in WORKFLOWS:
