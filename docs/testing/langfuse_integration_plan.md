@@ -1,0 +1,66 @@
+# Controlled Langfuse integration plan (T04.1)
+
+**Status: PREPARED, NOT EXECUTED.** No external request has been made. It runs only after the user supplies the values below and confirms this plan. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
+
+## Scope and data policy
+
+| Item | Value |
+|---|---|
+| Environment | Langfuse Cloud Hobby (free plan, no card), one dedicated EvalOps AI project. Created and owned by the user. |
+| Exact destination | One origin chosen by the user, for example `https://cloud.langfuse.com` (EU) or `https://us.cloud.langfuse.com` (US). Set both `EVALOPS_LANGFUSE_BASE_URL` and `EVALOPS_TELEMETRY_APPROVED_DESTINATION` to that exact origin. Any other host is refused. |
+| Project identity | The project id from the Langfuse URL (`/project/<id>`), set as `EVALOPS_LANGFUSE_PROJECT_ID`. Required, stored with every delivered observation and checked against the remote project on read-back. |
+| Data | Synthetic fixture `tests/fixtures/t03_cases.json` only, scripted mock target, USD 0. Metadata only. No prompt, output, personal, customer, BC55 or other-project data, no credentials or headers. |
+| Automatic export | None. Export is the explicit command below, for one experiment. |
+
+## Synthetic experiment
+
+Frozen dataset `t03_cases.json` (6 cases, 2 critical flags), metrics `exact-match` and `schema-validity`, `max_attempts` 2, scenario: all correct except `qa-b` timeout then correct, `qa-c` incorrect, `qa-d` execution error, `ext-b` schema violation. It covers a timeout, an execution error, a retry with its own attempt identity, a wrong answer, a schema violation and evaluator spans.
+
+Expected local evidence, derived by hand and asserted by `test_the_planned_synthetic_experiment_has_the_hand_derived_observation_count`:
+
+| Kind | Count |
+|---|---|
+| experiment (root) | 1 |
+| job.claim | 1 |
+| case spans | 6 |
+| attempt spans | 7 (qa-b has two) |
+| evaluation spans | 6 (4 exact-match, 2 schema-validity) |
+| events | 17 (7 budget.reserve, 9 settle/hold/timeout/error, 1 retry) |
+| **Total observations** | **38**, in 1 trace |
+
+Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, job, case and attempt, EVALUATOR for evaluation, EVENT for events. Two ERROR levels (the execution-error attempt and its event), WARNING for the timeout, the held cost and the target-error evaluation.
+
+## Limits (the run stops at any of them and asks)
+
+| Limit | Value |
+|---|---|
+| Export POST requests | at most 1 expected (38 observations fit one batch of 50), hard stop at 3 |
+| Read-back GET requests | at most 6 (`EVALOPS_TELEMETRY_READBACK_REQUESTS`), 3 seconds apart, then stop |
+| Retries | at most 5 attempts per observation, one attempt per pass, no automatic loops |
+| Estimated units | 1 trace + 38 observations = about 39 billable units (traces, observations and scores count). Not an observed figure |
+| Worst case | 3 export passes re-sending the same deterministic ids, counted as 3 x 39 = 117 units, about 0.2% of the published 50,000 monthly units of the Hobby plan |
+| External service cost | USD 0 expected. No paid plan, no overage on Hobby. Rate limits apply per organization to the tracing and general API buckets (see the Langfuse API limits page) |
+| Inference cost | USD 0 |
+
+## Procedure (after confirmation)
+
+1. `python -m evalops.cli telemetry export --experiment <id> --preflight` prints destination, project, counts, planned request count and the payload policy check. Nothing is sent.
+2. `python -m evalops.cli telemetry export --experiment <id> --confirm` sends one batch, records the HTTP outcome, then reads back with the Observations API v2 (bounded) and compares id, project, trace, type, name, parent and level.
+3. Compare local and remote counts and hierarchy, view the trace in the Langfuse UI if browser tooling is available, and record sanitized evidence in the acceptance file.
+4. Statuses used: `NOT_EXPORTED`, `SUBMITTED` (2xx), `CONFIRMED` (matching remote observation), `PARTIAL`, `MISMATCH`, `FAILED`. A 2xx is never reported as CONFIRMED.
+
+## What the user must prepare
+
+1. In Langfuse Cloud create an account (or sign in), a new **organization if needed** on the Hobby plan, and one project named for EvalOps AI. Do not enter payment details.
+2. In the project, open **Settings, API Keys** and create a key pair. Copy the public key (`pk-lf-...`) and secret key (`sk-lf-...`).
+3. The project id is the value in the browser address after `/project/`.
+4. Put the values in the ignored local `.env`, never in chat, Git or CI:
+   ```
+   EVALOPS_LANGFUSE_BASE_URL=https://cloud.langfuse.com
+   EVALOPS_TELEMETRY_APPROVED_DESTINATION=https://cloud.langfuse.com
+   EVALOPS_LANGFUSE_PUBLIC_KEY=pk-lf-...
+   EVALOPS_LANGFUSE_SECRET_KEY=sk-lf-...
+   EVALOPS_LANGFUSE_PROJECT_ID=...
+   ```
+   Use the origin of the region you created the project in (`https://us.cloud.langfuse.com` for US).
+5. Tell me that the values are in `.env` and confirm this plan. I will not ask for the keys.

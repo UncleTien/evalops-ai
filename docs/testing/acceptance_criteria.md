@@ -121,7 +121,7 @@ The user accepted T03 on 2026-12-07 ICT based on the reported evidence (internal
 ### Known limitations (T04)
 
 - Actual Langfuse compatibility, span-to-observation mapping, the read-back shape and unit counting are unverified.
-- Export is at-least-once with deterministic ids, explicit (API or CLI), not automatic. A single global flag approves egress for any https host. The deep link is built from the current environment.
+- Export is at-least-once with deterministic ids, explicit (API or CLI), not automatic. Superseded in T04.1: egress is authorized per exact destination and links come from stored delivery provenance.
 - Traces exist only for experiments run after T04. Observation inserts run inside the worker transactions and lengthen them slightly. Evaluator span durations are not meaningful.
 - Internal review only, not an external audit.
 
@@ -137,3 +137,19 @@ Vertical slice exercised by tests and by the CI evaluation gate: frozen dataset,
 | A10 actual Langfuse integration proof, required separately for P0-A exit | **NOT MET** (needs the user's environment and data-policy approval) |
 
 Result: **local keyless vertical slice VERIFIED. Actual Langfuse integration NOT VERIFIED. External telemetry integration PENDING. P0-A is NOT complete. P0-B (functional AI platform) has not started.**
+
+
+## T04.1 pre-integration hardening evidence
+
+**Local** (PostgreSQL 16.15 digest-pinned, head `0005_t041`): 352 passed, 0 failed, 0 skipped, 0 not run. That is the 289 earlier tests plus 63 new ones for destination authorization, redirects, credential isolation, provenance, read-back, payload policy, evaluator timing and migration. Ruff and `alembic check` clean. Line coverage 88% (CLI subprocesses excluded). Review: [T04.1 technical review](t041_technical_review.md). GitHub Actions results for the hardening commits are in the worklog.
+
+| Item | Expected | Actual | Status |
+|---|---|---|---|
+| Destination-specific authorization | Exact approved origin, HTTPS, no extra URL parts, no global flag, no credential forwarding | 20 rejection cases, redirects not followed and not forwarded, proxies ignored, sink refuses a mismatched origin | PASS (local) |
+| Export provenance and links | Destination, project, trace, time stored. Links from the stored destination | Stored per row, a configuration change leaves old links and blocks cross-destination confirmation | PASS (local) |
+| Read-back | Compare id, project, structure. 2xx is not confirmation. Bounded polling | Observations API v2 contract tested with local stubs: mismatches, missing, duplicates, pagination, polling, exact request budget, failures | PASS (stub contract), **NOT_RUN against Langfuse** |
+| Evaluator timing | Real evaluator duration, not insert time | A 50 ms evaluator yields at least 50 ms spans inside the parent. Simulated target latency stays separate | PASS |
+| Persistence overhead | Measured, no redesign without evidence | `scripts/bench_telemetry.py`, 5 runs of 18 items with 4 slots on this machine: median 0.355 s without and 0.535 s with local trace evidence (ratio 1.5, about 10 ms per item on a workload with microsecond mock calls). Observation writes stay one insert per observation. Lock hold time was not measured separately | Measured, limitation recorded |
+| Actual Langfuse integration (A10) | Export, read back, compare, deep link | **NOT_RUN**: no credentials exist. Prepared in [the plan](langfuse_integration_plan.md) | PENDING_USER_ACTION |
+
+Remaining limitations: unverified compatibility with the real Langfuse service (id mapping, response shape, ingestion delay, unit counting), overhead on a real inference workload is unmeasured, texts under 3 characters are not scanned in payloads, mixed destinations after a destination change are reported but not merged.

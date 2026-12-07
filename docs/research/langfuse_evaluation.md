@@ -24,6 +24,15 @@ Researched 2026-12-07 ICT from primary sources (Langfuse documentation pages fet
 - Real latency, rate limits and unit counting. A billable unit is a trace, observation or score, so one experiment of this size is about 40 units (38 observations in the CI fixture).
 - Region data residency details beyond what the pricing page states.
 
+## Additional facts verified for T04.1 (2026-12-07)
+
+- Read-back: the legacy trace and observation read APIs are deprecated. Observations API v2 is `GET /api/public/v2/observations` with `traceId`, bounded `fromStartTime` and `toStartTime`, `fields` groups (`core`, `basic`, `metadata`, ...), `limit` up to 1,000 and cursor pagination through `meta.cursor`. Rows return `id`, `traceId`, `projectId`, `parentObservationId`, `type`, `name`, `level`, `statusMessage`. Direct OpenTelemetry exporters that do not send `x-langfuse-ingestion-version: 4` can be delayed up to 15 minutes on v2 endpoints, ours sends it. A page can be empty while a cursor is present.
+- Billable units count traces, observations, scores (and facet results) at ingestion. Units are not reduced by deletion or retention.
+- API rate limits are per organization and per resource bucket (tracing, general API).
+- Still unverified until the controlled run: observation id equals our span id, the exact row shape, the delay before data is readable, and unit counting.
+
+The controlled run is planned in [the integration plan](../testing/langfuse_integration_plan.md).
+
 ## Options
 
 | Option | Fit for a solo localhost demo | Cost and risk |

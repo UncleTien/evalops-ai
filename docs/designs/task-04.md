@@ -40,3 +40,9 @@ flowchart LR
 Failure matrix: sink down, timeout, 401, 429, 5xx, partial rejection and connection errors only change `telemetry_export`. A recorder failure only changes `Recorder.failures` and leaves a gap that the report shows as `missing` or fewer observations. Worker restart: spans are closed by the new owner and recovery adds an event, never a success. Duplicate export: rows already `SUBMITTED` are skipped and ids are deterministic. Shutdown: nothing is buffered in memory, so there is nothing to flush.
 
 Trade-off: writing evidence in the business transaction gives atomicity with the outcome but adds a few inserts per attempt, accepted for a single-worker system. Alternatives (SDK, collector, in-memory queue) are in [the research note](../research/langfuse_evaluation.md).
+
+## T04.1 refinements
+
+Authorization, provenance and read-back are implemented as described in the [requirements](../requirements/task-04.md). The export unit of work is: preflight (payload policy), at most one POST per batch, record destination and outcome per row, then an explicit bounded read-back that upgrades rows to CONFIRMED or MISMATCH. The read-back compares ids, project and structure, not just the existence of the trace root. The controlled run is described in the [integration plan](../testing/langfuse_integration_plan.md).
+
+Trade-offs kept: observation writes stay in the business transaction (atomicity with the outcome over lowest lock time), measured by `scripts/bench_telemetry.py`. Export remains explicit and never automatic.

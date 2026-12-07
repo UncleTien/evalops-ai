@@ -39,7 +39,8 @@ T13 runs after P0-B. Verify the independent oracle for dataset validation, score
 | OBS-01 | Hierarchy, stable ids, parentage and counts against a hand-derived oracle. Retries, timeouts, evaluator errors, cancellation, recovery and rollback leave correct, non-success evidence | Local sink on PostgreSQL |
 | OBS-02 | Context isolation with 4 slots and two concurrent experiments. Telemetry failure (always, partial, disabled, intermittent, DB error) leaves business results identical | Local sink, failure injection |
 | OBS-03 | Redaction (unit and end to end), OTLP payload validated against the official protobuf schema, export status machine, backoff, terminal states, read-back, egress guard | Contract tests with httpx transports and a local HTTP stub. **Not an actual Langfuse integration.** |
-| OBS-04 | Actual Langfuse export and deep link | NOT_RUN: needs the user's approved environment and data policy |
+| OBS-04 | Actual Langfuse export, read-back and deep link | NOT_RUN: prepared in the [integration plan](langfuse_integration_plan.md), waits for the user's credentials and confirmation |
+| OBS-05 | Destination authorization, provenance, read-back comparison, payload policy, evaluator timing | Contract tests with local stubs (`tests/test_t041_integration_contract.py`) |
 
 ## T03 CI and gate verification
 
