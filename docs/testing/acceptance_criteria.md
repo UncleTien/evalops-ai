@@ -104,7 +104,7 @@ The user accepted T03 on 2026-12-07 ICT based on the reported evidence (internal
 
 ## T04 execution evidence
 
-**Local**: 283 passed, 0 failed, 0 skipped, 0 not run on PostgreSQL 16.15 (74 T01, 73 T02, 84 T03, 52 T04 including two workflow policy tests). Ruff clean, `alembic check` clean, head `0004_t04`, line coverage 88% measured without a threshold (CLI subprocesses are not counted). GitHub Actions results for the final commit are in the worklog and the final report.
+**Local**: 283 passed, 0 failed, 0 skipped, 0 not run on PostgreSQL 16.15 (74 T01, 73 T02, 84 T03, 52 T04 including two workflow policy tests). Ruff clean, `alembic check` clean, head `0004_t04`, line coverage 88% measured without a threshold (CLI subprocesses are not counted). GitHub Actions on `d5275c6`: CI 47752879011 (283/283, 0 skipped, PostgreSQL 16.15, head `0004_t04`, coverage 88.3%), Security 47752879072 (gitleaks and pip-audit over 66 packages clean, no SARIF artifact uploaded) and Evaluation gate 47752879076 (PASS, FAIL, INCONCLUSIVE and the keyless telemetry smoke test) all `success`. The artifacts contain `telemetry-baseline.json` and `telemetry-pass.json`.
 
 **Environment**: keyless. No Langfuse environment, account or credential exists. Nothing was exported anywhere. The Python SDK was evaluated and not used (ADR-12).
 

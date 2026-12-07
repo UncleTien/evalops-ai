@@ -103,3 +103,4 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Dev data** — Running the CI harness against the dev database loaded a fixture dataset and a `ci-main` baseline into `evalops_dev`. Harmless test data.
 - **Cost** — USD 0 inference. No external service used.
 - **Status** — T04 BLOCKED on the user's Langfuse environment decision. P0-A not complete.
+- **GitHub Actions** — Commit `d5275c6`: CI 47752879011, Security 47752879072, Evaluation gate 47752879076, all success (283/283 tests, coverage 88.3%). No gitleaks SARIF artifact was produced.
