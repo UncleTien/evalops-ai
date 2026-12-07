@@ -56,3 +56,7 @@ T13 runs after P0-B. Verify the independent oracle for dataset validation, score
 | CI-03 | GitHub-executed runs for CI, security and evaluation gate | Recorded in the [acceptance evidence](acceptance_criteria.md#t03-execution-evidence) with run ids |
 
 Local pass, workflow configuration validated, workflow executed and workflow passed are reported separately.
+
+### T05 controlled external HTTP verification
+
+Normal pytest clears inherited target and telemetry configuration before collection. Default HTTPX transports are loopback-only in the regression process. HTTP transport tests inject resolver and transport behavior for HTTPS, exact authorization, certificate error classification, bounds and forbidden destinations. Real HTTP fixture tests bind only to an ephemeral `127.0.0.1` port, drive PostgreSQL through the existing runner, and derive expected scores and ledger movements independently. Existing GitHub CI runs this suite without external credentials. The fixture asserts quality change and operational failure separately, checks report replay and release ineligibility, and checks both cancellation boundaries and stale fencing.

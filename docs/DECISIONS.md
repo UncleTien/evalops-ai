@@ -9,7 +9,7 @@ Approval evidence for the **APPROVED** rows is the user's T00.1 review, 2026-12-
 | ADR-03 | APPROVED | Custom Evaluation Engine, JSON-based Quality Gates, PASS/FAIL/INCONCLUSIVE verdicts and explicit baseline approval. | Release evidence and approval can be reproduced from persisted inputs. |
 | ADR-04 | APPROVED | Engine Verification Suite and EvalBench v1 are separate. Initial EvalBench task types are QA and structured information extraction. | Prevents engine oracle results from being mistaken for model quality evidence. |
 | ADR-05 | APPROVED | Mock-first and an extensible P0 Checkpoint B with at least one approved provider adapter. | Enables keyless development and requires real platform validation for product P0. |
-| ADR-06 | PROPOSED | Controlled HTTP details described below. | Endpoint permission and scope remain separate approvals. |
+| ADR-06 | APPROVED for T05 implementation and controlled local verification | Exact approved HTTP destinations, runtime credential scope, bounded egress, and existing runner integration. | Permission for any specific live endpoint, data or spend remains separate. [T05 design](designs/task-05.md) |
 | ADR-07 | PROPOSED | Measurement and calibration details described below. | Pre-register methods before confirmatory comparisons. |
 | ADR-08 | APPROVED in part | Local Git and Private GitHub workflow approved in the repository initialization messages. Original-project license remains open. | Clean history and auditable artifact provenance. |
 | ADR-09 | APPROVED | Independent implementation. Reference source, data, UI and test cases excluded from reuse. | Reference evidence remains pinned and bounded by source/test scope. |

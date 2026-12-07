@@ -167,3 +167,20 @@ The user accepted T04.1 local hardening and approved the single-run integration 
 | P0-A | Complete vertical slice with real export/read-back and no business or gate changes | Local before/after gate verdict and digest matched across full export and confirmation on a loopback stub. JP before/after business evidence matched. The JP candidate's gate was first computed after export (FAIL, exit 10, replay matched, release ineligible). Live gate before/after is NOT_RUN. | PASS for controlled vertical slice | [Checkpoint evidence](#p0-a-checkpoint-verification-checkpoint-a-core-engine) |
 
 T04.2 local regression re-run: **352 passed, 0 failed, 0 skipped**, 88.6% statement coverage and 88.1% combined coverage on PostgreSQL Docker. Migration `0005_t041`, Alembic drift, Ruff, and documentation consistency checks passed. These are local results. [Commands and evidence](../../worklog.md#t042--controlled-integration-preflight)
+
+## T05 execution evidence
+
+All results are local and synthetic: a localhost HTTP fixture, controlled DNS/TLS test doubles and PostgreSQL 16.15 on Docker. No real external application, LLM or paid service was called. Inference and external service cost are USD 0. Keyless and no Langfuse or HTTP target settings in the test process.
+
+| Criterion | Expected | Actual | Status |
+|---|---|---|---|
+| A11 validation parity | Preflight uses the worker's authorization and DNS policy | `POST /v1/targets/{id}/validate` and dispatch share `_authorized` and `_resolve`. The worker repeats both and revoked authorization stops before POST. | PASS (local) |
+| A11 refused destinations | Disallowed destination, redirect, userinfo, private or mixed DNS answers never connect | Controlled transport tests assert zero dispatched requests. Redirects are returned as `http_redirect` and not followed. | PASS (local) |
+| A11 typed failures | Timeout, TLS, size, encoding, content type, mapping and usage errors are typed | Parametrized contract tests and a stream cap test. HTTP errors are never retried automatically. | PASS (local) |
+| A18 credentials | Credential scoped to its endpoint and never persisted or echoed | Alias scoped by endpoint list. A runtime secret in the rendered prompt is rejected before DNS. A secret in a decoded output value or key (including JSON-escaped forms) rejects the response. | PASS (local) |
+| Budget semantics | Unsent releases, ambiguous holds, unknown cost never zero | Workflow tests on PostgreSQL for evaluation-only and fixture-accounted modes, timeout before dispatch, stale dispatch hold with fencing, cancel before POST. | PASS (local) |
+| Telemetry privacy | HTTP evidence stays local | Exporter refuses HTTP-mode experiments (`http_target_telemetry_local_only`). | PASS (local) |
+
+Review findings fixed in this checkpoint: (1) a structured response containing a runtime secret with a quote character passed the check because the JSON serialization escaped it, now scanned on decoded values and keys; (2) a rendered prompt containing a runtime secret could reach the target, now refused before DNS; (3) an object output was accepted for a QA case, now only for extraction; (4) the new pre-send cancel check also cancelled admitted mock attempts and broke the T02 and T04 contract, now limited to HTTP attempts. Regression tests cover each.
+
+Local run: **406 passed, 0 failed, 0 skipped**, 89% statement coverage (3182 statements), Ruff, Alembic (no new operations) and documentation consistency passed. GitHub Actions results are recorded in the [worklog](../../worklog.md#t05--implementation-handback).

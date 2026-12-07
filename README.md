@@ -4,7 +4,7 @@
 
 EvalOps AI is an independently designed and implemented AI engineering project for deciding whether a candidate AI system is ready to replace an approved baseline. It ties each release decision to a frozen dataset, versioned metrics, case-level results, and a versioned policy so reviewers can see exactly what changed and reproduce the verdict.
 
-The verified workflow runs end to end with scripted targets and synthetic fixtures. It exercises the evaluation and release machinery without model credentials or inference spend. Observability and live target integrations are tracked in the [roadmap](#roadmap).
+The Core Engine runs end to end with scripted targets and synthetic fixtures. It includes local traces and a verified controlled export to Langfuse Cloud Japan. The HTTP target on the T05 branch extends the same workflow through an approved localhost fixture, without model credentials or inference spend.
 
 ## What it does
 
@@ -13,6 +13,7 @@ The verified workflow runs end to end with scripted targets and synthetic fixtur
 | Versioned datasets | Preview and import JSON, JSONL, or CSV. Freeze a dataset after checking its canonical SHA-256 checksum. PostgreSQL guards protect frozen snapshots from ordinary writes. |
 | Deterministic scoring | Score QA with exact and normalized match. Score structured extraction with JSON Schema validity and field accuracy. Inspect per-case outcomes, coverage, and aggregate scores. |
 | Repeatable experiments | Run a scripted target against a frozen dataset with configurable repeats and a simulated budget. Inspect outputs, attempts, job state, usage, and ledger events. |
+| Controlled HTTP target | Evaluate a versioned JSON-over-HTTP target through the same worker and scorers. Local fixture tests cover authenticated requests, timeouts, malformed responses, cancellation, recovery, and app-revision comparison. |
 | Baseline approval and regression | Explicitly approve a compatible completed experiment as a baseline. Compare candidates by case and investigate regressions, recoveries, and missing evidence. |
 | Release checks | Apply a versioned JSON policy, export a verdict and its evidence as JSON or HTML, and replay a stored decision. |
 | Trace evidence | Every experiment records a local trace (job claims, cases, attempts, budget and recovery events, evaluator results) in PostgreSQL. A controlled metadata-only export to Langfuse Cloud Japan confirmed one synthetic trace and all 38 observations. |
@@ -25,6 +26,7 @@ flowchart LR
     Interface --> DB[("PostgreSQL")]
     DB <-->|"Claim jobs and store results"| Worker["Background worker"]
     Worker --> Mock["Scripted mock target"]
+    Worker --> HTTP["Approved HTTP target"]
     Worker --> Scoring["Deterministic scoring"]
     DB --> Release["Baseline comparison and release gate"]
     Release --> Report["JSON and HTML evidence"]
@@ -44,7 +46,7 @@ The core is a Python 3.13 modular monolith. FastAPI and Pydantic define the HTTP
 ## From experiment to release decision
 
 1. Import and freeze an evaluation dataset.
-2. Estimate the worst-case cost, set a cap, and submit an experiment. The worker runs the selected scripted scenarios and records evidence for each case.
+2. Estimate the worst-case cost, set a cap, and submit an experiment. The worker dispatches the selected scripted or approved HTTP target and records evidence for each case.
 3. Explicitly approve a completed baseline, then compare a candidate on matching inputs and metrics. The comparison checks compatibility before classifying case-level changes.
 4. Evaluate the candidate against a versioned policy. The report records the observed values, thresholds, reasons, and missing evidence. Replay recomputes the decision from the recorded inputs.
 
@@ -123,6 +125,12 @@ With PostgreSQL running and `.env` loaded, use a fresh test database and a separ
 
 Open `gate-critical-regression.html` to see the failing rule and affected case. The harness also writes JSON reports and replay results for all three verdicts. Reported costs are simulated.
 
+### Controlled HTTP targets
+
+The T05 target profile pins the adapter and app versions, approved endpoint, JSON field mapping and optional credential alias. Set exact approved endpoints in the operator environment and bind any runtime Bearer credential to its own endpoint list. HTTP on a loopback literal requires the separate fixture flag. The preflight route checks configuration and resolution before dispatch. It makes no application request.
+
+Send the profile to `POST /v1/targets/{target_id}/validate`, then include it as `target` in an existing experiment request. The runner sends at most one JSON POST per case and repeat. Unknown usage and cost remain separate from scoring outcomes. The synthetic localhost evidence remains ineligible for release, and its traces stay local. [Contract, configuration and verification](docs/designs/task-05.md#t05-v1-contract-and-implementation-plan)
+
 ### Trace evidence
 
 Each experiment has one trace stored in PostgreSQL in the same transaction as the result it describes, so a crash or rollback cannot leave evidence of work that did not commit. Identifiers derive from business ids, so concurrent cases cannot mix, retries keep their own identity and a repeated write is a no-op. A telemetry failure never changes a score, ledger entry, or job state. Traces carry metadata only (allowlisted keys, secret scan). They contain no prompts, outputs, exception messages, headers, or URLs, and scripted runs are labelled simulated rather than shown as model generations.
@@ -135,7 +143,7 @@ GitHub Actions separates [application tests](.github/workflows/ci.yml), [securit
 
 The accepted Core Engine recorded **353 passing tests** and **88.6% statement coverage** on PostgreSQL. The [verified T04 branch CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) covers the final isolation and gate regression checks.
 
-With the local database settings loaded from `.env`, run the suite against a fresh test database. Pytest strips inherited Langfuse settings before test collection and confines its default HTTPX transports to loopback. The approved cloud integration runs separately through the operator CLI.
+With the local database settings loaded from `.env`, run the suite against a fresh test database. Pytest strips inherited Langfuse and HTTP target settings before test collection and confines its default HTTPX transports to loopback. The approved cloud integration runs separately through the operator CLI.
 
 ```sh
 .venv/bin/ruff check .
@@ -147,11 +155,11 @@ For the database-free subset, use `.venv/bin/python -m pytest -m 'not postgres' 
 
 ## Current limitations
 
-The current release supports scripted mock execution and deterministic QA and extraction scoring. Fixture runs verify this workflow. Live model quality, production throughput, and automated deployment are outside the current evidence.
+Verified HTTP evidence comes from synthetic localhost applications. The suite exercises TLS hostname, pinned egress and DNS decisions with controlled test doubles. Real external AI application quality, provider pricing, production throughput and automated deployment remain outside the current evidence.
 
 ## Roadmap
 
 - **Observability:** Local traces and the export adapter are verified with keyless tests. Cloud verification covers one metadata-only synthetic run in the dedicated Japan project. Real-inference overhead and provider-metered usage remain unmeasured. See the [controlled integration record](docs/testing/langfuse_integration_plan.md#t042-execution-record).
-- **Planned:** controlled HTTP and direct model targets, a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
+- **Planned:** direct model targets, a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
 
 Implementation and evidence are documented in the [evaluation protocol](docs/evaluation/evaluation_protocol.md) and [acceptance criteria](docs/testing/acceptance_criteria.md). Technical research and citations are recorded in the [sources index](docs/research/references.md). See [repository workflow](AGENTS.md#git-và-github) for development conventions.

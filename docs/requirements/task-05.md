@@ -1,6 +1,6 @@
 # T05 · Đánh giá application qua HTTP
 
-**PROPOSED**. Pending task authorization.
+**WAITING_CONFIRMATION**. The owner authorized T05 after T04 and successful main CI. Implementation and localhost verification are complete and await acceptance. Verification uses the local HTTP fixture and USD 0 budgets. Real endpoints require separate permission.
 
 - **Objective** — Restricted black-box HTTP adapter.
 - **Requirement IDs** — R-11 R-18.
