@@ -1,0 +1,17 @@
+{
+  "policy_key": "ci-fixture",
+  "version": 1,
+  "kind": "fixture",
+  "description": "Fixture thresholds that exercise the gate in CI. Not a user-approved release policy.",
+  "required_metrics": ["exact-match", "schema-validity"],
+  "compatibility": {"allowed_changed_axes": ["target"]},
+  "rules": [
+    {"id": "pass-rate", "type": "min_quality_pass_rate", "metric": "exact-match", "threshold": 0.75},
+    {"id": "schema-validity", "type": "min_quality_pass_rate", "metric": "schema-validity", "threshold": 1.0},
+    {"id": "no-regressions", "type": "max_regressed_cases", "metric": "exact-match", "max": 0},
+    {"id": "no-critical-regression", "type": "no_critical_regression"},
+    {"id": "coverage", "type": "min_coverage", "metric": "exact-match", "threshold": 1.0},
+    {"id": "errors", "type": "max_error_rate", "metric": "exact-match", "error": "any", "threshold": 0.0},
+    {"id": "simulated-cost", "type": "max_simulated_cost_micro", "max": 1000}
+  ]
+}

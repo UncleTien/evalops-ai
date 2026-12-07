@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import Field, ValidationError, model_validator
 from sqlalchemy import create_engine, func, select
@@ -28,6 +28,10 @@ from evalops import experiments as xp
 from evalops.evaluation import Evidence, Metric, aggregate, evaluate
 from evalops.execution import Attempt, Experiment, Job
 from evalops.worker import reconcile_hold
+from evalops import release as rel
+from evalops.gates import GatePolicy
+from evalops.report_html import render as render_report
+from evalops.release_models import BaselineApproval, GateReport, GatePolicyRow
 
 MAX_REQUEST_BYTES = 6_000_000
 PageLimit = Annotated[int, Query(ge=1, le=100)]
@@ -305,6 +309,122 @@ def reconcile_attempt(experiment_id: UUID, attempt_id: UUID, body: ReconcileRequ
             raise ApiError(409, "reconciliation_exceeds_hold") from None
         return {"attempt": xp.attempt_view(attempt),
                 "budget": {k: v for k, v in ledger.ledger_view(session, experiment_id).items() if k != "events"}}
+
+
+class GateRequest(Contract):
+    scope_key: Key | None = None
+    baseline_approval_id: UUID | None = Field(default=None, strict=False)
+    candidate_experiment_id: UUID = Field(strict=False)
+    policy_key: Key
+    policy_version: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def one_baseline_reference(self) -> "GateRequest":
+        if (self.scope_key is None) == (self.baseline_approval_id is None):
+            raise ValueError("Give exactly one of scope_key or baseline_approval_id")
+        return self
+
+
+@router.post("/gate-policies", responses={201: {"description": "Registered"}})
+def register_gate_policy(body: GatePolicy, response: Response, session: Db) -> dict:
+    with session.begin():
+        row, created = rel.register_policy(session, body)
+        out = {"id": row.id, "policy_key": row.policy_key, "version": row.version, "checksum": row.checksum,
+               "kind": row.kind, "created": created}
+    response.status_code = 201 if created else 200
+    return out
+
+
+@router.get("/gate-policies/{policy_key}/{version}")
+def get_gate_policy(policy_key: Key, version: int, session: Db) -> dict:
+    row, _ = rel.load_policy(session, policy_key, version)
+    return {"id": row.id, "policy_key": row.policy_key, "version": row.version, "checksum": row.checksum,
+            "kind": row.kind, "policy": row.body}
+
+
+@router.post("/baselines", responses={201: {"description": "Approved"}})
+def approve_baseline(body: rel.ApprovalRequest, response: Response, session: Db) -> dict:
+    with session.begin():
+        row = rel.approve_baseline(session, body)
+        out = rel.approval_view(session, row)
+    response.status_code = 201
+    response.headers["Location"] = f"/v1/baselines/{row.scope_key}"
+    return out
+
+
+@router.get("/baselines/{scope_key}")
+def baseline_history(scope_key: Key, session: Db) -> dict:
+    rows = session.scalars(select(BaselineApproval).where(BaselineApproval.scope_key == scope_key)
+                           .order_by(BaselineApproval.revision)).all()
+    if not rows:
+        raise ApiError(404, "baseline_not_found")
+    return {"scope_key": scope_key, "current_approval_id": rows[-1].id, "history": [rel.approval_view(session, r) for r in rows]}
+
+
+@router.get("/baseline-approvals/{approval_id}")
+def get_approval(approval_id: UUID, session: Db) -> dict:
+    row = session.get(BaselineApproval, approval_id)
+    if row is None:
+        raise ApiError(404, "baseline_not_found")
+    return {**rel.approval_view(session, row), "evidence": row.evidence}
+
+
+def _compare(session: Session, body: GateRequest, policy: GatePolicy) -> dict:
+    approval = session.get(BaselineApproval, body.baseline_approval_id) if body.baseline_approval_id else rel.current_approval(
+        session, body.scope_key)
+    if approval is None:
+        raise ApiError(404, "baseline_not_found")
+    from evalops.gates import evaluate_gate
+    candidate = rel.build_evidence(session, body.candidate_experiment_id)
+    try:
+        return evaluate_gate(approval.evidence, candidate, policy, baseline_meta=rel.approval_meta(approval))
+    except ValueError as error:
+        raise ApiError(422, str(error)) from None
+
+
+@router.post("/comparisons")
+def compare_experiments(body: GateRequest, session: Db) -> dict:
+    """Read-only comparison and compatibility check. Persists nothing and carries no release verdict authority."""
+    _, policy = rel.load_policy(session, body.policy_key, body.policy_version)
+    report = _compare(session, body, policy)
+    return {"compatibility": report["compatibility"], "comparison": report["comparison"], "rejected": report["rejected"]}
+
+
+@router.post("/gates/evaluate", responses={201: {"description": "Report created"}})
+def evaluate_gate_route(body: GateRequest, response: Response, session: Db) -> dict:
+    try:
+        with session.begin():
+            report, created = rel.evaluate_candidate(
+                session, scope_key=body.scope_key, approval_id=body.baseline_approval_id,
+                candidate_id=body.candidate_experiment_id, policy_key=body.policy_key, policy_version=body.policy_version)
+    except rel.IncompatibleComparison as error:
+        issues = [Issue(code="incompatible_comparison", field=name) for name in error.report["compatibility"]["failed_checks"]]
+        raise ApiError(409, "incompatible_comparison", issues) from None
+    response.status_code = 201 if created else 200
+    return report
+
+
+def _report_row(session: Session, report_id: UUID) -> GateReport:
+    row = session.get(GateReport, report_id)
+    if row is None:
+        raise ApiError(404, "report_not_found")
+    return row
+
+
+@router.get("/gate-reports/{report_id}")
+def get_gate_report(report_id: UUID, session: Db) -> dict:
+    return rel.report_view(session, _report_row(session, report_id))
+
+
+@router.post("/gate-reports/{report_id}/replay")
+def replay_gate_report(report_id: UUID, body: CancelRequest, session: Db) -> dict:
+    _report_row(session, report_id)
+    return rel.replay(session, report_id)
+
+
+@router.get("/gate-reports/{report_id}/view", response_class=HTMLResponse)
+def view_gate_report(report_id: UUID, session: Db) -> HTMLResponse:
+    return HTMLResponse(render_report(rel.report_view(session, _report_row(session, report_id))))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

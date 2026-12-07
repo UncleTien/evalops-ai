@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.exc import DBAPIError
@@ -72,7 +73,8 @@ def freeze(client, record):
 def test_migration_tables_and_guards_exist(pg):
     engine, _, _ = pg
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_t02"  # head advanced by T02. The T01 revision remains in the chain
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ScriptDirectory.from_config(
+            Config(str(Path(__file__).parents[1] / "alembic.ini"))).get_current_head()  # the T01 revision stays in the chain
         assert connection.scalar(text("SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'dataset_version_guard_%'")) == 2
 
 

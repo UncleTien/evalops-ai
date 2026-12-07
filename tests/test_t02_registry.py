@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from alembic import command
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
@@ -15,7 +16,7 @@ CORRECT = {"default": [{"kind": "correct"}]}
 
 
 def test_migration_head_tables_guards_and_downgrade_roundtrip(env):
-    assert env.sql("SELECT version_num FROM alembic_version")[0][0] == "0002_t02"
+    assert env.sql("SELECT version_num FROM alembic_version")[0][0] == ScriptDirectory.from_config(env.config).get_current_head()
     tables = {r[0] for r in env.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")}
     assert {"experiment", "job", "work_item", "attempt", "budget_account", "budget_event",
             "mock_provider_receipt"} <= tables
@@ -30,7 +31,7 @@ def test_migration_head_tables_guards_and_downgrade_roundtrip(env):
     assert env.sql("SELECT to_regclass('experiment')")[0][0] is None
     assert env.sql("SELECT count(*) FROM dataset_version")[0][0] == before
     command.upgrade(env.config, "head")
-    assert env.sql("SELECT version_num FROM alembic_version")[0][0] == "0002_t02"
+    assert env.sql("SELECT version_num FROM alembic_version")[0][0] == ScriptDirectory.from_config(env.config).get_current_head()
 
 
 def test_estimate_is_an_upper_bound_not_a_charge(env):
