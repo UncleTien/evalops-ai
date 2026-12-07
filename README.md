@@ -15,7 +15,7 @@ The verified workflow runs end to end with scripted targets and synthetic fixtur
 | Repeatable experiments | Run a scripted target against a frozen dataset with configurable repeats and a simulated budget. Inspect outputs, attempts, job state, usage, and ledger events. |
 | Baseline approval and regression | Explicitly approve a compatible completed experiment as a baseline. Compare candidates by case and investigate regressions, recoveries, and missing evidence. |
 | Release checks | Apply a versioned JSON policy, export a verdict and its evidence as JSON or HTML, and replay a stored decision. |
-| Trace evidence | Every experiment records a local trace (job claims, cases, attempts, budget and recovery events, evaluator results) in PostgreSQL. Optional export to Langfuse is built but not yet verified against a real Langfuse environment. |
+| Trace evidence | Every experiment records a local trace (job claims, cases, attempts, budget and recovery events, evaluator results) in PostgreSQL. A controlled metadata-only export to Langfuse Cloud Japan confirmed one synthetic trace and all 38 observations. |
 
 ## Architecture
 
@@ -151,7 +151,7 @@ The current release supports scripted mock execution and deterministic QA and ex
 
 ## Roadmap
 
-- **Observability:** Local traces and the export adapter are verified with keyless tests. Verification against Langfuse Cloud is pending confirmation of Hobby eligibility and free quota for the dedicated Japan project. See the [controlled integration record](docs/testing/langfuse_integration_plan.md#t042-execution-record).
+- **Observability:** Local traces and the export adapter are verified with keyless tests. Cloud verification covers one metadata-only synthetic run in the dedicated Japan project. Real-inference overhead and provider-metered usage remain unmeasured. See the [controlled integration record](docs/testing/langfuse_integration_plan.md#t042-execution-record).
 - **Planned:** controlled HTTP and direct model targets, a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
 
 Implementation and evidence are documented in the [evaluation protocol](docs/evaluation/evaluation_protocol.md) and [acceptance criteria](docs/testing/acceptance_criteria.md). Technical research and citations are recorded in the [sources index](docs/research/references.md). See [repository workflow](AGENTS.md#git-và-github) for development conventions.

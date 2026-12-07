@@ -1,6 +1,6 @@
 # Controlled Langfuse integration plan (T04.1)
 
-**Status: APPROVED, EXECUTION BLOCKED.** The user approved the controlled T04.2 plan on 2026-12-07 ICT. The user confirmed Langfuse Cloud Japan (JP) as the approved region on 2026-12-07 ICT. Local preflight passed. External execution awaits verification of Hobby eligibility and at least 117 remaining free units in the dedicated JP project. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
+**Status: LIVE EXPORT AND READ-BACK VERIFIED.** The user approved the controlled T04.2 plan on 2026-12-07 ICT. The user confirmed Langfuse Cloud Japan (JP) as the approved region on 2026-12-07 ICT. Local preflight passed. The authenticated JP Usage & Billing UI showed Hobby Free and 0 of 50,000 units used before export. The authenticated project lookup confirmed the configured key pair belongs to the dedicated EvalOps AI project. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
 
 ## Scope and data policy
 
@@ -45,9 +45,10 @@ Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, j
 ## Procedure after local preflight and Hobby quota verification
 
 1. `python -m evalops.cli telemetry export --experiment <id> --preflight` prints destination, project, counts, planned request count and the payload policy check. Nothing is sent.
-2. `python -m evalops.cli telemetry export --experiment <id> --confirm` sends one batch, records the HTTP outcome, then reads back with the Observations API v2 (bounded) and compares id, project, trace, type, name, parent and level.
-3. Compare local and remote counts and hierarchy, view the trace in the Langfuse UI if browser tooling is available, and record sanitized evidence in the acceptance file.
-4. Statuses used: `NOT_EXPORTED`, `SUBMITTED` (2xx), `CONFIRMED` (matching remote observation), `PARTIAL`, `MISMATCH`, `FAILED`. A 2xx is never reported as CONFIRMED.
+2. Verify the key pair's project scope with `GET /api/public/projects`. For the JP run, this reserved one of six GETs, leaving at most five for Observations API v2.
+3. `python -m evalops.cli telemetry export --experiment <id> --confirm` sends one batch, records the HTTP outcome, then reads back with the Observations API v2 (bounded) and compares id, project, trace, type, name, parent and level.
+4. Compare local and remote counts and hierarchy, view the trace in the Langfuse UI if browser tooling is available, and record sanitized evidence in the acceptance file.
+5. Statuses used: `NOT_EXPORTED`, `SUBMITTED` (2xx), `CONFIRMED` (matching remote observation), `PARTIAL`, `MISMATCH`, `FAILED`. A 2xx is never reported as CONFIRMED.
 
 ## What the user must prepare
 
@@ -73,12 +74,12 @@ JP preflight on `ecb03e4` found both URL settings already correct and all five s
 
 | Check | Expected | Actual / status |
 |---|---|---|
-| Dedicated project, allowed origin, project keys and free capacity | Configured, exact destination match | **Local PASS** for settings and destination. Configured project ID and key pair are present. Ownership, key authentication, Hobby status and remaining free quota are unverified against JP. |
+| Dedicated project, allowed origin, project keys and free capacity | Configured, exact destination match | **PASS**. Both URL variables matched JP. The configured project ID matched the authenticated project UI and the project-scoped keys returned only that project. Hobby Free showed enough headroom. |
 | Controlled run and outgoing payload | One mock experiment with metadata-only policy | **Local PASS** for the existing mock run. Zero payload policy violations and one planned POST. |
-| Trace and observation counts | One trace, 38 observations | **Local PASS**, 1 trace, 38 unique closed observations, 1 root and 0 orphan parents. Remote counts **NOT_RUN**. |
-| Service requests and usage | One POST expected, at most 3 POST and 6 GET. 39 estimated units, max estimated 117 | **0 POST, 0 GET**, zero units submitted by EvalOps AI. Provider usage not queried. |
-| Submission/read-back and identity | Confirm hierarchy, project, IDs, timing, simulated labels and deep link | **NOT_RUN** for remote and UI evidence. The exporter uses stored delivery provenance for `https://jp.cloud.langfuse.com/project/<id>/traces/<trace-id>`. The unexported run has no link. |
-| Controlled before/after business and gate invariants | Same results, execution, ledger, verdict and digest after live export | **NOT_RUN** for live export. Local and stub evidence remains in the acceptance record. |
+| Trace and observation counts | One trace, 38 observations | **Local PASS**, 1 trace, 38 unique closed observations, 1 root and 0 orphan parents. JP read-back returned exactly 1 trace and 38 observations with 1 root. |
+| Service requests and usage | One POST expected, at most 3 POST and 6 GET. 39 estimated units, max estimated 117 | **1 POST, 5 read-back GETs, 1 project-identity GET** (6 GETs total), all HTTP 200. Exactly 39 estimated units. Provider-metered increment was not observed. |
+| Submission/read-back and identity | Confirm hierarchy, project, IDs, timing, simulated labels and deep link | **CONFIRMED** for 38/38 by Observations API v2, with zero missing, extra, mismatched or truncated results. The authenticated JP UI opened the deep link and showed the experiment root, hierarchy, target and evaluator spans, timeout and error. All 38 observations had a start/end timestamp pair. The timeout span displayed actual wall duration separately from simulated latency, with mock-simulated provenance. |
+| Controlled before/after business and gate invariants | Same results, execution, ledger, verdict and digest after live export | **PASS** for live export invariance of business evidence, including execution, evaluation and cost ledger. The CLI fixture regression gate returned FAIL (exit 10), `release_eligible=false`. Replay reproduced the verdict and digest `71f67eff1ccfbf20bd047aacb8876d1596e342d4d064e004b34167f58b65eaae`. The operator created the keyless control baseline after the live run, so the gate was first computed after export, against the business evidence checked unchanged across export. |
 | Cost | USD 0 inference and service cost | **USD 0 incurred by this checkpoint** |
 
 The prior overhead benchmark remains 0.355 s OFF and 0.535 s ON (about 50.7%, approximately 10 ms per work item) on the mock workload. [T13 follow-up](../designs/task-13.md#telemetry-overhead-follow-up) tracks a real-inference measurement separately.

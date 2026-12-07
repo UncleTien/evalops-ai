@@ -134,9 +134,9 @@ Vertical slice exercised by tests and by the CI evaluation gate: frozen dataset,
 | A01 to A08 and A18, A21 fixture subset | PASS in T01 to T03, re-run in the 283-test suite |
 | A09 report and trace link | PASS for local trace evidence, deep link pending |
 | A10 keyless local hierarchy | PASS |
-| A10 actual Langfuse integration proof, required separately for P0-A exit | **NOT MET** (needs the user's environment and data-policy approval) |
+| A10 actual Langfuse integration proof, required separately for P0-A exit | **PASS** on Langfuse Cloud Japan, 38/38 observations confirmed. See [T04.2](#t042-controlled-integration-preflight). |
 
-Result: **local keyless vertical slice VERIFIED. Actual Langfuse integration NOT VERIFIED. External telemetry integration PENDING. P0-A is NOT complete. P0-B (functional AI platform) has not started.**
+Result: **local keyless vertical slice and controlled JP export/read-back verified**. P0-A is VERIFIED and waiting for user acceptance. See the T04.2 record for live business invariance and the fixture gate replay.
 
 
 ## T04.1 pre-integration hardening evidence
@@ -157,13 +157,13 @@ Remaining limitations: unverified compatibility with the real Langfuse service (
 
 ## T04.2 controlled integration preflight
 
-The user accepted T04.1 local hardening and approved the single-run integration plan. JP settings and local preflight passed. The dedicated JP project identity, Hobby plan and enough free quota remain to be verified. The historical local PASS results remain scoped to the keyless sink and stub.
+The user accepted T04.1 local hardening and approved the single-run integration plan. JP preflight, project-scoped authentication and Hobby headroom passed. The live run used metadata-only export and read-back. The historical local PASS results remain scoped to the keyless sink and stub.
 
 | AC | Expected | Actual | Status | Evidence |
 |---|---|---|---|---|
-| A10 OBS-04 | Actual Langfuse submission and read-back for one trace and 38 observations | Existing synthetic experiment passed JP preflight (1 trace, 38 observations). No experiment submitted and no remote counts observed. | NOT_RUN / BLOCKED | [Preflight and request counts](langfuse_integration_plan.md#t042-execution-record) |
-| A09 link | Working link to the matching project and trace | No JP link yet because there is no delivery provenance. No remote trace or UI evidence. | NOT_RUN | [Execution record](langfuse_integration_plan.md#t042-execution-record) |
-| A18 outbound privacy | Metadata-only payload and exact approved destination | The JP dry run checked the exact approved origin and found zero payload policy violations. No data sent. | NOT_RUN for external payload | [Scope and data policy](langfuse_integration_plan.md#scope-and-data-policy) |
-| P0-A | Complete vertical slice with real export/read-back and no business or gate changes | Local slice previously verified. Actual telemetry invariance and external proof pending. | NOT VERIFIED | [Checkpoint evidence](#p0-a-checkpoint-verification-checkpoint-a-core-engine) |
+| A10 OBS-04 | Actual Langfuse submission and read-back for one trace and 38 observations | One trace and 38/38 observations confirmed in JP, with matching hierarchy. One POST, five read-back GETs and one project-identity GET. | PASS | [Preflight and request counts](langfuse_integration_plan.md#t042-execution-record) |
+| A09 link | Working link to the matching project and trace | Stored delivery provenance points to JP. The authenticated UI opened the trace in the dedicated project. | PASS | [Execution record](langfuse_integration_plan.md#t042-execution-record) |
+| A18 outbound privacy | Metadata-only payload and exact approved destination | The exact approved JP origin and the outgoing metadata-only payload passed the export policy. No raw prompts or outputs exported. | PASS for controlled export | [Scope and data policy](langfuse_integration_plan.md#scope-and-data-policy) |
+| P0-A | Complete vertical slice with real export/read-back and no business or gate changes | Local slice verified previously. Live business evidence was identical across export. The same candidate returned fixture gate FAIL (exit 10), replay matched its digest, and mock evidence remained ineligible for release. | PASS for controlled vertical slice | [Checkpoint evidence](#p0-a-checkpoint-verification-checkpoint-a-core-engine) |
 
 T04.2 local regression re-run: **352 passed, 0 failed, 0 skipped**, 88.6% statement coverage and 88.1% combined coverage on PostgreSQL Docker. Migration `0005_t041`, Alembic drift, Ruff, and documentation consistency checks passed. These are local results. [Commands and evidence](../../worklog.md#t042--controlled-integration-preflight)

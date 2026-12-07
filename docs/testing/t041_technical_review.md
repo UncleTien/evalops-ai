@@ -23,4 +23,4 @@ No defect found in: URL authorization rules (userinfo, backslashes, ports, schem
 Limits: the read-back tests use stubs shaped from the documented Observations API v2, so they cannot reveal a mismatch with the real response. That is what the controlled run is for.
 
 
-The user accepted these local hardening results in the T04.2 authorization. Real service behavior and compatibility remain unverified pending verification against the dedicated JP project after Hobby and free quota confirmation. [T04.2 execution record](langfuse_integration_plan.md#t042-execution-record)
+The user accepted these local hardening results in the T04.2 authorization. Real service behavior was outside the T04.1 local pass. T04.2 separately verified the controlled run against the dedicated JP project. [T04.2 execution record](langfuse_integration_plan.md#t042-execution-record)
