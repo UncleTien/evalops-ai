@@ -18,7 +18,7 @@ import pytest
 
 
 def test_probe(monkeypatch):
-    assert not any(name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_")) for name in os.environ)
+    assert not any(name.startswith(("EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_")) for name in os.environ)
     assert os.environ["EVALOPS_TEST_PROBE"] == "keep"
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **kw: pytest.fail("DNS must not be attempted"))
     with pytest.raises(RuntimeError, match="non-loopback HTTP"):
@@ -34,6 +34,8 @@ def test_probe(monkeypatch):
             "EVALOPS_LANGFUSE_PROJECT_ID": "fake-project",
             "EVALOPS_TELEMETRY_APPROVED_DESTINATION": "https://fixture.test",
             "EVALOPS_TELEMETRY_READBACK_REQUESTS": "3",
+            "EVALOPS_HTTP_TARGET_APPROVED_ENDPOINTS": "https://fixture.test/evaluate",
+            "EVALOPS_HTTP_TARGET_TOKEN_FIXTURE": "fake-target-token",
             "EVALOPS_TEST_PROBE": "keep",
         },
         capture_output=True,

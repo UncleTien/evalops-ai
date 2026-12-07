@@ -84,7 +84,7 @@ def cmd_policy_register(args, sessions) -> int:
 
 
 def cmd_experiment_run(args, sessions) -> int:
-    """Create an experiment and run one in-process worker until it is terminal. Keyless: mock targets only."""
+    """Create an experiment and run one in-process worker until it is terminal."""
     try:
         request = ExperimentRequest.model_validate(_read_json(args.request))
     except ValidationError as error:

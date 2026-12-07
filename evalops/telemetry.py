@@ -32,6 +32,8 @@ ALLOWED: dict[str, type] = {
     "evalops.simulated": bool, "evalops.attempt.state": str, "evalops.item.state": str, "evalops.error_class": str,
     "evalops.target.status": str, "evalops.latency_ms.simulated": int, "evalops.duration_ms.wall": int, "evalops.duration_us.wall": int,
     "evalops.usage.input_tokens.simulated": int, "evalops.usage.output_tokens.simulated": int,
+    "evalops.target.id": str, "evalops.target.revision": str, "evalops.http.status_class": str, "evalops.latency_ms.wall": int,
+    "evalops.usage.input_tokens.reported": int, "evalops.usage.output_tokens.reported": int,
     "evalops.output.chars": int, "evalops.cost_micro.simulated": int, "evalops.cost_provenance": str,
     "evalops.reserved_micro": int, "evalops.budget.event": str, "evalops.budget.amount_micro": int,
     "evalops.eval.metric": str, "evalops.eval.status": str, "evalops.eval.reason": str, "evalops.eval.evaluator_version": str,
@@ -65,6 +67,8 @@ def live_secrets() -> list[str]:
     match = re.search(r"://[^:/@]*:([^@]+)@", url)
     if match:
         values.append(match.group(1))
+    values.extend(value for name, value in os.environ.items() if name.startswith("EVALOPS_HTTP_TARGET_TOKEN_")
+                  and not name.startswith("EVALOPS_HTTP_TARGET_TOKEN_ENDPOINTS_"))
     return [v for v in values if len(v) >= 8]
 
 

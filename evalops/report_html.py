@@ -10,6 +10,8 @@ def _cell(value) -> str:
 
 def _evidence_label(candidate: dict) -> str:
     name = candidate.get("evidence_class", "unknown")
+    if name == "http-fixture-synthetic":
+        return "http-fixture-synthetic: controlled HTTP workflow evidence"
     return name + (": workflow evidence, not model quality" if name == "mock-simulated" else "")
 
 

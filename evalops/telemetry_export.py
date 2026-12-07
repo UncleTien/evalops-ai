@@ -395,6 +395,9 @@ def payload_violations(sessions: sessionmaker, experiment_id: UUID, payload: dic
     if any(p.search(body) for p in SECRET_PATTERNS if p.pattern != r"authorization"):
         problems.append("credential_pattern_in_payload")
     with sessions() as session:
+        mode = session.scalar(text("SELECT manifest->'target'->>'mode' FROM experiment WHERE id = :e"), {"e": experiment_id})
+        if mode == "http":
+            return [*problems, "http_target_telemetry_local_only"]
         forbidden = _forbidden_texts(session, experiment_id)
     lowered = body.lower()
     if any(_contains(lowered, t) for t in forbidden):

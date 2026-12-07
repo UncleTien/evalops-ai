@@ -1,7 +1,4 @@
-"""Target contract and the scripted mock adapter. No network access, no model call.
-
-Every response carries `simulated=True`. Mock output is never real inference output.
-"""
+"""Shared target contract and the keyless scripted mock adapter."""
 
 import json
 from typing import Literal, Protocol
@@ -23,7 +20,7 @@ WRONG = "__wrong__"
 class Usage(Contract):
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
-    provenance: Literal["simulated"] = "simulated"
+    provenance: Literal["simulated", "reported"] = "simulated"
 
 
 class TargetRequest(Contract):
@@ -43,7 +40,9 @@ class TargetResponse(Contract):
     error_class: str | None = None
     usage: Usage | None = None
     latency_ms: int = 0
-    simulated: Literal[True] = True
+    simulated: bool = True
+    http_status_class: Literal["2xx", "3xx", "4xx", "5xx", "other"] | None = None
+    dispatch_started: bool | None = None
 
 
 class Step(Contract):

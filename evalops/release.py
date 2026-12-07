@@ -53,6 +53,12 @@ def build_evidence(session: Session, experiment_id: UUID) -> dict:
             })
     ledger = budget.ledger_view(session, experiment_id)
     execution, target = manifest["execution"], manifest["target"]
+    target_axis = {"adapter": target["adapter"], "adapter_version": target["adapter_version"]}
+    if target["mode"] == "http":
+        target_axis |= {"target_id": target["profile"]["target_id"], "revision": target["profile"]["revision"],
+                        "profile_digest": target["profile_digest"]}
+    else:
+        target_axis["scenario_digest"] = target["scenario_digest"]
     snapshot = {
         "evidence_version": EVIDENCE_VERSION, "experiment_id": str(experiment_id),
         "manifest_checksum": experiment.manifest_checksum, "suite": manifest["suite"],
@@ -64,14 +70,13 @@ def build_evidence(session: Session, experiment_id: UUID) -> dict:
         "scoring": manifest["scoring"],
         "controls": {"repeats": execution["repeats"], "max_input_tokens": execution["max_input_tokens"],
                      "max_output_tokens": execution["max_output_tokens"]},
-        "axes": {"target": {"adapter": target["adapter"], "adapter_version": target["adapter_version"],
-                            "scenario_digest": target["scenario_digest"]},
+        "axes": {"target": target_axis,
                  "prompt": {"digest": manifest["prompt"]["digest"]}},
         "operational": {k: execution[k] for k in ("max_attempts", "attempt_timeout_ms", "concurrency", "lease_ttl_seconds")}
         | {"cap_micro": manifest["budget"]["cap_micro"], "price_table_digest": manifest["budget"]["price_table_digest"]},
         "results": results,
         "cost": {"simulated_spent_micro": ledger["simulated_spent_micro"], "held_unknown_micro": ledger["held_unknown_micro"],
-                 "unreconciled_holds": ledger["unreconciled_holds"], "actual_billed_micro": 0},
+                 "unreconciled_holds": ledger["unreconciled_holds"], "actual_billed_micro": ledger["actual_billed_micro"]},
         "built_by": SOFTWARE_VERSION, "evaluator_version": EVALUATOR_VERSION,
     }
     snapshot["evidence_digest"] = digest(snapshot)
@@ -121,6 +126,8 @@ def approve_baseline(session: Session, request: ApprovalRequest) -> BaselineAppr
     if (current.id if current else None) != request.expected_predecessor_id:
         raise DomainError(409, "predecessor_conflict")
     evidence = build_evidence(session, request.experiment_id)
+    if evidence["mode"] == "http" and request.purpose != "test-fixture-setup":
+        raise DomainError(409, "http_evidence_not_release_eligible")
     if evidence["job"] != {"state": "COMPLETED", "completion": "COMPLETE", "terminal_reason": evidence["job"]["terminal_reason"]}:
         raise DomainError(409, "baseline_evidence_incomplete")
     if evidence["cost"]["unreconciled_holds"]:

@@ -34,8 +34,9 @@ from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.evaluation import Evidence, Result, evaluate
 from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, WorkItem
 from evalops.experiments import DomainError, load_cases, render_prompt
-from evalops.instrument import Trace, oid
-from evalops.targets import RETRYABLE, Scenario, ScriptedMock, TargetRequest, TargetResponse
+from evalops.http_target import HttpTarget, HttpTargetSpec
+from evalops.instrument import Trace, oid, trace_context
+from evalops.targets import RETRYABLE, Scenario, ScriptedMock, Target, TargetRequest, TargetResponse
 from evalops.telemetry import Recorder
 from evalops.telemetry import now as utc_now
 
@@ -150,7 +151,7 @@ class Worker:
                 return self._fail(claim, "dataset_checksum_mismatch")
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))  # a stale owner must not open spans
-            self.trace.claim_open(session, claim.experiment_id, claim.fence, claim.owner)
+            self.trace.claim_open(session, claim.experiment_id, claim.fence, claim.owner, context=trace_context(manifest))
         stop_beat = threading.Event()
         beat = threading.Thread(target=self._beat, args=(claim, manifest, stop_beat), daemon=True)
         beat.start()
@@ -203,12 +204,25 @@ class Worker:
                 return admitted
             attempt_id, request = admitted
             self.fault("after_intent", {"attempt_id": attempt_id, "claim": claim})
-            if not self._send_allowed(claim, manifest):
-                self._abandon_unsent(claim, attempt_id, "lease_too_short_to_send")
-                raise StaleWorker
-            target = self._target(manifest)
+
+            http = manifest["target"]["mode"] == "http"
+
+            def check_send(stop_on_cancel: bool = http) -> None:
+                # An admitted mock attempt completes after a cancel request. An HTTP attempt is stopped
+                # at the last point before the POST, where nothing has reached the target yet.
+                if not self._send_allowed(claim, manifest, stop_on_cancel=stop_on_cancel):
+                    raise StaleWorker
+
             try:
+                check_send()
+                target = self._target(manifest, before_post=check_send)
                 response = target.send(request, cases[request.case_id])
+            except _CancelRequested:
+                self._abandon_unsent(claim, attempt_id, "cancelled_before_send", context=trace_context(manifest))
+                return "stop"
+            except StaleWorker:
+                self._abandon_unsent(claim, attempt_id, "lease_too_short_to_send", context=trace_context(manifest))
+                raise
             except ProviderRefused:
                 raise StaleWorker from None  # recovery already proved this attempt unsent
             self.fault("after_send", {"attempt_id": attempt_id, "claim": claim})
@@ -217,7 +231,9 @@ class Worker:
             if outcome != "retry":
                 return outcome
 
-    def _target(self, manifest: dict) -> ScriptedMock:
+    def _target(self, manifest: dict, *, before_post=None) -> Target:
+        if manifest["target"]["mode"] == "http":
+            return HttpTarget(HttpTargetSpec.model_validate(manifest["target"]["profile"]), before_post=before_post)
         return ScriptedMock(Scenario.model_validate(manifest["target"]["scenario"]),
                             receipt_writer=self._write_receipt, receipt_reader=self._read_receipt)
 
@@ -235,19 +251,23 @@ class Worker:
             return session.scalar(select(MockProviderReceipt.response)
                                   .where(MockProviderReceipt.attempt_id == UUID(attempt_id)))
 
-    def _send_allowed(self, claim: Claim, manifest: dict) -> bool:
+    def _send_allowed(self, claim: Claim, manifest: dict, *, stop_on_cancel: bool = False) -> bool:
         """Do not start a send that could outlive the lease: recovery assumes the old owner is silent."""
         timeout = manifest["execution"]["attempt_timeout_ms"]
         with self.sessions() as session:
-            return bool(session.scalar(select(
-                (Job.fence == claim.fence) & (Job.lease_owner == claim.owner)
-                & (Job.lease_expires_at > func.now() + timedelta(milliseconds=timeout))
-            ).where(Job.experiment_id == claim.experiment_id)))
+            state = session.scalar(select(Job.state).where(
+                Job.experiment_id == claim.experiment_id, Job.fence == claim.fence, Job.lease_owner == claim.owner,
+                Job.lease_expires_at > func.now() + timedelta(milliseconds=timeout),
+            ))
+        if state == "CANCEL_REQUESTED" and stop_on_cancel:
+            raise _CancelRequested
+        return state in ("RUNNING", "CANCEL_REQUESTED")
 
     def _admit(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID):
         """Dispatch admission: fence check, budget compare-and-reserve and the durable intent in one transaction."""
         self.fault("before_intent", {"claim": claim, "item_id": item_id})
         execution, table = manifest["execution"], budget.PRICE_TABLES[manifest["budget"]["price_table"]["version"]]
+        context = trace_context(manifest)
         reservation = budget.worst_case_attempt_micro(table, execution["max_input_tokens"],
                                                       execution["max_output_tokens"])
         with self.sessions() as session, session.begin():
@@ -274,13 +294,14 @@ class Worker:
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
                 item.evaluation, timings = self._evaluation_timed(case, manifest, Evidence(status="MISSING"))
-                self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()))
+                self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()), context=context)
                 self.trace.event(session, claim.experiment_id, "budget.blocked", item.id,
                                  parent=oid("work_item", claim.experiment_id, item.id),
                                  attrs={"evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
                                         "evalops.budget.event": "BLOCKED", "evalops.budget.amount_micro": reservation},
-                                 level="WARNING", status="budget_exhausted")
-                self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
+                                 level="WARNING", status="budget_exhausted", context=context)
+                self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings,
+                                      context=context)
                 self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="budget_blocked")
                 return "blocked"
             prompt = render_prompt(manifest["prompt"]["template"], case)
@@ -293,26 +314,28 @@ class Worker:
             session.flush()
             budget.reserve(session, claim.experiment_id, attempt.id, reservation)
             item.state = "IN_FLIGHT"
-            self.trace.attempt_open(session, claim.experiment_id, item, attempt)
+            self.trace.attempt_open(session, claim.experiment_id, item, attempt, context=context)
             return attempt.id, TargetRequest(
                 attempt_id=str(attempt.id), case_id=item.case_id, repeat_index=item.repeat_index, attempt_no=number,
                 prompt=prompt, max_input_tokens=execution["max_input_tokens"],
                 max_output_tokens=execution["max_output_tokens"], attempt_timeout_ms=execution["attempt_timeout_ms"])
 
-    def _abandon_unsent(self, claim: Claim, attempt_id: UUID, note: str) -> None:
+    def _abandon_unsent(self, claim: Claim, attempt_id: UUID, note: str, *, context: dict) -> None:
         with self.sessions() as session, session.begin():
             attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id).with_for_update()
                                       .execution_options(populate_existing=True)).scalar_one()
             if attempt.state != "INTENT":
                 return
-            self._abandon(session, attempt, note)
+            self._abandon(session, attempt, note, context=context)
 
-    def _abandon(self, session: Session, attempt: Attempt, note: str) -> None:
+    def _abandon(self, session: Session, attempt: Attempt, note: str, *, context: dict | None = None) -> None:
         """Proven unsent: release the reservation and make the item dispatchable again."""
         attempt.state, attempt.settled_at = "ABANDONED_UNSENT", func.now()
         budget.release(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, note)
+        fields = {"context": context} if context is not None else {}
         self.trace.attempt_close(session, attempt.experiment_id, attempt, status="abandoned_unsent", level="WARNING",
-                                 budget_event="RELEASE", budget_amount=attempt.reserved_micro, event=f"recovery.{note}"[:40])
+                                 budget_event="RELEASE", budget_amount=attempt.reserved_micro, event=f"recovery.{note}"[:40],
+                                 **fields)
         session.execute(update(WorkItem).where(WorkItem.id == attempt.work_item_id, WorkItem.state == "IN_FLIGHT")
                         .values(state="PENDING", updated_at=func.now()))
 
@@ -336,6 +359,8 @@ class Worker:
     def _settle(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID, attempt_id: UUID,
                 response: TargetResponse, recovery: str | None = None) -> str:
         """One transaction: attempt outcome, ledger and item result. Stale workers write nothing."""
+        context = trace_context(manifest)
+        http = manifest["target"]["mode"] == "http"
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
             attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id).with_for_update()
@@ -352,10 +377,17 @@ class Worker:
             attempt.output = response.output
             attempt.latency_ms = response.latency_ms
             attempt.usage = response.usage.model_dump(mode="json") if response.usage else None
-            if response.outcome == "TIMEOUT":
+            unsent = http and response.dispatch_started is False
+            if unsent:
+                attempt.state = "SETTLED"
+                budget.release(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "http_not_dispatched")
+            elif response.outcome == "TIMEOUT":
                 # No response: the provider may have processed and billed it. Keep the full hold.
                 attempt.state, attempt.cost_provenance = "AMBIGUOUS", "UNKNOWN"
                 budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "timeout")
+            elif http and manifest["budget"]["cost_provenance"] == "unknown":
+                attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
+                budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "http_cost_unknown")
             elif response.usage is None:
                 attempt.state, attempt.cost_provenance = "SETTLED", "UNKNOWN"
                 budget.hold(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, "usage_not_reported")
@@ -369,27 +401,33 @@ class Worker:
                     attempt.state, attempt.cost_provenance, attempt.cost_micro = "SETTLED", "SIMULATED", actual
                     budget.settle(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual)
             session.flush()
+            observation = {"context": context, "http_status_class": response.http_status_class}
             if response.outcome == "TIMEOUT":
                 self.trace.attempt_close(session, claim.experiment_id, attempt, status="timeout", level="WARNING",
-                                         budget_event="HOLD", budget_amount=attempt.reserved_micro, event="target.timeout")
+                                         budget_event="RELEASE" if unsent else "HOLD",
+                                         budget_amount=attempt.reserved_micro, event="target.timeout",
+                                         **observation)
             elif response.outcome == "ERROR":
+                held = attempt.cost_provenance == "UNKNOWN"
+                released = attempt.cost_provenance is None
                 self.trace.attempt_close(session, claim.experiment_id, attempt, status=response.error_class or "error",
-                                         level="ERROR", budget_event="HOLD" if attempt.cost_provenance == "UNKNOWN" else "SETTLE",
-                                         budget_amount=attempt.reserved_micro if attempt.cost_provenance == "UNKNOWN" else attempt.cost_micro,
-                                         event="target.error")
+                                         level="ERROR", budget_event="HOLD" if held else "RELEASE" if released else "SETTLE",
+                                         budget_amount=attempt.reserved_micro if held or released else attempt.cost_micro,
+                                         event="target.error", **observation)
             else:
                 held = attempt.cost_provenance == "UNKNOWN"
-                self.trace.attempt_close(session, claim.experiment_id, attempt, status="usage_unknown" if held else "ok",
+                status = ("cost_unknown" if http and response.usage else "usage_unknown") if held else "ok"
+                self.trace.attempt_close(session, claim.experiment_id, attempt, status=status,
                                          level="WARNING" if held else None, budget_event="HOLD" if held else "SETTLE",
-                                         budget_amount=attempt.reserved_micro if held else attempt.cost_micro)
+                                         budget_amount=attempt.reserved_micro if held else attempt.cost_micro, **observation)
             if recovery:
                 self.trace.event(session, claim.experiment_id, f"recovery.{recovery}", attempt.id,
                                  parent=oid("attempt", claim.experiment_id, attempt.id),
                                  attrs={"evalops.attempt_id": str(attempt.id), "evalops.recovery.action": recovery,
-                                        "evalops.job.fence": claim.fence}, level="WARNING", status=recovery)
+                                 "evalops.job.fence": claim.fence}, level="WARNING", status=recovery, context=context)
             attempts_made = session.scalar(select(func.count()).where(
                 Attempt.work_item_id == item_id, Attempt.state != "ABANDONED_UNSENT"))
-            retryable = response.outcome != "OK" and response.error_class in RETRYABLE
+            retryable = not http and response.outcome != "OK" and response.error_class in RETRYABLE
             self.fault("in_settle_txn", {"attempt_id": attempt_id, "claim": claim})
             if retryable and attempts_made < manifest["execution"]["max_attempts"]:
                 item.state = "PENDING"
@@ -397,7 +435,7 @@ class Worker:
                 self.trace.event(session, claim.experiment_id, "attempt.retry_scheduled", attempt.id,
                                  parent=oid("work_item", claim.experiment_id, item.id),
                                  attrs={"evalops.work_item_id": str(item.id), "evalops.attempt_no": attempt.attempt_no,
-                                        "evalops.error_class": response.error_class or "unknown"})
+                                        "evalops.error_class": response.error_class or "unknown"}, context=context)
                 return "retry"
             evidence = (Evidence(status="OBSERVED", output=response.output) if response.outcome == "OK"
                         else Evidence(status="TARGET_ERROR"))
@@ -405,7 +443,7 @@ class Worker:
             item.final_attempt_id = attempt.id
             item.state = "SETTLED"
             item.updated_at = func.now()
-            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings, context=context)
             self.trace.item_close(session, claim.experiment_id, item,
                                   level="WARNING" if response.outcome != "OK" else None,
                                   status=None if response.outcome == "OK" else "target_error")
@@ -452,6 +490,7 @@ class Worker:
 
     def _mark_ambiguous(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID,
                         attempt_id: UUID) -> None:
+        context = trace_context(manifest)
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
             attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id).with_for_update()
@@ -467,11 +506,12 @@ class Worker:
             item.evaluation, timings = self._evaluation_timed(cases[item.case_id], manifest, Evidence(status="MISSING"))
             self.trace.attempt_close(session, claim.experiment_id, attempt, status="ambiguous_dispatch", level="ERROR",
                                      budget_event="HOLD", budget_amount=attempt.reserved_micro,
-                                     event="recovery.marked_ambiguous")
-            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
+                                     event="recovery.marked_ambiguous", context=context)
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings, context=context)
             self.trace.item_close(session, claim.experiment_id, item, level="ERROR", status="ambiguous_dispatch")
 
     def finalize(self, claim: Claim, manifest: dict, cases: dict[str, Case]) -> None:
+        context = trace_context(manifest)
         with self.sessions() as session, session.begin():
             job = self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
             counts = {state: n for state, n in session.execute(
@@ -487,8 +527,9 @@ class Worker:
                         WorkItem.experiment_id == claim.experiment_id, WorkItem.state == "PENDING").with_for_update()):
                     item.state = "CANCELLED"
                     item.evaluation, timings = self._evaluation_timed(cases[item.case_id], manifest, Evidence(status="MISSING"))
-                    self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()))
-                    self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
+                    self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()), context=context)
+                    self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings,
+                                          context=context)
                     self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="cancelled")
                 session.flush()
             partial = bool(counts.get("BUDGET_BLOCKED") or counts.get("AMBIGUOUS") or counts.get("PENDING"))
@@ -523,6 +564,9 @@ def reconcile_hold(session: Session, attempt_id: UUID, *, actual_micro: int | No
                               .execution_options(populate_existing=True)).scalar_one_or_none()
     if attempt is None:
         raise LookupError("attempt")
+    experiment = session.get(Experiment, attempt.experiment_id)
+    if experiment.manifest["budget"]["cost_provenance"] == "unknown":
+        raise ValueError("evaluation_only_reconciliation_unsupported")
     held = attempt.state == "AMBIGUOUS" or (attempt.state == "SETTLED" and attempt.cost_provenance == "UNKNOWN")
     if not held:
         raise ValueError("not_held")

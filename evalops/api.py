@@ -37,6 +37,7 @@ from evalops.datasets import (
 from evalops.evaluation import Evidence, Metric, aggregate, evaluate
 from evalops.execution import Attempt, Experiment, Job
 from evalops.gates import GatePolicy
+from evalops.http_target import HttpTargetError, HttpTargetSpec, validate_target
 from evalops.release_models import BaselineApproval, GateReport
 from evalops.report_html import render as render_report
 from evalops.worker import reconcile_hold
@@ -239,10 +240,21 @@ class CancelRequest(Contract):
 def _experiment_summary(session: Session, experiment: Experiment) -> dict:
     return {
         "id": experiment.id, "manifest_checksum": experiment.manifest_checksum, "manifest": experiment.manifest,
-        "evidence_class": "mock-simulated", "created_at": experiment.created_at.astimezone(UTC),
+        "evidence_class": experiment.manifest["evidence_class"], "created_at": experiment.created_at.astimezone(UTC),
         "job": xp.job_view(session.get(Job, experiment.id)), "progress": xp.progress(session, experiment.id),
         "budget": {k: v for k, v in ledger.ledger_view(session, experiment.id).items() if k != "events"},
     }
+
+
+@router.post("/targets/{target_id}/validate")
+def validate_http_target(target_id: Key, body: HttpTargetSpec) -> dict:
+    if body.target_id != target_id:
+        raise ApiError(422, "target_id_mismatch")
+    try:
+        validate_target(body)
+    except HttpTargetError as error:
+        raise ApiError(403 if error.code == "http_destination_denied" else 422, error.code) from None
+    return {"valid": True, "target_id": target_id, "adapter_version": body.adapter_version}
 
 
 @router.post("/experiments/estimate")
@@ -277,8 +289,9 @@ def get_experiment(experiment_id: UUID, session: Db) -> dict:
 @router.get("/experiments/{experiment_id}/cases")
 def experiment_cases(experiment_id: UUID, session: Db, limit: PageLimit = 50,
                      offset: Annotated[int, Query(ge=0)] = 0) -> dict:
-    _experiment(session, experiment_id)
-    return {"cases": xp.case_evidence(session, experiment_id, limit=limit, offset=offset),
+    experiment = _experiment(session, experiment_id)
+    return {"cases": xp.case_evidence(session, experiment_id, limit=limit, offset=offset,
+                                      http=experiment.manifest["target"]["mode"] == "http"),
             "limit": limit, "offset": offset}
 
 
@@ -345,7 +358,7 @@ def cancel_experiment(experiment_id: UUID, body: CancelRequest, session: Db) -> 
 @router.post("/experiments/{experiment_id}/attempts/{attempt_id}/reconcile")
 def reconcile_attempt(experiment_id: UUID, attempt_id: UUID, body: ReconcileRequest, session: Db) -> dict:
     with session.begin():
-        _experiment(session, experiment_id)
+        experiment = _experiment(session, experiment_id)
         owner = session.scalar(select(Attempt.experiment_id).where(Attempt.id == attempt_id))
         if owner != experiment_id:
             raise ApiError(404, "attempt_not_found")
@@ -355,7 +368,7 @@ def reconcile_attempt(experiment_id: UUID, attempt_id: UUID, body: ReconcileRequ
             raise ApiError(409, str(error)) from None
         except IntegrityError:
             raise ApiError(409, "reconciliation_exceeds_hold") from None
-        return {"attempt": xp.attempt_view(attempt),
+        return {"attempt": xp.attempt_view(attempt, http=experiment.manifest["target"]["mode"] == "http"),
                 "budget": {k: v for k, v in ledger.ledger_view(session, experiment_id).items() if k != "events"}}
 
 

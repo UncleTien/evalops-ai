@@ -15,6 +15,7 @@ from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, digest
 from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
+from evalops.http_target import HttpTargetError, HttpTargetSpec, authorize_target
 from evalops.targets import ADAPTER, ADAPTER_VERSION, Scenario, capabilities, scenario_digest
 
 SOFTWARE_VERSION = "0.2.0"
@@ -62,7 +63,7 @@ class ExperimentRequest(Contract):
     dataset_version_id: UUID = Field(strict=False)
     metrics: list[Metric] = Field(min_length=1, max_length=4)
     prompt_template: Annotated[str, Field(min_length=1, max_length=4_000)] = DEFAULT_TEMPLATE
-    target: TargetSpec
+    target: TargetSpec | HttpTargetSpec
     execution: ExecutionSpec = Field(default_factory=ExecutionSpec)
     budget: BudgetSpec
 
@@ -108,24 +109,38 @@ def estimate_for(request: ExperimentRequest, case_count: int) -> dict:
     per_attempt = budget.worst_case_attempt_micro(table, request.execution.max_input_tokens,
                                                   request.execution.max_output_tokens)
     items = case_count * request.execution.repeats
-    worst_total = items * request.execution.max_attempts * per_attempt
+    http = isinstance(request.target, HttpTargetSpec)
+    evaluation_only = http and request.target.budget_mode == "evaluation-only"
+    max_attempts = 1 if http else request.execution.max_attempts
+    worst_total = items * max_attempts * per_attempt
     cap = request.budget.cap_micro_usd
     return {
-        "cost_class": "estimated-upper-bound", "work_items": items, "max_attempts_per_item": request.execution.max_attempts,
+        "cost_class": "evaluation-only" if evaluation_only else "estimated-upper-bound",
+        "work_items": items, "max_attempts_per_item": max_attempts,
         "worst_case_attempt_micro": per_attempt, "worst_case_total_micro": worst_total,
-        "worst_case_total_usd": budget.usd(worst_total), "cap_micro": cap, "cap_usd": budget.usd(cap),
+        "worst_case_total_usd": None if evaluation_only else budget.usd(worst_total),
+        "cap_micro": cap, "cap_usd": budget.usd(cap),
         "fully_funded": cap >= worst_total, "min_attempts_funded": cap // per_attempt,
         "can_dispatch_one_attempt": cap >= per_attempt,
-        "price_table": table.as_dict(), "actual_billed_micro": 0,
+        "price_table": table.as_dict(), "actual_billed_micro": None if evaluation_only else 0,
     }
 
 
 def estimate(session: Session, request: ExperimentRequest) -> dict:
-    version, cases = _frozen_version(session, request.dataset_version_id)
+    _authorize_profile(request.target)
+    _, cases = _frozen_version(session, request.dataset_version_id)
     result = estimate_for(request, len(cases))
     if result["work_items"] > MAX_WORK_ITEMS:
         raise DomainError(422, "too_many_work_items")
     return result
+
+
+def _authorize_profile(target: TargetSpec | HttpTargetSpec) -> None:
+    if isinstance(target, HttpTargetSpec):
+        try:
+            authorize_target(target)
+        except HttpTargetError as error:
+            raise DomainError(403 if error.code == "http_destination_denied" else 422, error.code) from None
 
 
 def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: list[Case]) -> dict:
@@ -134,9 +149,27 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
     applicable = {m for m in request.metrics if any(METRIC_TASK[m] == case.task_type for case in cases)}
     if applicable != set(request.metrics):
         raise DomainError(422, "metric_without_applicable_cases")
+    if isinstance(request.target, HttpTargetSpec):
+        profile = request.target.model_dump(mode="json")
+        target = {
+            "adapter": request.target.adapter, "adapter_version": request.target.adapter_version, "mode": "http",
+            "capabilities": {"network": True, "mode": "http", "reports_usage": "optional", "receipt_lookup": False,
+                             "returns_simulated_output": False, "idempotency_header": request.target.idempotency_header},
+            "profile": profile, "profile_digest": digest(profile),
+        }
+        evidence_class = "http-fixture-synthetic" if request.target.endpoint.startswith("http:") else "http-evaluation-only"
+        provenance = "unknown" if request.target.budget_mode == "evaluation-only" else "simulated"
+    else:
+        target = {
+            "adapter": ADAPTER, "adapter_version": ADAPTER_VERSION, "mode": "mock",
+            "capabilities": capabilities(request.target.receipt_lookup),
+            "scenario": request.target.scenario.model_dump(mode="json"),
+            "scenario_digest": scenario_digest(request.target.scenario),
+        }
+        evidence_class, provenance = "mock-simulated", "simulated"
     return {
         "kind": "experiment-manifest", "manifest_version": MANIFEST_VERSION, "suite": SUITE,
-        "evidence_class": "mock-simulated", "name": request.name,
+        "evidence_class": evidence_class, "name": request.name,
         "dataset": {
             "dataset_key": version.dataset_key, "version": version.version, "version_id": str(version.id),
             "checksum": version.checksum, "case_count": len(cases),
@@ -147,20 +180,16 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
                     "metrics": list(request.metrics)},
         "prompt": {"template": request.prompt_template,
                    "digest": hashlib.sha256(request.prompt_template.encode()).hexdigest()},
-        "target": {
-            "adapter": ADAPTER, "adapter_version": ADAPTER_VERSION, "mode": "mock",
-            "capabilities": capabilities(request.target.receipt_lookup),
-            "scenario": request.target.scenario.model_dump(mode="json"),
-            "scenario_digest": scenario_digest(request.target.scenario),
-        },
-        "execution": request.execution.model_dump(mode="json"),
+        "target": target,
+        "execution": request.execution.model_dump(mode="json") | {"max_attempts": estimated["max_attempts_per_item"]},
         "budget": {
             "currency": "USD", "unit": "micro-usd", "cap_micro": request.budget.cap_micro_usd,
             "price_table": table.as_dict(), "price_table_digest": digest(table.as_dict()),
-            "cost_provenance": "simulated", "estimate": {k: estimated[k] for k in (
+            "cost_provenance": provenance, "estimate": {k: estimated[k] for k in (
                 "work_items", "worst_case_attempt_micro", "worst_case_total_micro", "fully_funded")},
         },
-        "provenance": {"software_version": SOFTWARE_VERSION, "created_via": "api", "inference": "none"},
+        "provenance": {"software_version": SOFTWARE_VERSION, "created_via": "api",
+                       "inference": "unknown" if evidence_class == "http-evaluation-only" else "none"},
     }
 
 
@@ -174,6 +203,7 @@ def create_experiment(session: Session, request: ExperimentRequest, idempotency_
         if existing.request_digest != request_digest:
             raise DomainError(409, "idempotency_conflict")
         return existing, False
+    _authorize_profile(request.target)
     version, cases = _frozen_version(session, request.dataset_version_id)
     estimated = estimate_for(request, len(cases))
     if estimated["work_items"] > MAX_WORK_ITEMS:
@@ -251,20 +281,20 @@ def job_view(job: Job) -> dict:
     }
 
 
-def attempt_view(attempt: Attempt) -> dict:
+def attempt_view(attempt: Attempt, *, http: bool = False) -> dict:
     return {
         "attempt_id": attempt.id, "attempt_no": attempt.attempt_no, "state": attempt.state, "fence": attempt.fence,
         "target_status": attempt.target_status, "error_class": attempt.error_class, "output": attempt.output,
-        "usage": attempt.usage, "latency_ms": attempt.latency_ms, "latency_provenance": "simulated",
+        "usage": attempt.usage, "latency_ms": attempt.latency_ms, "latency_provenance": "measured-wall" if http else "simulated",
         "reserved_micro": attempt.reserved_micro, "cost_micro": attempt.cost_micro,
         "cost_usd": budget.usd(attempt.cost_micro), "cost_provenance": attempt.cost_provenance or "NONE",
-        "output_provenance": "simulated-mock", "reconciliation": attempt.reconciliation,
+        "output_provenance": "external-http" if http else "simulated-mock", "reconciliation": attempt.reconciliation,
         "request_digest": attempt.request_digest,
         "settled_at": attempt.settled_at.astimezone(UTC) if attempt.settled_at else None,
     }
 
 
-def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: int) -> list[dict]:
+def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: int, http: bool = False) -> list[dict]:
     items = session.scalars(
         select(WorkItem).where(WorkItem.experiment_id == experiment_id)
         .order_by(WorkItem.repeat_index, WorkItem.case_id).limit(limit).offset(offset)).all()
@@ -276,7 +306,7 @@ def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: 
     return [{
         "work_item_id": item.id, "case_id": item.case_id, "repeat_index": item.repeat_index, "stage": item.stage,
         "state": item.state, "final_attempt_id": item.final_attempt_id, "evaluation": item.evaluation,
-        "attempts": [attempt_view(a) for a in attempts.get(item.id, [])],
+        "attempts": [attempt_view(a, http=http) for a in attempts.get(item.id, [])],
     } for item in items]
 
 
@@ -302,11 +332,13 @@ def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: i
     return {
         "experiment_id": experiment.id, "manifest_checksum": experiment.manifest_checksum,
         "dataset": {k: experiment.manifest["dataset"][k] for k in ("dataset_key", "version", "version_id", "checksum")},
-        "suite": SUITE, "evidence_class": "mock-simulated",
+        "suite": SUITE, "evidence_class": experiment.manifest["evidence_class"],
         "evaluator": {"version": EVALUATOR_VERSION, "scoring_spec_version": SCORING_SPEC_VERSION,
                       "metrics": experiment.manifest["scoring"]["metrics"]},
         "job": job_view(job), "progress": progress(session, experiment_id), "budget": ledger,
         "telemetry": telemetry_export.summary(session, experiment_id),
         "aggregates": aggregates(session, experiment),
-        "cases": case_evidence(session, experiment_id, limit=limit, offset=offset), "limit": limit, "offset": offset,
+        "cases": case_evidence(session, experiment_id, limit=limit, offset=offset,
+                               http=experiment.manifest["target"]["mode"] == "http"),
+        "limit": limit, "offset": offset,
     }

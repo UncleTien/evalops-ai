@@ -3,7 +3,7 @@
 Cost classes kept apart:
 - simulated: derived from scripted mock usage and a synthetic price table (SIMULATED provenance)
 - estimated / reserved: the worst-case upper bound held before a dispatch
-- actual billed: always 0 in T02, no provider is called
+- actual billed: zero for mock and controlled accounted fixtures, unknown for evaluation-only HTTP
 - unknown: usage not reported or outcome ambiguous. Held at the reserved worst case, never treated as zero
 """
 
@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
-from evalops.execution import Attempt, BudgetAccount, BudgetEvent
+from evalops.execution import Attempt, BudgetAccount, BudgetEvent, Experiment
 
 MICRO_PER_USD = 1_000_000
 TOKENS_PER_MILLION = 1_000_000
@@ -129,16 +129,22 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
     unreconciled = session.scalar(select(func.count()).where(
         Attempt.experiment_id == experiment_id, Attempt.reconciliation.is_(None),
         (Attempt.state == "AMBIGUOUS") | ((Attempt.state == "SETTLED") & (Attempt.cost_provenance == "UNKNOWN"))))
+    manifest = session.get(Experiment, experiment_id).manifest
+    evaluation_only = manifest["budget"]["cost_provenance"] == "unknown"
+    fixture = manifest["target"]["mode"] == "http" and not evaluation_only
     return {
         "unreconciled_holds": unreconciled,
-        "currency": "USD", "unit": "micro-usd", "cost_class": "simulated",
+        "currency": "USD", "unit": "micro-usd", "cost_class": "evaluation-only" if evaluation_only else "simulated",
         "cap_micro": account.cap_micro, "reserved_micro": account.reserved_micro,
         "simulated_spent_micro": account.spent_micro, "held_unknown_micro": account.held_micro,
         "available_micro": available,
         "cap_usd": usd(account.cap_micro), "simulated_spent_usd": usd(account.spent_micro),
         "reserved_usd": usd(account.reserved_micro), "held_unknown_usd": usd(account.held_micro),
         "available_usd": usd(available),
-        "actual_billed_micro": 0, "actual_billed_usd": "0", "billing": "none: no provider was called",
+        "actual_billed_micro": None if evaluation_only else 0,
+        "actual_billed_usd": None if evaluation_only else "0",
+        "billing": ("unknown: external billing is outside the evaluation-only contract" if evaluation_only
+                    else "none: controlled HTTP fixture" if fixture else "none: no provider was called"),
         "ledger_consistent": consistent,
         "events": [
             {"id": e.id, "attempt_id": e.attempt_id, "kind": e.kind, "d_reserved_micro": e.d_reserved,
