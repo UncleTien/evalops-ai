@@ -167,3 +167,4 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Verification** — 406 passed, 0 failed, 0 skipped, 89% coverage, Ruff and Alembic clean, documentation consistent. See [acceptance evidence](docs/testing/acceptance_criteria.md#t05-execution-evidence).
 - **Cost** — USD 0 inference, USD 0 external service, no external request.
 - **Status** — T05 WAITING_CONFIRMATION. Not merged. T06 not started.
+- **GitHub Actions** — Commit `fe7303e902c00e1bafdbb6b146d0e03030a9270d` (remote SHA verified): CI 47787517933, Security 47787518125, Evaluation gate 47787517846, all success. This entry is a later docs-only commit.
