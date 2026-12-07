@@ -123,3 +123,4 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Review** — A separate read-only agent found five Major and several Minor defects (project id length crash, migration on legacy rows, loopback project check, payload scan false negatives, read-back request bound). All fixed with tests. A first attempt to fix span ordering broke a database CHECK through autoflush. The new tests caught it and the fix was revised before commit.
 - **Not done** — The controlled Langfuse run, UI evidence and P0-A end-to-end verification against Langfuse wait for the user's credentials and confirmation. Plan: `docs/testing/langfuse_integration_plan.md`.
 - **Cost** — USD 0 inference, USD 0 external service, 0 telemetry units, 0 external requests.
+- **GitHub Actions** — Commit `1f0cb75`: CI 47767236444, Security 47767236464, Evaluation gate 47767236394, all success (352/352 tests, coverage 88.6%, no Langfuse credentials in CI).

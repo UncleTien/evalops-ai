@@ -141,7 +141,7 @@ Result: **local keyless vertical slice VERIFIED. Actual Langfuse integration NOT
 
 ## T04.1 pre-integration hardening evidence
 
-**Local** (PostgreSQL 16.15 digest-pinned, head `0005_t041`): 352 passed, 0 failed, 0 skipped, 0 not run. That is the 289 earlier tests plus 63 new ones for destination authorization, redirects, credential isolation, provenance, read-back, payload policy, evaluator timing and migration. Ruff and `alembic check` clean. Line coverage 88% (CLI subprocesses excluded). Review: [T04.1 technical review](t041_technical_review.md). GitHub Actions results for the hardening commits are in the worklog.
+**Local** (PostgreSQL 16.15 digest-pinned, head `0005_t041`): 352 passed, 0 failed, 0 skipped, 0 not run. That is the 289 earlier tests plus 63 new ones for destination authorization, redirects, credential isolation, provenance, read-back, payload policy, evaluator timing and migration. Ruff and `alembic check` clean. Line coverage 88% (CLI subprocesses excluded). Review: [T04.1 technical review](t041_technical_review.md). GitHub Actions on `1f0cb75`: CI 47767236444 (352/352, 0 skipped, PostgreSQL 16.15, head `0005_t041`, coverage 88.6%), Security 47767236464 and Evaluation gate 47767236394, all `success`, keyless.
 
 | Item | Expected | Actual | Status |
 |---|---|---|---|
