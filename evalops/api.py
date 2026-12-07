@@ -23,7 +23,11 @@ from evalops.datasets import (
     SCORING_SPEC_VERSION, SUITE, Case, Contract, DatasetImport, Issue, Key,
     parse_json, prepare_import,
 )
+from evalops import budget as ledger
+from evalops import experiments as xp
 from evalops.evaluation import Evidence, Metric, aggregate, evaluate
+from evalops.execution import Attempt, Experiment, Job
+from evalops.worker import reconcile_hold
 
 MAX_REQUEST_BYTES = 6_000_000
 PageLimit = Annotated[int, Query(ge=1, le=100)]
@@ -207,6 +211,102 @@ def evaluate_dataset(body: EvaluationRequest, session: Db) -> dict:
     }
 
 
+IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128,
+                                       pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")]
+
+
+class ReconcileRequest(Contract):
+    actual_micro_usd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    reason: str = Field(min_length=3, max_length=200)
+
+
+class CancelRequest(Contract):
+    pass
+
+
+def _experiment_summary(session: Session, experiment: Experiment) -> dict:
+    return {
+        "id": experiment.id, "manifest_checksum": experiment.manifest_checksum, "manifest": experiment.manifest,
+        "evidence_class": "mock-simulated", "created_at": experiment.created_at.astimezone(UTC),
+        "job": xp.job_view(session.get(Job, experiment.id)), "progress": xp.progress(session, experiment.id),
+        "budget": {k: v for k, v in ledger.ledger_view(session, experiment.id).items() if k != "events"},
+    }
+
+
+@router.post("/experiments/estimate")
+def estimate_experiment(body: xp.ExperimentRequest, session: Db) -> dict:
+    return xp.estimate(session, body)
+
+
+@router.post("/experiments", responses={202: {"description": "Queued"}})
+def create_experiment(body: xp.ExperimentRequest, idempotency_key: IdempotencyKey, response: Response,
+                      session: Db) -> dict:
+    with session.begin():
+        experiment, created = xp.create_experiment(session, body, idempotency_key)
+        out = _experiment_summary(session, experiment)
+    out["idempotent_replay"] = not created
+    response.status_code = 202 if created else 200
+    response.headers["Location"] = f"/v1/experiments/{experiment.id}"
+    return out
+
+
+def _experiment(session: Session, experiment_id: UUID) -> Experiment:
+    experiment = session.get(Experiment, experiment_id)
+    if experiment is None:
+        raise ApiError(404, "experiment_not_found")
+    return experiment
+
+
+@router.get("/experiments/{experiment_id}")
+def get_experiment(experiment_id: UUID, session: Db) -> dict:
+    return _experiment_summary(session, _experiment(session, experiment_id))
+
+
+@router.get("/experiments/{experiment_id}/cases")
+def experiment_cases(experiment_id: UUID, session: Db, limit: PageLimit = 50,
+                     offset: Annotated[int, Query(ge=0)] = 0) -> dict:
+    _experiment(session, experiment_id)
+    return {"cases": xp.case_evidence(session, experiment_id, limit=limit, offset=offset),
+            "limit": limit, "offset": offset}
+
+
+@router.get("/experiments/{experiment_id}/budget")
+def experiment_budget(experiment_id: UUID, session: Db) -> dict:
+    _experiment(session, experiment_id)
+    return ledger.ledger_view(session, experiment_id)
+
+
+@router.get("/experiments/{experiment_id}/report")
+def experiment_report(experiment_id: UUID, session: Db, limit: PageLimit = 100,
+                      offset: Annotated[int, Query(ge=0)] = 0) -> dict:
+    return xp.report(session, experiment_id, limit=limit, offset=offset)
+
+
+@router.post("/experiments/{experiment_id}/cancel")
+def cancel_experiment(experiment_id: UUID, body: CancelRequest, session: Db) -> dict:
+    with session.begin():
+        _experiment(session, experiment_id)
+        job = xp.cancel_experiment(session, experiment_id)
+        return {"experiment_id": experiment_id, "job": xp.job_view(job)}
+
+
+@router.post("/experiments/{experiment_id}/attempts/{attempt_id}/reconcile")
+def reconcile_attempt(experiment_id: UUID, attempt_id: UUID, body: ReconcileRequest, session: Db) -> dict:
+    with session.begin():
+        _experiment(session, experiment_id)
+        owner = session.scalar(select(Attempt.experiment_id).where(Attempt.id == attempt_id))
+        if owner != experiment_id:
+            raise ApiError(404, "attempt_not_found")
+        try:
+            attempt = reconcile_hold(session, attempt_id, actual_micro=body.actual_micro_usd, reason=body.reason)
+        except ValueError as error:
+            raise ApiError(409, str(error)) from None
+        except IntegrityError:
+            raise ApiError(409, "reconciliation_exceeds_hold") from None
+        return {"attempt": xp.attempt_view(attempt),
+                "budget": {k: v for k, v in ledger.ledger_view(session, experiment_id).items() if k != "events"}}
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     engine = create_engine(settings.database_url, hide_parameters=True, pool_pre_ping=True)
@@ -218,7 +318,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             engine.dispose()
 
-    app = FastAPI(title="EvalOps AI · T01", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="EvalOps AI", version="0.2.0", lifespan=lifespan)
     app.state.session_factory = sessionmaker(engine)
     app.state.operator_token = settings.operator_token.encode()
 
@@ -235,6 +335,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             }},
             status_code=exc.status, headers=headers,
         )
+
+    @app.exception_handler(xp.DomainError)
+    async def domain_error(request: Request, exc: xp.DomainError) -> JSONResponse:
+        return await api_error(request, ApiError(exc.status, exc.code))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, _: RequestValidationError) -> JSONResponse:
