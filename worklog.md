@@ -86,3 +86,9 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 
 - **Acceptance** — The user accepted T03 in the T04 message based on 231/231 local and CI tests, 87.6% coverage, PostgreSQL 16.15, executed CI, Security and Evaluation-gate workflows and no Critical or Major blockers. T03 is DONE. Internal review only. No claim of continuous delivery or deployment.
 - **Decisions** — Repository stays Private, no GitHub Pro, manual merge gate instead of enforced branch protection, default branch change to `main` authorized.
+
+## Documentation synchronization (correction entry)
+
+- **README on the homepage** — The default branch was already `main` (verified through the GitHub API: `default_branch=main`, private). The refreshed README (commit `88bfb3c`) existed only on `feat/t04-observability-langfuse`, so the repository homepage still showed the older README from `main`. Only the README from that commit was brought to `main`, because the same commit also changed handoff and worklog for T04 development state.
+- **Task plan error** — The task table on `main` listed T04 as DONE while the prose said IN_PROGRESS and handoff said IN_PROGRESS. T04 has no user acceptance. The mistake came from a scripted status edit made when T03 was accepted (an overly broad regular expression) and was not caught by review. Corrected: T04 is IN_PROGRESS on `main`. The earlier text "T02–T14 remain NOT_STARTED" was also stale and now reads T05–T14.
+- **Other fixes** — CLAUDE.md described T02 as awaiting acceptance and omitted T03 modules and Ruff. BRD gained a note that its status column is requirement approval, not implementation. AGENTS.md and CLAUDE.md gained documentation rules. `scripts/check_docs.py` now checks the invariants that failed here and runs in CI and in the test suite.

@@ -29,6 +29,8 @@ EvalOps AI giúp solo developers và AI/release engineers đánh giá model, pro
 | R-20 | CONFIRMED | Clean setup, keyless demo, documentation, reproducibility, approved real demo khi có phép và portfolio claims từ actual evidence. | T14 |
 | R-21 | CONFIRMED | Engine Verification Suite keyless và EvalBench v1 QA/extraction đo chất lượng thật độc lập. Fixture, mock experiment và real benchmark provenance truy vết được. | T01,T12,T13 |
 
+The status column records the approval state of the requirement text, not implementation. Implementation and acceptance are tracked in [TASK_PLAN](TASK_PLAN.md) and [acceptance criteria](testing/acceptance_criteria.md).
+
 ## Non-functional and business rules
 
 - Reproducibility gồm artifacts, hashes và signed-off scope. Provider drift và randomness cần ghi rõ. P0-A demo keyless tái tạo verdict trong clean state. R-00 đến R-10.
