@@ -385,3 +385,17 @@ def test_real_loopback_fixture_and_simulated_accounting(monkeypatch):
         finally:
             server.shutdown()
             thread.join()
+
+
+@pytest.mark.parametrize("address", [
+    "64:ff9b::7f00:1", "2002:7f00:1::", "::ffff:93.184.216.34", "::127.0.0.1", "100.64.0.1", "169.254.169.254",
+    "198.18.0.1", "fe80::1", "2001:db8::1", "224.0.0.1", "10.0.0.1", "127.0.0.1", "::1",
+])
+def test_every_non_public_or_translated_address_is_denied_without_dispatch(monkeypatch, address):
+    allow(monkeypatch, HTTPS_ENDPOINT)
+    family = socket.AF_INET6 if ":" in address else socket.AF_INET
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port, *a, **kw: [
+        (family, socket.SOCK_STREAM, 6, "", (address, port))])
+    mock_http(monkeypatch, lambda _: pytest.fail("unexpected dispatch"))
+    result = HttpTarget(profile(HTTPS_ENDPOINT)).send(*request_and_case())
+    assert (result.error_class, result.dispatch_started) == ("http_destination_denied", False)

@@ -1,6 +1,6 @@
 # T05 · Đánh giá application qua HTTP
 
-**WAITING_CONFIRMATION**, within the authorized T05 scope. It covers Restricted black-box HTTP adapter. [Requirements](../requirements/task-05.md)
+**DONE**, within the authorized T05 scope. It covers Restricted black-box HTTP adapter. [Requirements](../requirements/task-05.md)
 
 ## Responsibilities, models and integration
 

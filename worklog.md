@@ -168,3 +168,9 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Cost** — USD 0 inference, USD 0 external service, no external request.
 - **Status** — T05 WAITING_CONFIRMATION. Not merged. T06 not started.
 - **GitHub Actions** — Commit `fe7303e902c00e1bafdbb6b146d0e03030a9270d` (remote SHA verified): CI 47787517933, Security 47787518125, Evaluation gate 47787517846, all success. This entry is a later docs-only commit.
+
+## T05 · User acceptance and final checks
+
+- **Owner acceptance** — On 2026-12-07 ICT the owner accepted T05 conditional on the final checks, and authorized T06 after main CI.
+- **Final checks** — Feature HEAD `8809cfb` matched the remote. CI 47787854535, Security 47787854580 and Evaluation gate 47787854661 succeeded on it. A separate read-only reviewer agent (not the implementing agent, not an external audit) found no Critical or Major issue in destination authorization, DNS pinning, TLS and SNI, address validation, redirect and proxy handling, credential scope, size limits, budget and fencing. Minor notes: a connection failure after `dispatch_started` holds the full reservation (conservative), DNS slot exhaustion is a permanent target error, address classification depends on the Python version. Added a regression test for NAT64, 6to4, mapped, link-local and shared-space addresses.
+- **Status** — T05 DONE. Merged to `main` by fast-forward after the manual merge gate.

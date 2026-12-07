@@ -4,7 +4,7 @@
 
 EvalOps AI is an independently designed and implemented AI engineering project for deciding whether a candidate AI system is ready to replace an approved baseline. It ties each release decision to a frozen dataset, versioned metrics, case-level results, and a versioned policy so reviewers can see exactly what changed and reproduce the verdict.
 
-The Core Engine runs end to end with scripted targets and synthetic fixtures. It includes local traces and a verified controlled export to Langfuse Cloud Japan. The HTTP target on the T05 branch extends the same workflow through an approved localhost fixture, without model credentials or inference spend.
+The Core Engine runs end to end with scripted targets and synthetic fixtures. It includes local traces and a verified controlled export to Langfuse Cloud Japan. The accepted HTTP target extends the same workflow through an approved localhost fixture, without model credentials or inference spend.
 
 ## What it does
 
