@@ -1,0 +1,4 @@
+[
+  {"id":"qa-city","task_type":"qa","input":"Tên thành phố?","expected":{"answers":["Hà Nội"]},"split":"test","source_family":"cities","metadata":{"provenance":"hand-authored fixture"}},
+  {"id":"extract-order","task_type":"extraction","input":"One notebook, no note.","expected":{"value":{"quantity":1,"note":null},"schema":{"type":"object","required":["quantity","note"],"properties":{"quantity":{"type":"integer"},"note":{"type":["string","null"]}},"additionalProperties":false},"paths":["/quantity","/note"]},"split":"dev","source_family":"orders","metadata":{"provenance":"hand-authored fixture"}}
+]

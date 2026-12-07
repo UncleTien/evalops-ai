@@ -1,0 +1,32 @@
+# Test strategy
+
+**PROPOSED** for implementation. This document defines required verification. T00 executed documentation checks and selected reference static tests only. Project test and experiment results will be recorded in [worklog](../../worklog.md).
+
+| Tier | Scope and evidence |
+|---|---|
+| Unit | Canonicalization and equivalent formats, formula oracles, status/denominator distinctions, duplicate detection, gate truth table, error/usage normalization, paired statistical examples, retry policy. Unit tests run deterministic and keyless. |
+| DB integration | Real DB engine of approved stack, migration up/restore or recovery, empty and existing revisions, immutable snapshots, booking atomically across concurrent transactions, split integrity, worker fencing/idempotency, pre-send and post-send crash boundaries, deadlocks and rollback. |
+| Contract | Validate API schema/status/idempotency, typed error envelope, mock/HTTP/model adapters using controlled transports, budget meters, artifact schema and trace mappings. Keep application HTTP and live provider in separate suites. |
+| End to end | From import and freeze candidate fixture through run, explicit approved mock baseline, comparison, CI/CLI exits and report view. Targeted Playwright for run detail and accessibility semantics. T04 adds approved Langfuse observation export test and outage handling. |
+| Regression | Gold fixture set with PASS/FAIL/INCONCLUSIVE, comparison/cost/coverage invariants, cross-version provenance and record immutability. Snapshot only stable evidence fields. Store exact code/config digest with results. |
+| Failure injection | Mock wrong/malformed output, missing usage, timeout/rate limit/provider errors, scorer/worker crash, cancellation and over-budget, telemetry outage. Outcomes must signal correct domain failures and no unintended request. |
+| Security | Scoped operators and read-only reviewers, secret-redacted reports and traces, denied destinations and redirect refusal via controlled transport, non-network schema validation, limits, invalid mappings, untrusted content kept as data, CI fork and secret isolation. External resources require permission. |
+| Live provider | Separate opt-in suite. No key needed in default CI. Pin provider/model, config, budget and actual usage in report. Quality claims only from the real-run evidence and approved score scope. |
+| User acceptance | Operator manually checks dataset/freeze lineage, approves a specific mock baseline, sees correct critical regression and missing evidence, follows approved trace link, and reproduces the verdict from replay. Confirm each task independently. |
+
+Every test result names suite/test ID, mode (doc, mock, local integration, remote observational, paid), command, input hashes where relevant, expected/actual, timestamp, pass/fail/skip reason. A skip does not satisfy a required acceptance check. Require all applicable checks, no blocking gap and user sign-off for DONE. Model calibration and confidence claims use [protocol](../evaluation/evaluation_protocol.md). Link to [test IDs and expected outcomes](acceptance_criteria.md).
+
+## P0-A queue and budget recovery matrix
+
+| Test | Inject or assert | Expected evidence |
+|---|---|---|
+| JOB-01 | Same scoped idempotency key concurrently, then reuse with altered payload | One manifest/job/work item set and stable identity. Changed payload conflicts. |
+| JOB-02 | Cancel before claim and race cancellation vs admission | No new authorization after cancel commits. In-flight reservations and partial outcomes remain visible. |
+| JOB-03 | Worker crash or lease expiry before intent, stale heartbeat/late write after replacement | Reclaim only known unsent work. Reject stale fence and duplicate settlement. |
+| JOB-04 | Crash immediately after intent or response without committed result | Conservative hold and explicit interrupted/reconciliation path. No blind resend. |
+| JOB-05 | Database rollback on partial admission/finalization with multiple slots | Atomic job, result and ledger invariants. Bounded concurrency and no overbooking. |
+| BUD-04 | Unsent release, ambiguous hold, settled receipt replay and budget recovery after restart | Reserved/settled/released amounts conserve exactly. No duplicate debit. Unknown actual spend stays labeled. |
+
+## Independent full-system acceptance
+
+T13 runs after P0-B. Verify the independent oracle for dataset validation, scorer, aggregation, denominator and missing/error states. Run full PostgreSQL integration, UI and CLI E2E, baseline/gate replay, controlled failure and security verification, clean data/migration integrity and both offline trace correlation and actual Langfuse integration. Exercise live evidence through the approved B pilot, and run EvalBench only when approved independently. Record performance setup, job mix, latency, throughput, CPU/memory and DB footprint, plus material limitations. The [final matrix](acceptance_criteria.md#final-acceptance-disposition) requires actual evidence and owner acceptance. T14 independently repeats clean setup and demo steps. P1/P2 may be validated later.

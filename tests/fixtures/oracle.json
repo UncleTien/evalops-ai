@@ -1,0 +1,20 @@
+[
+  ["qa-city","exact-match","Hà Nội","PASS",1,1],
+  ["qa-city","exact-match","HÀ NỘI","FAIL",0,1],
+  ["qa-city","normalized-exact-match","  HÀ   NỘI\n","PASS",1,1],
+  ["qa-city","normalized-exact-match","Ha Noi","FAIL",0,1],
+  ["qa-city","exact-match","","FAIL",0,1],
+  ["extract-order","schema-validity","{\"quantity\":1,\"note\":null}","PASS",1,1],
+  ["extract-order","schema-validity","{\"quantity\":1,\"note\":null,\"extra\":0}","FAIL",0,1],
+  ["extract-order","schema-validity","{broken","FAIL",0,1],
+  ["extract-order","schema-validity","{\"quantity\":1}","FAIL",0,1],
+  ["extract-order","schema-validity","{\"quantity\":true,\"note\":null}","FAIL",0,1],
+  ["extract-order","field-accuracy","{\"quantity\":2,\"note\":null}","FAIL",0.5,2],
+  ["extract-order","field-accuracy","{\"quantity\":1}","FAIL",0.5,2],
+  ["extract-order","field-accuracy","{\"quantity\":true,\"note\":null}","FAIL",0.5,2],
+  ["extract-order","field-accuracy","{broken","MISSING",null,2],
+  ["extract-order","field-accuracy","{\"quantity\":1,\"note\":null}","PASS",1,2],
+  ["extract-order","field-accuracy","{\"quantity\":1,\"note\":null,\"extra\":0}","PASS",1,2],
+  ["qa-city","field-accuracy","{}","N/A",null,0],
+  ["qa-city","exact-match",null,"MISSING",null,1]
+]

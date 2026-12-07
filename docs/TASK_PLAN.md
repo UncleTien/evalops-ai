@@ -1,0 +1,38 @@
+# Project task plan
+
+Dependency-based, no calendar deadlines. T00 is DONE following explicit user acceptance in the T01 authorization message. T01 is WAITING_CONFIRMATION after implementation and verification. T02–T14 remain NOT_STARTED and gated by owner approval. T10/T11 are optional P2. Allowed statuses PROPOSED, NOT_STARTED, READY, IN_PROGRESS, BLOCKED, WAITING_CONFIRMATION, DONE. DONE requires verified evidence and user acceptance.
+
+| Task ID | Task Name | Objective | Dependencies | Deliverables and detailed plan | Priority | Status |
+|---|---|---|---|---|---|---|
+| T00 | Khởi tạo tài liệu | Research, Markdown và audit | — | [Requirements](requirements/task-00.md) · [Design](designs/task-00.md) | Initialization | DONE |
+| T01 | Freeze và kiểm chứng dataset | Import, frozen fixture, scorer deterministic | T00 | [Requirements](requirements/task-01.md) · [Design](designs/task-01.md) | P0-A | WAITING_CONFIRMATION |
+| T02 | Thực thi mock có ledger | Keyless runner, job state và budget ledger | T01 | [Requirements](requirements/task-02.md) · [Design](designs/task-02.md) | P0-A | NOT_STARTED |
+| T03 | Cổng release và CI từ mock | Baseline approvals, paired report, gate CLI/CI, report view | T02 | [Requirements](requirements/task-03.md) · [Design](designs/task-03.md) | P0-A | NOT_STARTED |
+| T04 | Theo dõi trace từ report | Keyless Core Engine UAT, trace correlation và Langfuse integration | T03 | [Requirements](requirements/task-04.md) · [Design](designs/task-04.md) | P0-A | NOT_STARTED |
+| T05 | Đánh giá application qua HTTP | Restricted black-box HTTP adapter | T04 | [Requirements](requirements/task-05.md) · [Design](designs/task-05.md) | P0-B | NOT_STARTED |
+| T06 | Đánh giá model qua gateway | One approved direct model adapter. Integrate a second only with research justification | T04 | [Requirements](requirements/task-06.md) · [Design](designs/task-06.md) | P0-B | NOT_STARTED |
+| T07 | Đo stability và paired uncertainty | Repeated mock runs, paired inference và stability report | T12 | [Requirements](requirements/task-07.md) · [Design](designs/task-07.md) | P1 | NOT_STARTED |
+| T08 | Advanced Judge–Human Calibration | Held-out calibration, agreement và bias tests | T07 T12 | [Requirements](requirements/task-08.md) · [Design](designs/task-08.md) | P1 | NOT_STARTED |
+| T09 | Chẩn đoán trace-aware | Synthetic RAG reference application and E6 failure report | T12 | [Requirements](requirements/task-09.md) · [Design](designs/task-09.md) | P1 | NOT_STARTED |
+| T10 | Online feedback có kiểm duyệt | Opt-in sampled feedback and reviewed dataset promotion proposal | T08 T09 | [Requirements](requirements/task-10.md) · [Design](designs/task-10.md) | P2 | NOT_STARTED |
+| T11 | Báo cáo trade-off và trợ lý tùy chọn | Cohort Pareto report. Optional read-only assistant | T06 T07 | [Requirements](requirements/task-11.md) · [Design](designs/task-11.md) | P2 | NOT_STARTED |
+| T12 | Functional workspace và pilot | Basic Judge/Human Review, dashboard và pilot thực | T05 T06 | [Requirements](requirements/task-12.md) · [Design](designs/task-12.md) | P0-B | NOT_STARTED |
+| T13 | Independent System Evaluation & End-to-End Audit | Xác minh toàn hệ thống và đóng gói evidence nghiệm thu | T12 | [Requirements](requirements/task-13.md) · [Design](designs/task-13.md) | P0 delivery | NOT_STARTED |
+| T14 | Final Documentation, Demo & Portfolio Delivery | Bàn giao hệ thống đã kiểm chứng | T13 | [Requirements](requirements/task-14.md) · [Design](designs/task-14.md) | P0 delivery | NOT_STARTED |
+
+```mermaid
+flowchart LR
+  T00 --> T01 --> T02 --> T03 --> T04
+  T04 --> T05 --> T12
+  T04 --> T06 --> T12
+  T12 --> T13 --> T14
+  T12 --> T07 --> T08
+  T12 --> T08
+  T12 --> T09
+  T08 --> T10
+  T09 --> T10
+  T06 --> T11
+  T07 --> T11
+```
+
+T04 closes the candidate P0-A evidence path once the keyless workflow and separate Langfuse integration checks pass. T05 and T06 are independent branches with separate approvals. T12 closes the candidate P0-B evidence path with both target modes, workspace and approved real pilot. T13 and T14 can proceed after P0-B without P1/P2. Each task requires user authorization and later acceptance. Follow the [Git and GitHub workflow](../AGENTS.md#git-và-github) for feature backups and approved milestones. [Scope](PROJECT_SCOPE.md) · [Acceptance](testing/acceptance_criteria.md) · [Handoff](../handoff.md)

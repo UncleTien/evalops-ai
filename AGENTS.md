@@ -1,0 +1,30 @@
+# AGENTS.md
+
+EvalOps AI là dự án solo về LLM Evaluation, Observability và Release Reliability. Phát triển độc lập, ưu tiên correctness, reproducibility, testability và thiết kế vừa đủ. Đọc file này trước khi thao tác.
+
+## Khi tiếp tục session
+
+Đọc [handoff.md](handoff.md), [Task Plan](docs/TASK_PLAN.md), entry liên quan gần nhất trong [worklog.md](worklog.md), [Decisions](docs/DECISIONS.md), rồi requirements và design của task đang hoạt động. Đối chiếu file/Git với tài liệu, checkpoint, phạm vi được phép, bằng chứng và các blocker. Báo cáo sai lệch trước khi tiếp tục. BRD quản lý yêu cầu, Scope quản lý priority, ADR quản lý phê duyệt, Handoff quản lý trạng thái hiện tại. Worklog là lịch sử append-only.
+
+## Thực hiện task
+
+Đọc trạng thái → xác nhận task đã được user cho phép → đọc requirements và design → triển khai trong phạm vi → chạy test → đánh giá nếu áp dụng → kiểm tra acceptance → cập nhật docs → báo cáo → WAITING_CONFIRMATION → dừng. Chia checkpoint khi cần và ghi phạm vi. Blocker cần nguyên nhân, bằng chứng, ảnh hưởng, phương án và trạng thái. DONE đòi hỏi deliverables, tests thực thi, actual results, acceptance verified, known limitations, tài liệu đồng bộ, không còn blocker trong phạm vi và nghiệm thu của user. Ghi benchmark N/A kèm lý do khi không áp dụng.
+
+Cập nhật handoff và append worklog mỗi checkpoint. Đồng bộ task status, ADR, BRD/requirements, design, kiến trúc và README theo thay đổi tương ứng. Sửa lịch sử bằng entry đính chính. Chỉ sửa AGENTS khi quy tắc đổi. Dùng VERIFIED, PROPOSED, ASSUMPTION, UNVERIFIED, BLOCKED theo bằng chứng thực tế. Ghi phạm vi test, mock/live, lỗi và command. Dùng nguồn sơ cấp có permalink/version khi có thể.
+
+## Ranh giới
+
+- Chỉ nghiên cứu và tài liệu ở T00. Các task sau cần phê duyệt riêng. User phê duyệt stack, architecture, official dataset freeze, baseline promotion và paid experiments. Chỉ người thực sự review mới xác nhận trạng thái Human Reviewed/Approved.
+- Ưu tiên fixture độc lập, mock và deterministic tests. Nghiên cứu reference trong thư mục tạm, chỉ học nguyên lý. Cấm sao chép source, UI, schema, datasets, test cases, branding hoặc tài liệu reference.
+- Paid API, mua credit, billing, retry vượt budget và tăng concurrency/repeats vượt ngân sách đều cần phép. Trước mỗi paid experiment trình model/provider, dataset size, số target/judge requests, giới hạn tokens, retry, estimate, worst-case với giả định và mức trần xin duyệt.
+- Quản lý secret bằng tham chiếu, lọc logs/traces/exports. Chỉ sử dụng endpoint được cấp quyền. Tách nội dung untrusted khỏi cấu hình evaluator và quyền thao tác. Bảo vệ lịch sử audit, dataset và baseline. Cấm bịa nguồn, test, benchmark hoặc Human Review.
+- Đọc Git state trước khi thay đổi. Giữ thay đổi của user. Chỉ commit và push theo phần được ủy quyền trong Git workflow bên dưới. Deploy, thao tác destructive và chuyển task cần quyền riêng. Xin xác nhận cho thay đổi phạm vi và ghi ADR trước khi đổi thiết kế đã duyệt.
+
+
+## Git và GitHub
+
+- Dùng `main` cho milestone đã nghiệm thu. Bắt đầu task đã được cấp phép từ `main` đã đồng bộ, trên `feat/tXX-description`. Dùng `fix/description` cho bug fix và `docs/description` cho thay đổi tài liệu độc lập. GitHub giữ Private trong development. Chỉ đổi visibility sau final security audit, license/provenance review và user approval.
+- Trước staging, kiểm tra workspace, danh sách file dự kiến và secret patterns. Loại env thật, keys/tokens, credential, database files/dumps/sockets, môi trường cục bộ, logs, caches, dữ liệu chưa có quyền phân phối và reference code. Soát staged paths và staged content trước commit/push. Nếu phát hiện secret trong lịch sử, dừng và báo cáo.
+- Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh Private. Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
+- Sau nghiệm thu rõ ràng, ghi DONE, commit evidence, tích hợp nhánh đã duyệt vào `main`, push và so sánh remote ref. Không tự approve PR. Việc nghiệm thu không cấp quyền bắt đầu task kế tiếp.
+- Báo cáo branch, SHA và message, push status, PR URL nếu có, working tree, kết quả test gần nhất và acceptance status.

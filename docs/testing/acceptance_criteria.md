@@ -1,0 +1,57 @@
+# Acceptance criteria and traceability
+
+A00 was verified and accepted by the user in the T01 authorization message. T01 execution evidence appears below. Other implementation checks remain **PLANNED**. P0-A exit requires A fixture/keyless and Langfuse integration evidence separately. P0-B exit requires both adapters, functional workspace, basic judge/review and actual approved pilot evidence. Final audit/delivery follow B. P1/P2 rows apply only when in the release scope. Fixtures use original authored test data and never imply model quality.
+
+| AC | Requirements | Task(s) | Required test IDs | Observable acceptance |
+|---|---|---|---|---|
+| A00 | R-00 | T00 | DOC-01 DOC-02 DOC-03 DOC-04 DOC-05 | Required Markdown and task pairs exist. Internal links resolve. IDs, DAG, approvals and protocol align. Pinned reference evidence and scope are truthful. Only authorized Markdown delivered. |
+| A01 | R-01 | T01 | DATA-01 DATA-02 DATA-03 | Correct JSON/JSONL/CSV become equivalent typed revision, malformed/oversized/duplicate inputs return row evidence, cross-split family leakage flagged, frozen hash reproducible and edits create new version. |
+| A02 | R-02 | T01 | EVAL-01 EVAL-02 | Independent oracle cases match exact/schema/field rules, typed errors and denominator behavior. Invalid JSON fails schema and field accuracy is unavailable. |
+| A03 | R-03 | T02 T03 T04 T07 | MOCK-01 MOCK-02 MOCK-03 | Mock/no live credentials. Record correct, incorrect, invalid JSON, schema violation, timeout, rate limit, provider error, missing usage, quality regression, budget exhaustion and telemetry failure. Repeat disagreement step T07. Provenance visible in every report and export. |
+| A04 | R-04 | T02 | JOB-01 JOB-02 JOB-03 JOB-04 JOB-05 | Same key/payload reuses manifest. Changed payload conflicts. Cancel blocks new sends. Two slots share capped worker. Stale lease cannot write and confirmed unsent work safely reclaims. Ambiguous sends do not auto-repeat. |
+| A05 | R-05 | T02 T06 T08 T12 | BUD-01 BUD-02 BUD-03 BUD-04 | Simultaneous authorization respects aggregate cap. Terminal events reconcile once. Crash pre-intent releases or safely reclaims, post-intent ambiguity holds funds pending evidence, and replay cannot debit twice. Retry and judge expenses count. Unknown/partial actual cost tagged, charges after timeout remain visible. Real provider only after approved preflight. |
+| A06 | R-06 | T03 | BASE-01 BASE-02 | Green run cannot self-approve. Approval action pins immutable experiment and scope. User actor and predecessor history remain after supersession. Race fails cleanly. |
+| A07 | R-07 | T03 | CMP-01 CMP-02 | Known critical case plus recovered/still state IDs visible. Mismatch in checksum, scorer or mode rejected for gate. Missing pair marked with coverage. Targets/revisions differ only by declared axes. |
+| A08 | R-08 | T03 | GATE-01 GATE-02 CI-01 | Exact thresholds and reasons replay. PASS=0, FAIL=10, INCONCLUSIVE=20, invocation/config/internal error=30. Known fail wins over incomplete checks. Missing required baseline/data without failure ⇒ nonzero INCONCLUSIVE. Keyless CI uploads sanitized JSON and blocks nonzero. |
+| A09 | R-09 | T03 T04 T11 T12 | REP-01 REP-02 REP-03 UI-01 UI-02 UI-03 UI-04 | Human and machine reports agree on case IDs, coverage, timing and costs or unavailable. Trace deep link visible after T04. Keyless A and B UI workflows cover all 15 screen functions, actual pilot and protected interactions from UI. Inspect stale, empty, loading, error and progress states. Pareto checked separately in T11. |
+| A10 | R-10 | T04 | OBS-01 OBS-02 OBS-03 | Keyless local hierarchy correlates by IDs. Separate approved Langfuse sandbox verifies exported span/link and failure explicitly shows telemetry status while deterministic score survives. Redacted payload and bounded retries. |
+| A11 | R-11 | T05 | HTTP-01 HTTP-02 SEC-01 | Authorized permissioned target validates with same constraints as run. Controlled transport asserts refused destination/redirect paths generate no unauthorized connection. Invalid response and timeout typed. |
+| A12 | R-12 | T06 | MODEL-01 MODEL-02 | Versioned prompt/resolved model and schema provenance pinned where available. Unsupported options rejected. Mock transport normalizes usage and errors. Opt-in real contract only upon separate approval. |
+| A13 | R-13 | T07 | STAB-01 STAT-01 STAT-02 | Repeat oracle distinguishes quality-flaky/consistent/infra, and matches known binomial/paired-bootstrap effects, counts and seeded replay. Missing pair/cluster assumptions reported. |
+| A14 | R-14 | T08 T12 | JUDGE-01 JUDGE-02 HUMAN-01 | B records advisory typed rubric outputs or errors and authenticated append-only human review. P1 adds blindness/holdout/swap evidence and coverage. Agreement matches oracle and claims reflect reviewer count. |
+| A15 | R-15 | T09 | TRC-01 TRC-02 | Same attempt compared via both views. Instrumented fault maps to known stage with validated refs. Partial/conflicting trace stays unclassified. |
+| A16 | R-16 | T10 | ONLINE-01 ONLINE-02 | No ingestion outside opt-in/consent/retention. Budget cap enforced and expired content processed. Reviewed candidates alone can enter a new version draft on explicit action. |
+| A17 | R-17 | T11 | PARETO-01 AGENT-01 | Incompatible cohorts/unknown costs excluded with reason. Ties and dominance match known fixture. If agent approved, its scope is read-only. Core gate runs with agent absent. |
+| A18 | R-18 | T01–T14 | SEC-01 SEC-02 SEC-03 UAT-01 | Secrets absent from artifacts. Controls appropriate to target mode, least privilege and audit. Operator can verify workflow. Paid and protected changes remain approval-gated. |
+| A19 | R-19 | T13 | SYS-01 SYS-02 SYS-03 SYS-04 PERF-01 BENCH-01 | Clean A/B integration and full UI/CLI E2E, independently derived scorer oracles, compatible gate replay, failure injection and budget, state, security and observability verification. Record workload, latency/throughput/resources and limitations. Required P0 failures or blocked evidence halt acceptance. Real benchmark conditional on approval. |
+| A20 | R-20 | T14 | DEL-01 DEL-02 DEL-03 | Fresh setup with approved packaging, keyless demo reproduces evidence, real demo only if approved, docs/diagrams/data manifests agree with build. Benchmark/technical report and CV claims trace to verified evidence with mock/live labels. |
+| A21 | R-21 | T01 T12 T13 | PROV-01 PROV-02 PROV-03 PILOT-01 | Independent fixture oracles pass with no API key. Mock artifacts visibly labeled and no cross-suite gate leakage. B pilot has approved budget/provider/endpoint scope and recorded real evidence. EvalBench labeled only on approved frozen benchmark data and authorized real run. |
+
+DOC-01 inventory and scope. DOC-02 Markdown links and task/requirement/AC coverage. DOC-03 DAG/approval status. DOC-04 protocol, comparability and metric ownership review. DOC-05 evidence/source audit. Marks reflect actual documented checks, not future test executions. See [Task Plan](../TASK_PLAN.md).
+
+
+## Final acceptance disposition
+
+| Stage | Minimum evidence | Accountability |
+|---|---|---|
+| P0-A exit | A01–A10 applicable to A, A18 and A21 fixture subset. Clean keyless UI/CLI and separate actual Langfuse integration proof. | T04 assembles results from T01–T04. |
+| P0-B exit | A05, A09, A11, A12, A14, A18 and A21 relevant B cases, including actual approved pilot and functional dashboard for both target kinds. | T12 retains policy/target/prompt/usage/approval metadata and prior A evidence. |
+| Final system gate | A19 plus applicable A/B requirements. All required results present. Optional authorized EvalBench is separately recorded. | T13 produces the final matrix with exact expected/actual evidence and records owner acceptance. |
+| Delivery gate | A20, audited build, clean setup and reproducible keyless demo. Optional real demo and external publication separately approved. | T14 signs off docs and claims against actual evidence. |
+
+## T01 execution evidence
+
+Environment is Python 3.13.11 and an isolated real PostgreSQL 16.9 cluster. Dev migration is `0001_t01 (head)`. Fresh PostgreSQL suite returned **60 passed, 0 failed, 0 skipped, 0 not run**, with one upstream test-client deprecation warning. Acceptance remains a user decision.
+
+| Requirement and AC | Expected | Actual T01 evidence | Verification |
+|---|---|---|---|
+| R-01 / A01 · DATA-01–03 | Strict JSON/JSONL/CSV, semantic equivalence, stable digest, atomic import, immutable frozen revision | 24 import tests plus same-checksum CSV/JSON API roundtrip, numeric and metadata digest changes, stale/concurrent freeze, distinct concurrent versions, SQL mutation rejection, rollback on DB constraint and integrity mismatch rejection | PASS for T01 |
+| R-02 / A02 · EVAL-01–02 | Independent numeric/status oracle, typed failure and separate denominators | 23 evaluation tests. 18 hand-computed scenarios plus empty/missing, NFC equivalence, invalid references and macro/coverage checks. 0.5 quality pass rate, 0.5 coverage and 0.75 field macro mean confirmed on controls. | PASS for T01 |
+| R-18 / A18 · T01 subset | Authorized access, safe error diagnostics, fixture provenance, database integrity | API auth refused invalid token. Safe 422 diagnostics omitted submitted secret marker. Direct SQL update/delete/truncate failed. Test datastore has independent migration and rollback checks. | PASS for T01 subset |
+| R-21 / A21 · PROV-01 and version/suite checks | Original verification fixtures with labels separated from model claims | Fixtures and API outputs identify Engine Verification Suite. Registry records UNREVIEWED. Scoring spec is pinned and an unsupported version is rejected. Official EvalBench and real pilot are assigned to later tasks. | PASS for T01 subset |
+
+Exact tests and commands are recorded in [worklog](../../worklog.md). [Fixture provenance](../../tests/fixtures/README.md)
+
+### Pre-acceptance audit addendum
+
+The baseline was re-run on a fresh PostgreSQL database and reproduced 60/60. The expanded suite on a second clean database passed 74/74 with no skip or failure. Findings, behavior evidence and remaining limits are recorded in the [pre-acceptance audit](t01_pre_acceptance_audit.md). Acceptance requirements remain as stated above. T01 is awaiting user acceptance.
