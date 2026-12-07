@@ -5,6 +5,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.15,<2",
     "fastapi>=0.115,<1",
+    "httpx>=0.29.0",
     "jsonschema>=4.23,<5",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.10,<3",
@@ -16,6 +17,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
+    "opentelemetry-proto>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
     "pip-audit>=2.10.1",
     "pytest>=8,<10",
     "pytest-cov>=7.1.0",

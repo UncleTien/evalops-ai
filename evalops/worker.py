@@ -30,10 +30,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from evalops import budget
 from evalops.database import DatasetVersion
 from evalops.datasets import Case
+from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.evaluation import Evidence, Result, evaluate
 from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, WorkItem
 from evalops.experiments import DomainError, load_cases, missing_evaluation, render_prompt
+from evalops.instrument import Trace, oid
 from evalops.targets import RETRYABLE, Scenario, ScriptedMock, TargetRequest, TargetResponse
+from evalops.telemetry import Recorder
 
 log = logging.getLogger("evalops.worker")
 
@@ -65,8 +68,9 @@ FAULT_POINTS = ("after_claim", "before_intent", "after_intent", "after_send", "i
 
 class Worker:
     def __init__(self, session_factory: sessionmaker, *, worker_id: str | None = None,
-                 evaluator: Evaluator = evaluate, fault: FaultHook | None = None):
+                 evaluator: Evaluator = evaluate, fault: FaultHook | None = None, recorder: Recorder | None = None):
         self.sessions = session_factory
+        self.trace = Trace(recorder)
         self.worker_id = worker_id or f"worker-{os.getpid()}-{uuid4().hex[:8]}"
         self.evaluator = evaluator
         self.fault = fault or (lambda point, ctx: None)
@@ -143,6 +147,8 @@ class Worker:
                 return self._fail(claim, error.code)
             if version.checksum != manifest["dataset"]["checksum"]:
                 return self._fail(claim, "dataset_checksum_mismatch")
+        with self.sessions() as session, session.begin():
+            self.trace.claim_open(session, claim.experiment_id, claim.fence, claim.owner)
         stop_beat = threading.Event()
         beat = threading.Thread(target=self._beat, args=(claim, manifest, stop_beat), daemon=True)
         beat.start()
@@ -266,6 +272,14 @@ class Worker:
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
                 item.evaluation = self._evaluation(case, manifest, Evidence(status="MISSING"))
+                self.trace.item_open(session, claim.experiment_id, item)
+                self.trace.event(session, claim.experiment_id, "budget.blocked", item.id,
+                                 parent=oid("work_item", claim.experiment_id, item.id),
+                                 attrs={"evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
+                                        "evalops.budget.event": "BLOCKED", "evalops.budget.amount_micro": reservation},
+                                 level="WARNING", status="budget_exhausted")
+                self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+                self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="budget_blocked")
                 return "blocked"
             prompt = render_prompt(manifest["prompt"]["template"], case)
             attempt = Attempt(
@@ -277,6 +291,7 @@ class Worker:
             session.flush()
             budget.reserve(session, claim.experiment_id, attempt.id, reservation)
             item.state = "IN_FLIGHT"
+            self.trace.attempt_open(session, claim.experiment_id, item, attempt)
             return attempt.id, TargetRequest(
                 attempt_id=str(attempt.id), case_id=item.case_id, repeat_index=item.repeat_index, attempt_no=number,
                 prompt=prompt, max_input_tokens=execution["max_input_tokens"],
@@ -294,6 +309,8 @@ class Worker:
         """Proven unsent: release the reservation and make the item dispatchable again."""
         attempt.state, attempt.settled_at = "ABANDONED_UNSENT", func.now()
         budget.release(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, note)
+        self.trace.attempt_close(session, attempt.experiment_id, attempt, status="abandoned_unsent", level="WARNING",
+                                 budget_event="RELEASE", budget_amount=attempt.reserved_micro, event=f"recovery.{note}"[:40])
         session.execute(update(WorkItem).where(WorkItem.id == attempt.work_item_id, WorkItem.state == "IN_FLIGHT")
                         .values(state="PENDING", updated_at=func.now()))
 
@@ -309,7 +326,7 @@ class Worker:
         return results
 
     def _settle(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID, attempt_id: UUID,
-                response: TargetResponse) -> str:
+                response: TargetResponse, recovery: str | None = None) -> str:
         """One transaction: attempt outcome, ledger and item result. Stale workers write nothing."""
         with self.sessions() as session, session.begin():
             self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))
@@ -344,6 +361,24 @@ class Worker:
                     attempt.state, attempt.cost_provenance, attempt.cost_micro = "SETTLED", "SIMULATED", actual
                     budget.settle(session, attempt.experiment_id, attempt.id, attempt.reserved_micro, actual)
             session.flush()
+            if response.outcome == "TIMEOUT":
+                self.trace.attempt_close(session, claim.experiment_id, attempt, status="timeout", level="WARNING",
+                                         budget_event="HOLD", budget_amount=attempt.reserved_micro, event="target.timeout")
+            elif response.outcome == "ERROR":
+                self.trace.attempt_close(session, claim.experiment_id, attempt, status=response.error_class or "error",
+                                         level="ERROR", budget_event="HOLD" if attempt.cost_provenance == "UNKNOWN" else "SETTLE",
+                                         budget_amount=attempt.reserved_micro if attempt.cost_provenance == "UNKNOWN" else attempt.cost_micro,
+                                         event="target.error")
+            else:
+                held = attempt.cost_provenance == "UNKNOWN"
+                self.trace.attempt_close(session, claim.experiment_id, attempt, status="usage_unknown" if held else "ok",
+                                         level="WARNING" if held else None, budget_event="HOLD" if held else "SETTLE",
+                                         budget_amount=attempt.reserved_micro if held else attempt.cost_micro)
+            if recovery:
+                self.trace.event(session, claim.experiment_id, f"recovery.{recovery}", attempt.id,
+                                 parent=oid("attempt", claim.experiment_id, attempt.id),
+                                 attrs={"evalops.attempt_id": str(attempt.id), "evalops.recovery.action": recovery,
+                                        "evalops.job.fence": claim.fence}, level="WARNING", status=recovery)
             attempts_made = session.scalar(select(func.count()).where(
                 Attempt.work_item_id == item_id, Attempt.state != "ABANDONED_UNSENT"))
             retryable = response.outcome != "OK" and response.error_class in RETRYABLE
@@ -351,6 +386,10 @@ class Worker:
             if retryable and attempts_made < manifest["execution"]["max_attempts"]:
                 item.state = "PENDING"
                 item.updated_at = func.now()
+                self.trace.event(session, claim.experiment_id, "attempt.retry_scheduled", attempt.id,
+                                 parent=oid("work_item", claim.experiment_id, item.id),
+                                 attrs={"evalops.work_item_id": str(item.id), "evalops.attempt_no": attempt.attempt_no,
+                                        "evalops.error_class": response.error_class or "unknown"})
                 return "retry"
             evidence = (Evidence(status="OBSERVED", output=response.output) if response.outcome == "OK"
                         else Evidence(status="TARGET_ERROR"))
@@ -358,6 +397,10 @@ class Worker:
             item.final_attempt_id = attempt.id
             item.state = "SETTLED"
             item.updated_at = func.now()
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+            self.trace.item_close(session, claim.experiment_id, item,
+                                  level="WARNING" if response.outcome != "OK" else None,
+                                  status=None if response.outcome == "OK" else "target_error")
             return "done"
 
     # ---- recovery and finalization -----------------------------------------------------------------------
@@ -373,14 +416,14 @@ class Worker:
             receipt = target.lookup_receipt(str(attempt_id)) if lookup else None
             if receipt is not None:
                 # Crashed after the send. The outcome is on record: settle it exactly once.
-                self._settle(claim, manifest, cases, item_id, attempt_id, receipt)
+                self._settle(claim, manifest, cases, item_id, attempt_id, receipt, recovery="settled_from_receipt")
             elif lookup:
                 # No record at lookup time. The abandon re-checks under the attempt row lock, which the provider's
                 # receipt write also takes, so a send racing with recovery is settled instead of resent.
                 self.fault("recover_before_abandon", {"attempt_id": attempt_id, "claim": claim})
                 late = self._abandon_unsent_fenced(claim, attempt_id, "recovered_unsent")
                 if late is not None:
-                    self._settle(claim, manifest, cases, item_id, attempt_id, late)
+                    self._settle(claim, manifest, cases, item_id, attempt_id, late, recovery="settled_from_late_receipt")
             else:
                 self._mark_ambiguous(claim, manifest, cases, item_id, attempt_id)
 
@@ -414,6 +457,11 @@ class Worker:
                                    .execution_options(populate_existing=True)).scalar_one()
             item.state, item.final_attempt_id = "AMBIGUOUS", attempt.id
             item.evaluation = self._evaluation(cases[item.case_id], manifest, Evidence(status="MISSING"))
+            self.trace.attempt_close(session, claim.experiment_id, attempt, status="ambiguous_dispatch", level="ERROR",
+                                     budget_event="HOLD", budget_amount=attempt.reserved_micro,
+                                     event="recovery.marked_ambiguous")
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+            self.trace.item_close(session, claim.experiment_id, item, level="ERROR", status="ambiguous_dispatch")
 
     def finalize(self, claim: Claim, manifest: dict, cases: dict[str, Case]) -> None:
         with self.sessions() as session, session.begin():
@@ -431,6 +479,9 @@ class Worker:
                         WorkItem.experiment_id == claim.experiment_id, WorkItem.state == "PENDING").with_for_update()):
                     item.state = "CANCELLED"
                     item.evaluation = missing_evaluation(cases[item.case_id], manifest["scoring"]["metrics"])
+                    self.trace.item_open(session, claim.experiment_id, item)
+                    self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+                    self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="cancelled")
                 session.flush()
             partial = bool(counts.get("BUDGET_BLOCKED") or counts.get("AMBIGUOUS") or counts.get("PENDING"))
             if cancelling:
@@ -441,11 +492,17 @@ class Worker:
                 job.state, job.completion = "COMPLETED", "PARTIAL" if partial else "COMPLETE"
                 job.terminal_reason = "budget_exhausted" if counts.get("BUDGET_BLOCKED") else "all_items_settled"
             job.finished_at = func.now()
+            bad = job.state in ("FAILED", "INTERRUPTED")
+            self.trace.finish(session, claim.experiment_id, claim.fence, job_state=job.state, completion=job.completion,
+                              level="ERROR" if bad else "WARNING" if job.state == "CANCELLED" else "DEFAULT",
+                              status=job.terminal_reason or "done")
 
     def _fail(self, claim: Claim, reason: str) -> None:
         with self.sessions() as session, session.begin():
             job = self._lock_job(session, claim, allow=("RUNNING",))
             job.state, job.terminal_reason, job.finished_at = "FAILED", reason, func.now()
+            self.trace.finish(session, claim.experiment_id, claim.fence, job_state="FAILED", completion=None, level="ERROR",
+                              status=reason[:48])
 
 
 class _CancelRequested(Exception):

@@ -191,7 +191,8 @@ def test_passing_candidate_report_replays_and_matches_the_html_view(env, t03):
     assert replay["identical"] and replay["candidate_evidence_unchanged"] and replay["baseline_evidence_intact"]
     assert replay["recorded_verdict"] == replay["replayed_verdict"] == "PASS"
     html = env.client.get(f"/v1/gate-reports/{report['report_id']}/view").text
-    assert "Gate verdict: PASS" in html and "unavailable until T04" in html
+    assert "Gate verdict: PASS" in html and "trace (candidate)" in html and "export not configured" in html
+    assert "no Langfuse link" in html and "https://" not in html  # T04: local evidence only, never a made-up link
     for case in ("qa-a", "qa-b", "qa-c", "qa-d"):
         assert f"<td>{case}</td>" in html
     shown = re.findall(r"<td>(PASS|FAIL|INCONCLUSIVE)</td>", html)

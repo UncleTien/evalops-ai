@@ -21,6 +21,7 @@ from starlette.requests import ClientDisconnect
 from evalops import budget as ledger
 from evalops import experiments as xp
 from evalops import release as rel
+from evalops import telemetry_export
 from evalops.database import Dataset, DatasetVersion, Settings, add_version, verify_integrity
 from evalops.datasets import (
     SCORING_SPEC_VERSION,
@@ -291,6 +292,46 @@ def experiment_budget(experiment_id: UUID, session: Db) -> dict:
 def experiment_report(experiment_id: UUID, session: Db, limit: PageLimit = 100,
                       offset: Annotated[int, Query(ge=0)] = 0) -> dict:
     return xp.report(session, experiment_id, limit=limit, offset=offset)
+
+
+class TelemetryExportRequest(Contract):
+    requeue_failed: bool = False
+    confirm_read_back: bool = False
+
+
+@router.get("/experiments/{experiment_id}/telemetry")
+def experiment_telemetry(experiment_id: UUID, session: Db, limit: PageLimit = 100,
+                         offset: Annotated[int, Query(ge=0)] = 0) -> dict:
+    """Trace availability, local evidence and export status. Business state does not depend on any of it."""
+    from sqlalchemy import text
+    _experiment(session, experiment_id)
+    rows = session.execute(text(
+        "SELECT o.observation_id, o.parent_observation_id, o.kind, o.name, o.level, o.status_code, o.start_time, o.end_time, "
+        "o.attributes, e.status, e.attempts, e.error_class FROM observation o LEFT JOIN telemetry_export e USING "
+        "(experiment_id, observation_id) WHERE o.experiment_id = :e ORDER BY o.seq LIMIT :l OFFSET :o"),
+        {"e": experiment_id, "l": limit, "o": offset}).all()
+    return {**telemetry_export.summary(session, experiment_id), "limit": limit, "offset": offset, "observations": [
+        {"observation_id": r[0], "parent_observation_id": r[1], "kind": r[2], "name": r[3], "level": r[4], "status": r[5],
+         "start_time": r[6].astimezone(UTC), "end_time": r[7].astimezone(UTC) if r[7] else None, "attributes": r[8],
+         "export_status": r[9] or "NOT_EXPORTED", "export_attempts": r[10] or 0, "export_error_class": r[11]} for r in rows]}
+
+
+@router.post("/experiments/{experiment_id}/telemetry/export")
+def export_experiment_telemetry(experiment_id: UUID, body: TelemetryExportRequest, request: Request, session: Db) -> dict:
+    _experiment(session, experiment_id)
+    try:
+        config = telemetry_export.load_config()
+    except telemetry_export.ConfigError as error:
+        raise ApiError(409, error.code) from None
+    if config is None:
+        raise ApiError(409, "telemetry_not_configured")
+    sink = telemetry_export.OtlpJsonSink(config)
+    result = telemetry_export.export_pending(request.app.state.session_factory, experiment_id, sink, config,
+                                             requeue_failed=body.requeue_failed)
+    if body.confirm_read_back:
+        result["read_back"] = telemetry_export.confirm(request.app.state.session_factory, experiment_id, sink)
+    session.expire_all()
+    return {"result": result, **telemetry_export.summary(session, experiment_id)}
 
 
 @router.post("/experiments/{experiment_id}/cancel")

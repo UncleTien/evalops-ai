@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from evalops import budget
+from evalops import budget, telemetry_export
 from evalops.database import DatasetVersion
 from evalops.datasets import Contract, Key, digest
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
@@ -206,7 +206,9 @@ class IncompatibleComparison(Exception):
 def report_view(session: Session, row: GateReport) -> dict:
     approval = session.get(BaselineApproval, row.baseline_approval_id)
     current = current_approval(session, approval.scope_key)
-    return {**row.report, "report_id": str(row.id), "report_digest": row.report_digest, "persisted": True,
+    telemetry = {"candidate": telemetry_export.summary(session, row.candidate_experiment_id),
+                 "baseline": telemetry_export.summary(session, approval.experiment_id)}
+    return {**row.report, "telemetry": telemetry, "report_id": str(row.id), "report_digest": row.report_digest, "persisted": True,
             "created_at": row.created_at.isoformat(), "baseline_superseded": current.id != approval.id,
             "current_baseline_id": str(current.id)}
 

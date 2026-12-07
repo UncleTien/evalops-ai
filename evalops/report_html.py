@@ -8,6 +8,22 @@ def _cell(value) -> str:
     return "<td>" + escape("" if value is None else str(value)) + "</td>"
 
 
+def _evidence_label(candidate: dict) -> str:
+    name = candidate.get("evidence_class", "unknown")
+    return name + (": workflow evidence, not model quality" if name == "mock-simulated" else "")
+
+
+def _trace_line(info: dict | None) -> str:
+    if not info:
+        return "not reported"
+    local = info["local_evidence"]
+    export = info["export"]
+    link = info["langfuse_url"] or "no Langfuse link (not connected or not delivered)"
+    state = ", ".join(f"{k}={v}" for k, v in sorted(export["by_status"].items())) or "no export attempted"
+    return (f"trace {info['trace_id']} {info['availability']}, {local['observations']} local observations, export "
+            f"{'configured' if export['configured'] else 'not configured'} ({state}), {link}")
+
+
 def render(report: dict) -> str:
     verdict = report.get("verdict") or "REJECTED"
     rows = []
@@ -40,8 +56,8 @@ def render(report: dict) -> str:
         ("policy checksum", report.get("policy_checksum")), ("baseline approval", baseline.get("approval_id")),
         ("baseline purpose", baseline.get("purpose")), ("baseline actor", baseline.get("actor")),
         ("candidate experiment", candidate.get("experiment_id")), ("reasons", ", ".join(report.get("reasons", []))),
-        ("trace link", "unavailable until T04"), ("evidence class", candidate.get("evidence_class", "unknown")
-                           + (": workflow evidence, not model quality" if candidate.get("evidence_class") == "mock-simulated" else ""))))
+        ("trace (candidate)", _trace_line((report.get("telemetry") or {}).get("candidate"))),
+        ("trace (baseline)", _trace_line((report.get("telemetry") or {}).get("baseline"))), ("evidence class", _evidence_label(candidate))))
     return (
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>EvalOps gate report</title>"
         "<style>body{font-family:system-ui,sans-serif;margin:2rem}table{border-collapse:collapse;margin:1rem 0}"

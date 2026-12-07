@@ -9,7 +9,7 @@ from pydantic import Field, ValidationError, model_validator
 from sqlalchemy import func, insert, select, text
 from sqlalchemy.orm import Session
 
-from evalops import budget
+from evalops import budget, telemetry_export
 from evalops.database import DatasetVersion, verify_integrity
 from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, digest
 from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
@@ -224,6 +224,9 @@ def cancel_experiment(session: Session, experiment_id: UUID, cases: dict[str, Ca
         job.cancel_requested_at = func.now()
     elif job.state == "RUNNING":
         job.state, job.cancel_requested_at = "CANCEL_REQUESTED", func.now()
+        from evalops.instrument import Trace
+        Trace().event(session, experiment_id, "cancel.requested", attrs={"evalops.cancel.reason": "operator_request"},
+                      level="WARNING", status="cancel_requested")
     session.flush()
     session.refresh(job)
     return job
@@ -303,6 +306,7 @@ def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: i
         "evaluator": {"version": EVALUATOR_VERSION, "scoring_spec_version": SCORING_SPEC_VERSION,
                       "metrics": experiment.manifest["scoring"]["metrics"]},
         "job": job_view(job), "progress": progress(session, experiment_id), "budget": ledger,
+        "telemetry": telemetry_export.summary(session, experiment_id),
         "aggregates": aggregates(session, experiment),
         "cases": case_evidence(session, experiment_id, limit=limit, offset=offset), "limit": limit, "offset": offset,
     }

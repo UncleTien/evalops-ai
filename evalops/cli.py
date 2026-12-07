@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, func
 from sqlalchemy.orm import sessionmaker
 
 from evalops import release as rel
+from evalops import telemetry_export
 from evalops.database import Settings, add_version
 from evalops.datasets import DatasetImport, prepare_import
 from evalops.experiments import DomainError, ExperimentRequest, create_experiment
@@ -110,6 +111,29 @@ def cmd_experiment_run(args, sessions) -> int:
     return 0
 
 
+def cmd_telemetry_show(args, sessions) -> int:
+    with sessions() as session:
+        _emit(telemetry_export.summary(session, UUID(args.experiment)))
+    return 0
+
+
+def cmd_telemetry_export(args, sessions) -> int:
+    try:
+        config = telemetry_export.load_config()
+    except telemetry_export.ConfigError as error:
+        raise CliError(error.code) from None
+    if config is None:
+        raise CliError("telemetry_not_configured", "set EVALOPS_LANGFUSE_* after approving the environment and data policy")
+    sink = telemetry_export.OtlpJsonSink(config)
+    experiment = UUID(args.experiment)
+    result = telemetry_export.export_pending(sessions, experiment, sink, config, requeue_failed=args.requeue_failed)
+    if args.confirm:
+        result["read_back"] = telemetry_export.confirm(sessions, experiment, sink)
+    with sessions() as session:
+        _emit({"result": result, **telemetry_export.summary(session, experiment)})
+    return 30 if result["failed_terminal"] else 0
+
+
 def cmd_baseline_approve(args, sessions) -> int:
     request = rel.ApprovalRequest(
         scope_key=args.scope, experiment_id=UUID(args.experiment), actor=args.actor, reason=args.reason,
@@ -162,6 +186,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output")
     p.add_argument("--timeout", type=int, default=300)
     p.set_defaults(func=cmd_experiment_run)
+    telemetry = sub.add_parser("telemetry").add_subparsers(dest="action", required=True)
+    p = telemetry.add_parser("show")
+    p.add_argument("--experiment", required=True)
+    p.set_defaults(func=cmd_telemetry_show)
+    p = telemetry.add_parser("export")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--requeue-failed", action="store_true")
+    p.add_argument("--confirm", action="store_true", help="read the trace back and mark found spans CONFIRMED")
+    p.set_defaults(func=cmd_telemetry_export)
     baseline = sub.add_parser("baseline").add_subparsers(dest="action", required=True)
     p = baseline.add_parser("approve")
     p.add_argument("--scope", required=True)
