@@ -28,6 +28,12 @@ Cập nhật handoff và append worklog mỗi checkpoint. Đồng bộ task stat
 - Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh Private. Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
 - Sau nghiệm thu rõ ràng, ghi DONE, commit evidence, tích hợp nhánh đã duyệt vào `main`, push và so sánh remote ref. Không tự approve PR. Việc nghiệm thu không cấp quyền bắt đầu task kế tiếp.
 
+## Trình bày dự án trong README
+
+- Viết README bằng tiếng Anh, tập trung vào vấn đề người dùng, kiến trúc hiện có, cách chạy và các đóng góp kỹ thuật có bằng chứng. Định vị EvalOps AI là dự án được thiết kế và triển khai độc lập theo requirements và verification strategy riêng.
+- Giữ phân tích repository tham khảo, citations và attribution tại `docs/research/`. README có thể dẫn đến sources index trong phần tài liệu. Ghi đúng nguồn của code hoặc tài nguyên thực sự được tái sử dụng và giữ attribution theo license.
+- Phân biệt implemented, verified, in progress và planned. Gắn số liệu test/coverage với commit hoặc CI run đã xác minh và ghi rõ fixture, mock, hay real inference. Giữ GitHub links dùng được từ repo, tránh đường dẫn riêng của máy phát triển. Chỉ công bố license đã được duyệt.
+
 ## Cổng merge thủ công (manual merge gate)
 
 Branch protection chưa bật do giới hạn gói GitHub (quyết định của user, T04). Quy ước ở mức ứng dụng, không do GitHub cưỡng chế. Trước mỗi lần merge một task vào `main` phải xác minh và ghi vào worklog:
