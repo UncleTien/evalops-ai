@@ -100,3 +100,40 @@ The user accepted T03 on 2026-12-07 ICT based on the reported evidence (internal
 - All evidence is mock. `release_eligible` is always false in T03, and a `release` policy's `approved_by` is self-declared by the operator token holder because no release-policy approval flow exists yet.
 - Gate supports one repeat. Operational settings (attempts, timeout, concurrency, price table) differ without blocking and are listed as informational. Statistics beyond counts and deltas belong to T07.
 - The CI artifact leak check searches only for the token, database URL and password strings. The gitleaks action also uploads its own SARIF artifact with its default retention. Action SHAs were taken from the repositories' tag refs at the time of writing.
+
+
+## T04 execution evidence
+
+**Local**: 283 passed, 0 failed, 0 skipped, 0 not run on PostgreSQL 16.15 (74 T01, 73 T02, 84 T03, 52 T04 including two workflow policy tests). Ruff clean, `alembic check` clean, head `0004_t04`, line coverage 88% measured without a threshold (CLI subprocesses are not counted). GitHub Actions results for the final commit are in the worklog and the final report.
+
+**Environment**: keyless. No Langfuse environment, account or credential exists. Nothing was exported anywhere. The Python SDK was evaluated and not used (ADR-12).
+
+| AC | Expected | Actual | Status |
+|---|---|---|---|
+| A10 OBS-01 local hierarchy | Keyless hierarchy correlates by ids | Hand-derived oracle: 30 observations for the 6-case fixture, stable ids, correct parents, concurrency isolation, retries, timeout, evaluator error, cancellation, recovery and rollback | PASS (local sink) |
+| A10 OBS-02 telemetry failure | Deterministic score survives, status is explicit | Always-failing, partial, disabled, intermittent and DB-error recorders leave job, ledger and evaluations identical. Missing trace reported as `missing`. Outage leaves business state unchanged and export `RETRY` with an error class | PASS (local sink and stub) |
+| A10 OBS-03 redaction and bounded retries | Redacted payload, bounded retries | Allowlist, secret scan, nested drop, end-to-end scan of stored traces, schema-valid OTLP, backoff, terminal states, no cap, no duplicate sends | PASS (contract tests, stub receiver) |
+| A10 OBS-04 actual Langfuse | A separate approved Langfuse sandbox verifies exported span and link | NOT_RUN: no approved environment. Needs the user's decisions listed in [the research note](../research/langfuse_evaluation.md) | **PENDING_USER_ACTION** |
+| A09 report parity | Human and machine reports agree. Trace link visible after T04 | Experiment and gate reports and the HTML view carry trace id, local evidence and export state. A Langfuse deep link appears only after full delivery and is labelled verified or unverified | PASS for local evidence. Deep link NOT_RUN |
+| A03 telemetry failure | Recorded as a mock scenario | Covered by OBS-02 | PASS |
+| A18 | Secrets absent from artifacts, minimum permissions | No credentials in traces or CI artifacts, workflows still `contents: read`, SARIF artifact upload disabled, dependency audit covers dev tools | PASS for the T04 subset |
+
+### Known limitations (T04)
+
+- Actual Langfuse compatibility, span-to-observation mapping, the read-back shape and unit counting are unverified.
+- Export is at-least-once with deterministic ids, explicit (API or CLI), not automatic. A single global flag approves egress for any https host. The deep link is built from the current environment.
+- Traces exist only for experiments run after T04. Observation inserts run inside the worker transactions and lengthen them slightly. Evaluator span durations are not meaningful.
+- Internal review only, not an external audit.
+
+## P0-A checkpoint verification (Checkpoint A, Core Engine)
+
+Vertical slice exercised by tests and by the CI evaluation gate: frozen dataset, scripted mock target, experiment runner, budget ledger, deterministic evaluation, trace evidence, explicitly approved fixture baseline, regression, quality gate, report and CLI/CI.
+
+| Exit criterion (acceptance matrix) | Status |
+|---|---|
+| A01 to A08 and A18, A21 fixture subset | PASS in T01 to T03, re-run in the 283-test suite |
+| A09 report and trace link | PASS for local trace evidence, deep link pending |
+| A10 keyless local hierarchy | PASS |
+| A10 actual Langfuse integration proof, required separately for P0-A exit | **NOT MET** (needs the user's environment and data-policy approval) |
+
+Result: **local keyless vertical slice VERIFIED. Actual Langfuse integration NOT VERIFIED. External telemetry integration PENDING. P0-A is NOT complete. P0-B (functional AI platform) has not started.**

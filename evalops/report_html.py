@@ -18,7 +18,8 @@ def _trace_line(info: dict | None) -> str:
         return "not reported"
     local = info["local_evidence"]
     export = info["export"]
-    link = info["langfuse_url"] or "no Langfuse link (not connected or not delivered)"
+    link = ((info["langfuse_url"] + (" (verified by read-back)" if info["langfuse_url_verified"] else " (unverified: not read back)"))
+            if info["langfuse_url"] else "no Langfuse link (not connected, not fully delivered)")
     state = ", ".join(f"{k}={v}" for k, v in sorted(export["by_status"].items())) or "no export attempted"
     return (f"trace {info['trace_id']} {info['availability']}, {local['observations']} local observations, export "
             f"{'configured' if export['configured'] else 'not configured'} ({state}), {link}")

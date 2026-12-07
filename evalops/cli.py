@@ -131,7 +131,10 @@ def cmd_telemetry_export(args, sessions) -> int:
         result["read_back"] = telemetry_export.confirm(sessions, experiment, sink)
     with sessions() as session:
         _emit({"result": result, **telemetry_export.summary(session, experiment)})
-    return 30 if result["failed_terminal"] else 0
+    with sessions() as session:
+        export = telemetry_export.summary(session, experiment)["export"]
+    # exit 0 only when every closed observation was delivered. An outage is never reported as success.
+    return 0 if export["all_delivered"] else 30
 
 
 def cmd_baseline_approve(args, sessions) -> int:

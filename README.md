@@ -15,6 +15,7 @@ The verified workflow runs end to end with scripted targets and synthetic fixtur
 | Repeatable experiments | Run a scripted target against a frozen dataset with configurable repeats and a simulated budget. Inspect outputs, attempts, job state, usage, and ledger events. |
 | Baseline approval and regression | Explicitly approve a compatible completed experiment as a baseline. Compare candidates by case and investigate regressions, recoveries, and missing evidence. |
 | Release checks | Apply a versioned JSON policy, export a verdict and its evidence as JSON or HTML, and replay a stored decision. |
+| Trace evidence | Every experiment records a local trace (job claims, cases, attempts, budget and recovery events, evaluator results) in PostgreSQL. Optional export to Langfuse is built but not yet verified against a real Langfuse environment. |
 
 ## Architecture
 
@@ -121,6 +122,12 @@ With PostgreSQL running and `.env` loaded, use a fresh test database and a separ
 ```
 
 Open `gate-critical-regression.html` to see the failing rule and affected case. The harness also writes JSON reports and replay results for all three verdicts. Reported costs are simulated.
+
+### Trace evidence
+
+Each experiment has one trace stored in PostgreSQL in the same transaction as the result it describes, so a crash or rollback cannot leave evidence of work that did not commit. Identifiers derive from business ids, so concurrent cases cannot mix, retries keep their own identity and a repeated write is a no-op. A telemetry failure never changes a score, ledger entry, or job state. Traces carry metadata only (allowlisted keys, secret scan). They contain no prompts, outputs, exception messages, headers, or URLs, and scripted runs are labelled simulated rather than shown as model generations.
+
+Inspect a trace with `GET /v1/experiments/{id}/telemetry` or `python -m evalops.cli telemetry show --experiment <id>`. The experiment and gate reports include a `telemetry` block. Nothing leaves the machine by default. Exporting to Langfuse is explicit (`telemetry export`), needs your own project keys and `EVALOPS_TELEMETRY_EGRESS_APPROVED=true` for any non-loopback host, and reports `SUBMITTED` (endpoint answered 2xx) separately from `CONFIRMED` (read back). See the [Langfuse evaluation](docs/research/langfuse_evaluation.md), [telemetry design](docs/designs/task-04.md) and the status of the real integration in the [acceptance record](docs/testing/acceptance_criteria.md).
 
 ## Testing and CI
 

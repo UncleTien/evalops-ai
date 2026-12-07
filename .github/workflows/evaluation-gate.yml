@@ -55,6 +55,8 @@ jobs:
         run: uv run python scripts/ci_release_gate.py setup --out gate-evidence
       - name: Candidate that meets the gate must PASS (exit 0)
         run: uv run python scripts/ci_release_gate.py gate pass --out gate-evidence
+      - name: Keyless local telemetry smoke test (trace evidence for baseline and candidate, no export configured)
+        run: uv run python scripts/ci_release_gate.py telemetry --out gate-evidence
       - name: Candidate with a critical regression must FAIL (exit 10)
         run: uv run python scripts/ci_release_gate.py gate critical-regression --out gate-evidence --expect 10
       - name: Candidate missing required evidence must be INCONCLUSIVE (exit 20)

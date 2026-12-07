@@ -1,6 +1,6 @@
 # T04 · Theo dõi trace từ report
 
-**PROPOSED**. Pending task authorization.
+**IN_PROGRESS**. Authorized by the user on 2026-12-07 ICT for the keyless local sink and the Langfuse adapter. The Langfuse environment, credentials, data egress and any external account are NOT approved. The refinements below are the implemented behavior.
 
 - **Objective** — Trace hierarchy, export status và Langfuse drill-down.
 - **Requirement IDs** — R-03 R-09 R-10 R-18.
@@ -19,3 +19,15 @@
 ## T00.1 refinement
 
 Run the entire A workflow from a clean environment with no paid inference or API key. Run separate Langfuse export and link verification in an approved isolated environment.
+
+## T04 implementation refinements
+
+- **Local sink** — the `observation` table is the keyless sink and the local trace evidence. It is written through the caller's session in the same transaction as the business change it describes, so a rollback or crash removes both. Every write is inside a savepoint, failures are counted and swallowed, and a second layer in `instrument.py` catches instrumentation bugs. Business state stays in PostgreSQL only. Observations are append-only apart from closing an open one once.
+- **Identity** — one trace per experiment. `trace_id` and span ids are SHA-256 prefixes of business ids (`experiment`, `job` fence, `work_item`, `attempt`, per-metric evaluation, named events), so a repeated write is a no-op, retries have their own ids and two experiments cannot share an id. There is no ambient context object, parents come from business ids, which is why concurrent slots cannot mix.
+- **Hierarchy** — `experiment` → `job.claim` (one per owner/fence), `case:<id>` work item → `target.dispatch` (attempt) with `budget.*` and `target.*` and `recovery.*` events, and `evaluate:<metric>` for scored metrics (inapplicable metrics are not traced). Events for cancellation and budget blocking hang off the experiment or the work item. Mock execution is a span with `evalops.simulated=true`, never a generation, with simulated usage and cost labelled as such.
+- **Timestamps** — the worker's wall clock when each stage committed. `evalops.duration_ms.wall` is end minus start of that span and `evalops.latency_ms.simulated` is the scripted latency. A span the owner never closed is closed by the next owner or at finalization with a WARNING and a reason.
+- **Data policy** — metadata only, enforced by an allowlist of typed keys, a charset rule, a secret scan (patterns plus the live token and passwords) and rejection of nested values. Prompt and output text, exception messages, headers and URLs are never stored. Raw content capture is not implemented. It would need an explicit setting and an approved data policy.
+- **Export** — OTLP/HTTP JSON to `{base}/api/public/otel/v1/traces` with Basic auth. Only closed observations are exported, in batches, with at most one attempt per row per pass, exponential backoff from 2 seconds capped at 300, five attempts, then `FAILED_TERMINAL`. `SUBMITTED` means a 2xx answer, `CONFIRMED` means a read-back found the span, and the two are never conflated. No Langfuse link is shown unless a project id is configured and something was delivered, and the report says whether the link was verified. Export is explicit (API or CLI), never a side effect of a run.
+- **Egress guard** — no configuration means local only. A non-loopback host needs `https` and `EVALOPS_TELEMETRY_EGRESS_APPROVED=true`. URL credentials, other schemes and plain http to a non-loopback host are refused.
+- **Surfaces** — `GET /v1/experiments/{id}/telemetry`, `POST .../telemetry/export`, a `telemetry` block in the experiment report and in the gate report with the T03 HTML view, and CLI `telemetry show` and `telemetry export`. The gate verdict and its digest never depend on telemetry.
+- **Honest limits** — export is at-least-once with idempotent ids, not exactly-once. A crash between a business commit and an export leaves rows to export later. Local evidence older than T04 does not exist (reported as `missing`). The cap is 5000 observations per experiment for export rows. Actual Langfuse behavior is unverified.

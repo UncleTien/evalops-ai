@@ -148,6 +148,7 @@ class Worker:
             if version.checksum != manifest["dataset"]["checksum"]:
                 return self._fail(claim, "dataset_checksum_mismatch")
         with self.sessions() as session, session.begin():
+            self._lock_job(session, claim, allow=("RUNNING", "CANCEL_REQUESTED"))  # a stale owner must not open spans
             self.trace.claim_open(session, claim.experiment_id, claim.fence, claim.owner)
         stop_beat = threading.Event()
         beat = threading.Thread(target=self._beat, args=(claim, manifest, stop_beat), daemon=True)
@@ -494,7 +495,7 @@ class Worker:
             job.finished_at = func.now()
             bad = job.state in ("FAILED", "INTERRUPTED")
             self.trace.finish(session, claim.experiment_id, claim.fence, job_state=job.state, completion=job.completion,
-                              level="ERROR" if bad else "WARNING" if job.state == "CANCELLED" else "DEFAULT",
+                              level="ERROR" if bad else "WARNING" if job.state == "CANCELLED" or job.completion == "PARTIAL" else "DEFAULT",
                               status=job.terminal_reason or "done")
 
     def _fail(self, claim: Claim, reason: str) -> None:

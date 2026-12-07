@@ -319,6 +319,7 @@ def experiment_telemetry(experiment_id: UUID, session: Db, limit: PageLimit = 10
 @router.post("/experiments/{experiment_id}/telemetry/export")
 def export_experiment_telemetry(experiment_id: UUID, body: TelemetryExportRequest, request: Request, session: Db) -> dict:
     _experiment(session, experiment_id)
+    session.close()  # no pooled connection or open transaction while waiting on the network
     try:
         config = telemetry_export.load_config()
     except telemetry_export.ConfigError as error:
@@ -330,7 +331,6 @@ def export_experiment_telemetry(experiment_id: UUID, body: TelemetryExportReques
                                              requeue_failed=body.requeue_failed)
     if body.confirm_read_back:
         result["read_back"] = telemetry_export.confirm(request.app.state.session_factory, experiment_id, sink)
-    session.expire_all()
     return {"result": result, **telemetry_export.summary(session, experiment_id)}
 
 

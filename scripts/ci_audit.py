@@ -1,4 +1,4 @@
-"""Run pip-audit on the locked dependencies and classify the outcome honestly.
+"""Run pip-audit on all locked dependencies (runtime and dev tooling) and classify the outcome honestly.
 
 CLEAN: scanner ran and found nothing. VULNERABLE: confirmed advisories (fails). SCANNER_ERROR: no result (fails,
 and is never reported as clean)."""
@@ -10,7 +10,7 @@ from pathlib import Path
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 requirements = out / "requirements.lock.txt"
-exported = subprocess.run(["uv", "export", "--frozen", "--no-hashes", "--no-emit-project", "--no-dev"],
+exported = subprocess.run(["uv", "export", "--frozen", "--no-hashes", "--no-emit-project"],
                           capture_output=True, text=True)
 if exported.returncode:
     print("SCANNER_ERROR: could not export the lockfile")

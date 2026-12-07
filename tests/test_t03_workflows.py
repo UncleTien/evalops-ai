@@ -71,6 +71,16 @@ def test_ci_runs_every_required_check_without_skips_or_paid_services():
         assert not re.search(r"OPENROUTER|OPENAI|ANTHROPIC|API_KEY", path.read_text(), re.I)
 
 
+def test_security_workflow_has_no_long_retention_artifact_and_no_write_permission():
+    text = (WORKFLOWS[0].parent / "security.yml").read_text()
+    assert 'GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"' in text and "write" not in text.replace("write-all", "")
+
+
+def test_gate_workflow_runs_the_keyless_telemetry_smoke_test():
+    text = (WORKFLOWS[0].parent / "evaluation-gate.yml").read_text()
+    assert "ci_release_gate.py telemetry" in text and "EVALOPS_LANGFUSE" not in text and "langfuse" not in text.lower().replace("telemetry", "")
+
+
 def test_gate_workflow_uses_the_real_cli_and_distinguishes_all_verdicts():
     text = (WORKFLOWS[0].parent / "evaluation-gate.yml").read_text()
     assert "ci_release_gate.py gate pass" in text and "--expect 10" in text and "--expect 20" in text

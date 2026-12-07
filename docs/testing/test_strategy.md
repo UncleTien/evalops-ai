@@ -32,6 +32,15 @@ Every test result names suite/test ID, mode (doc, mock, local integration, remot
 T13 runs after P0-B. Verify the independent oracle for dataset validation, scorer, aggregation, denominator and missing/error states. Run full PostgreSQL integration, UI and CLI E2E, baseline/gate replay, controlled failure and security verification, clean data/migration integrity and both offline trace correlation and actual Langfuse integration. Exercise live evidence through the approved B pilot, and run EvalBench only when approved independently. Record performance setup, job mix, latency, throughput, CPU/memory and DB footprint, plus material limitations. The [final matrix](acceptance_criteria.md#final-acceptance-disposition) requires actual evidence and owner acceptance. T14 independently repeats clean setup and demo steps. P1/P2 may be validated later.
 
 
+## T04 trace and telemetry verification
+
+| Test | Assert | Tier |
+|---|---|---|
+| OBS-01 | Hierarchy, stable ids, parentage and counts against a hand-derived oracle. Retries, timeouts, evaluator errors, cancellation, recovery and rollback leave correct, non-success evidence | Local sink on PostgreSQL |
+| OBS-02 | Context isolation with 4 slots and two concurrent experiments. Telemetry failure (always, partial, disabled, intermittent, DB error) leaves business results identical | Local sink, failure injection |
+| OBS-03 | Redaction (unit and end to end), OTLP payload validated against the official protobuf schema, export status machine, backoff, terminal states, read-back, egress guard | Contract tests with httpx transports and a local HTTP stub. **Not an actual Langfuse integration.** |
+| OBS-04 | Actual Langfuse export and deep link | NOT_RUN: needs the user's approved environment and data policy |
+
 ## T03 CI and gate verification
 
 | Test | Assert | Evidence |

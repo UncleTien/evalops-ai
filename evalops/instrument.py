@@ -9,7 +9,7 @@
     └── events: cancel.requested, job.cancelled, budget.blocked
 
 The scripted mock is a span with `evalops.simulated=true`, never a generation, and it carries no model name, usage
-or cost that could be mistaken for real inference. Timestamps are the worker's wall clock when the stage committed.
+or cost that could be mistaken for real inference. Timestamps are the worker's wall clock taken while the stage's statements run, before its commit.
 `evalops.duration_ms.wall` is end minus start of that span. `evalops.latency_ms.simulated` is the scripted latency.
 Every helper swallows its own errors: instrumentation must never touch a business transaction.
 """

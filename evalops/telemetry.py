@@ -13,6 +13,7 @@ Design rules (T04):
 
 import hashlib
 import logging
+import math
 import os
 import re
 from collections.abc import Callable
@@ -39,6 +40,8 @@ ALLOWED: dict[str, type] = {
 }
 SAFE_VALUE = re.compile(r"^[A-Za-z0-9_.:@+/=\-]{0,120}$")
 SECRET_PATTERNS = [
+    re.compile(r"://"), re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"), re.compile(r"(?<![A-Za-z0-9/+])[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"),
     re.compile(r"bearer\s+\S+", re.I), re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"), re.compile(r"\b[ps]k-lf-[A-Za-z0-9\-]{6,}"),
     re.compile(r"\b[a-z][a-z0-9+.\-]*://[^\s/]*:[^\s/@]*@"), re.compile(r"(password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S+", re.I),
     re.compile(r"AKIA[0-9A-Z]{16}"), re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), re.compile(r"authorization", re.I),
@@ -62,7 +65,7 @@ def live_secrets() -> list[str]:
     match = re.search(r"://[^:/@]*:([^@]+)@", url)
     if match:
         values.append(match.group(1))
-    return [v for v in values if len(v) >= 6]
+    return [v for v in values if len(v) >= 8]
 
 
 def sanitize(attributes: dict, secrets: list[str] | None = None) -> tuple[dict, int]:
@@ -78,7 +81,7 @@ def sanitize(attributes: dict, secrets: list[str] | None = None) -> tuple[dict, 
             safe[key] = value
         elif expected is int and isinstance(value, int) and not isinstance(value, bool):
             safe[key] = value
-        elif expected is float and isinstance(value, (int, float)) and not isinstance(value, bool):
+        elif expected is float and isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
             safe[key] = float(value)
         elif expected is str and isinstance(value, str):
             leaked = any(s in value for s in secrets) or any(p.search(value) for p in SECRET_PATTERNS)
@@ -90,6 +93,17 @@ def sanitize(attributes: dict, secrets: list[str] | None = None) -> tuple[dict, 
         else:
             redactions += 1
     return safe, redactions
+
+
+def clean_text(value: str | None, limit: int, secrets: list[str] | None = None) -> str | None:
+    """Names and status messages get the same rules as attribute values, plus truncation to the column width."""
+    if value is None:
+        return None
+    secrets = live_secrets() if secrets is None else secrets
+    value = value[:limit]
+    if any(s in value for s in secrets) or any(p.search(value) for p in SECRET_PATTERNS) or not SAFE_VALUE.fullmatch(value):
+        return REDACTED
+    return value
 
 
 def now() -> datetime:
@@ -121,6 +135,7 @@ class Recorder:
              status: str | None = None) -> str:
         """Create an observation (idempotent) and return its id. Passing `end` records a closed span or an event."""
         oid = observation_id(kind, experiment_id, *key)
+        name, status = clean_text(name, 80), clean_text(status, 48)
         safe, redactions = sanitize({"evalops.experiment_id": str(experiment_id), **attrs})
         start = start or now()
 
@@ -138,6 +153,7 @@ class Recorder:
     def close(self, session: Session, *, experiment_id: UUID, oid: str, attrs: dict | None = None, level: str | None = None,
               status: str | None = None, end: datetime | None = None) -> None:
         safe, redactions = sanitize(attrs or {})
+        status = clean_text(status, 48)
 
         def work() -> None:
             session.execute(text("""

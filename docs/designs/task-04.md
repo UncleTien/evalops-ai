@@ -1,6 +1,6 @@
 # T04 · Theo dõi trace từ report
 
-**PROPOSED design** pending review. It covers Trace hierarchy, export status và Langfuse drill-down. [Requirements](../requirements/task-04.md)
+**Authorized design** for the keyless sink and the adapter. Refinements below are implemented. It covers Trace hierarchy, export status và Langfuse drill-down. [Requirements](../requirements/task-04.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,22 @@ Approve T04, ADR-02 and selected private Langfuse environment/data fields if usi
 ## T00.1 refinement
 
 Keyless uses a credentialless local sink with the same mapping and trace IDs. Require an additional Langfuse integration result for T04 acceptance. [UI design](ui_ux_design.md)
+
+## T04 implementation refinements
+
+Modules: `telemetry.py` (ids, allowlist, redaction, `Recorder`), `instrument.py` (the trace shape and the only call sites), `telemetry_models.py` and migration `0004_t04` (`observation`, `telemetry_export`), `telemetry_export.py` (config, OTLP JSON builder, sink, bounded export, read-back, status), plus worker, API, CLI and report wiring. The worker calls `self.trace.*` inside the same transactions as its business writes. Tables are written only by those calls.
+
+```mermaid
+flowchart LR
+  W[Worker transaction] -->|same transaction, savepoint| O[(observation)]
+  W --> B[(business tables)]
+  O --> X[export pass]
+  X -->|OTLP/HTTP JSON, optional| L[Langfuse]
+  X --> E[(telemetry_export)]
+  O --> R[report and gate view]
+  E --> R
+```
+
+Failure matrix: sink down, timeout, 401, 429, 5xx, partial rejection and connection errors only change `telemetry_export`. A recorder failure only changes `Recorder.failures` and leaves a gap that the report shows as `missing` or fewer observations. Worker restart: spans are closed by the new owner and recovery adds an event, never a success. Duplicate export: rows already `SUBMITTED` are skipped and ids are deterministic. Shutdown: nothing is buffered in memory, so there is nothing to flush.
+
+Trade-off: writing evidence in the business transaction gives atomicity with the outcome but adds a few inserts per attempt, accepted for a single-worker system. Alternatives (SDK, collector, in-memory queue) are in [the research note](../research/langfuse_evaluation.md).

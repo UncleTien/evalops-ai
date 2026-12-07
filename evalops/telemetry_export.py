@@ -26,8 +26,7 @@ from sqlalchemy.orm import sessionmaker
 from evalops.telemetry import sanitize, trace_id_for
 
 log = logging.getLogger("evalops.telemetry.export")
-TRANSIENT = {"timeout", "connection_error", "rate_limited", "server_error", "unavailable", "partial_rejected"}
-MAX_OBSERVATIONS_PER_EXPERIMENT = 5000
+TRANSIENT = {"timeout", "connection_error", "rate_limited", "server_error", "unavailable", "partial_rejected", "bad_response"}
 TYPES = {"evaluation": "evaluator", "event": "event"}
 
 
@@ -67,6 +66,12 @@ def load_config(env: dict | None = None) -> ExportConfig | None:
     if not (base and public and secret):
         raise ConfigError("incomplete_langfuse_configuration")
     parsed = urlparse(base)
+    try:
+        parsed.port  # noqa: B018 - raises ValueError for a malformed port
+    except ValueError:
+        raise ConfigError("invalid_langfuse_url") from None
+    if parsed.fragment or parsed.params or "\\" in base:
+        raise ConfigError("invalid_langfuse_url")
     loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
     if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username or parsed.query:
         raise ConfigError("invalid_langfuse_url")
@@ -78,7 +83,8 @@ def load_config(env: dict | None = None) -> ExportConfig | None:
 
 
 def _ns(value: datetime) -> str:
-    return str(int(value.timestamp() * 1_000_000_000))
+    delta = value - datetime(1970, 1, 1, tzinfo=UTC)  # integer arithmetic: floats lose nanosecond precision
+    return str((delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1000)
 
 
 def _attr(key: str, value) -> dict:
@@ -130,7 +136,8 @@ class OtlpJsonSink:
         token = b64encode(f"{config.public_key}:{config.secret_key}".encode()).decode()
         self._headers = {"Authorization": f"Basic {token}", "Content-Type": "application/json",
                          "x-langfuse-ingestion-version": "4"}
-        self._client = client or httpx.Client(timeout=config.timeout_s, follow_redirects=False)
+        # trust_env=False: proxy variables must never reroute credentials or data to a host that was not approved
+        self._client = client or httpx.Client(timeout=config.timeout_s, follow_redirects=False, trust_env=False)
 
     def send(self, payload: dict) -> None:
         try:
@@ -151,9 +158,15 @@ class OtlpJsonSink:
             raise SinkError("server_error")
         if status >= 300:
             raise SinkError("rejected")
-        try:
-            rejected = int((response.json().get("partialSuccess") or {}).get("rejectedSpans") or 0)
-        except (ValueError, AttributeError, TypeError):
+        if response.content.strip():
+            try:
+                body = response.json()
+                if not isinstance(body, dict):
+                    raise ValueError
+                rejected = int((body.get("partialSuccess") or {}).get("rejectedSpans") or 0)
+            except (ValueError, AttributeError, TypeError):
+                raise SinkError("bad_response") from None  # a 2xx that is not an OTLP answer is not a delivery
+        else:
             rejected = 0
         if rejected:
             raise SinkError("partial_rejected")
@@ -167,7 +180,7 @@ class OtlpJsonSink:
                 return None
             body = response.json()
             return {str(o["id"]) for o in body.get("observations", []) if isinstance(o, dict) and "id" in o}
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
             return None
 
     def trace_url(self, trace_id: str) -> str | None:
@@ -184,6 +197,20 @@ def export_pending(sessions: sessionmaker, experiment_id: UUID, sink, config: Ex
     """One bounded pass: at most one delivery attempt per eligible observation. Never raises for delivery problems."""
     now = now or _now()
     summary = {"submitted": 0, "retry": 0, "failed_terminal": 0, "batches": 0}
+    with sessions() as lock_session:
+        # One export pass per experiment at a time, so two operators cannot send the same rows or overwrite each other.
+        if not lock_session.execute(text("SELECT pg_try_advisory_lock(hashtextextended(:k, 4))"),
+                                    {"k": f"export:{experiment_id}"}).scalar():
+            return {**summary, "skipped": "export_in_progress"}
+        try:
+            _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, summary)
+        finally:
+            lock_session.execute(text("SELECT pg_advisory_unlock(hashtextextended(:k, 4))"), {"k": f"export:{experiment_id}"})
+            lock_session.commit()
+    return summary
+
+
+def _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, summary) -> None:
     with sessions() as session, session.begin():
         if requeue_failed:
             session.execute(text("UPDATE telemetry_export SET status = 'RETRY', attempts = 0, error_class = NULL, next_attempt_at = NULL, "
@@ -191,9 +218,10 @@ def export_pending(sessions: sessionmaker, experiment_id: UUID, sink, config: Ex
         session.execute(text("""
             INSERT INTO telemetry_export (experiment_id, observation_id, status, attempts)
             SELECT experiment_id, observation_id, 'PENDING', 0 FROM observation
-            WHERE experiment_id = :e AND end_time IS NOT NULL ORDER BY seq LIMIT :cap
-            ON CONFLICT DO NOTHING"""), {"e": experiment_id, "cap": MAX_OBSERVATIONS_PER_EXPERIMENT})
-    for _ in range(MAX_OBSERVATIONS_PER_EXPERIMENT // max(config.batch_size, 1) + 1):
+            WHERE experiment_id = :e AND end_time IS NOT NULL
+            ON CONFLICT DO NOTHING"""), {"e": experiment_id})  # every closed observation gets a row: nothing is silently capped
+        total = session.execute(text("SELECT count(*) FROM telemetry_export WHERE experiment_id = :e"), {"e": experiment_id}).scalar()
+    for _ in range(total // max(config.batch_size, 1) + 1):  # bounded: at most one pass over the rows
         with sessions() as session:
             rows = [dict(r._mapping) for r in session.execute(text("""
                 SELECT o.experiment_id, o.observation_id, o.trace_id, o.parent_observation_id, o.kind, o.name, o.level,
@@ -227,12 +255,11 @@ def export_pending(sessions: sessionmaker, experiment_id: UUID, sink, config: Ex
                     summary["failed_terminal"] += 1
                 session.execute(text("""
                     UPDATE telemetry_export SET status = :s, attempts = :a, error_class = :c, next_attempt_at = :n, updated_at = now()
-                    WHERE experiment_id = :e AND observation_id = :o"""),
+                    WHERE experiment_id = :e AND observation_id = :o AND status IN ('PENDING', 'RETRY')"""),
                     {"s": status, "a": attempts, "c": cls, "n": now + timedelta(seconds=delay) if delay else None,
                      "e": experiment_id, "o": row["observation_id"]})
         if error_class is not None:
             break  # one failed batch ends this pass: no hammering of an unhealthy endpoint
-    return summary
 
 
 def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink) -> dict:
@@ -269,7 +296,9 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
                                                    "AND error_class IS NOT NULL GROUP BY error_class"), {"e": experiment_id})}
     delivered = exports.get("SUBMITTED", 0) + exports.get("CONFIRMED", 0)
     url = None
-    if config and config.project_id and delivered:
+    complete = bool(total) and sum(r[2] for r in rows) == 0 and sum(exports.values()) == total and (
+        exports.get("PENDING", 0) + exports.get("RETRY", 0) + exports.get("FAILED_TERMINAL", 0) == 0)
+    if config and config.project_id and delivered and complete:  # a link to a partly delivered trace would mislead
         url = f"{config.base_url}/project/{config.project_id}/traces/{trace_id_for(experiment_id)}"
     return {
         "trace_id": trace_id_for(experiment_id),
@@ -278,8 +307,7 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
                            "redactions": int(sum(r[3] for r in rows)), "orphan_parents": sum(r[4] for r in rows)},
         "export": {"configured": config is not None, "by_status": exports, "error_classes": errors,
                    # open spans are evidence that cannot be exported yet, so they count against full delivery
-                   "all_delivered": bool(total) and sum(r[2] for r in rows) == 0 and sum(exports.values()) == total
-                   and exports.get("PENDING", 0) + exports.get("RETRY", 0) + exports.get("FAILED_TERMINAL", 0) == 0},
+                   "all_delivered": complete, "delivered_partial": bool(delivered) and not complete},
         "langfuse_url": url, "langfuse_url_verified": bool(url) and exports.get("CONFIRMED", 0) > 0,
         "note": ("local trace evidence only: no Langfuse environment is configured" if config is None else
                  "SUBMITTED means the endpoint answered 2xx, CONFIRMED means a read-back found the span"),

@@ -88,9 +88,31 @@ def gate(name: str, out: Path, expect: int | None) -> int:
     return 0
 
 
+def telemetry_smoke(out: Path) -> int:
+    """Local trace evidence must exist for the baseline and the passing candidate, with nothing exported anywhere."""
+    problems = []
+    for name in ("baseline", "pass"):
+        experiment = json.loads((out / f"{name}-experiment.json").read_text())["experiment_id"]
+        _, info = cli("telemetry", "show", "--experiment", experiment)
+        (out / f"telemetry-{name}.json").write_text(json.dumps(info, indent=2))
+        evidence = info["local_evidence"]
+        if info["availability"] != "available" or evidence["open"] or evidence["orphan_parents"] or evidence["observations"] < 20:
+            problems.append((name, "trace evidence incomplete", evidence))
+        if info["export"]["configured"] or info["export"]["by_status"] or info["langfuse_url"]:
+            problems.append((name, "export must be off in keyless CI", info["export"]))
+        print(f"telemetry {name}: {evidence['observations']} observations, trace {info['trace_id']}, export not configured")
+    for secret in (os.environ.get("EVALOPS_OPERATOR_TOKEN"), os.environ.get("EVALOPS_DATABASE_URL")):
+        if secret and any(secret in path.read_text() for path in out.glob("telemetry-*.json")):
+            problems.append(("artifact", "secret in telemetry summary"))
+    if problems:
+        print(problems)
+        return 1
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["setup", "gate"])
+    parser.add_argument("action", choices=["setup", "gate", "telemetry"])
     parser.add_argument("name", nargs="?", choices=sorted(CANDIDATES))
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--expect", type=int)
@@ -98,6 +120,8 @@ def main() -> int:
     if args.action == "setup":
         setup(args.out)
         return 0
+    if args.action == "telemetry":
+        return telemetry_smoke(args.out)
     if not args.name:
         parser.error("gate needs a candidate name")
     return gate(args.name, args.out, args.expect)

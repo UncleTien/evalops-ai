@@ -544,7 +544,7 @@ def test_a_database_error_in_telemetry_does_not_abort_the_business_transaction(e
     recorder = Recorder()
     with env.sessions() as session, session.begin():
         session.execute(text("INSERT INTO dataset (key) VALUES ('t04-business-write')"))
-        recorder.open(session, experiment_id=UUID(exp), kind="event", key=("bad",), name="n" * 200, parent=None, attrs={})
+        recorder.open(session, experiment_id=UUID(exp), kind="not-a-kind", key=("bad",), name="n", parent=None, attrs={})  # CHECK violation
         session.execute(text("INSERT INTO dataset (key) VALUES ('t04-business-write-2')"))
     assert recorder.failures == 1
     assert env.sql("SELECT count(*) FROM dataset WHERE key LIKE 't04-business-write%'")[0][0] == 2
@@ -557,3 +557,155 @@ def test_spans_left_open_are_closed_and_flagged_when_the_job_ends(env):
     env.run(exp)
     stray = next(r for r in observations(env, exp) if r["name"] == "case:stray")
     assert stray["end"] is not None and (stray["level"], stray["status"]) == ("WARNING", "unclosed_at_finalize")
+
+
+# ---- regressions for the T04 review ---------------------------------------------------------------------
+@pytest.mark.parametrize("body,expected", [("<html>captive portal</html>", "bad_response"), ("[1, 2]", "bad_response"),
+                                           ('{"partialSuccess": {"rejectedSpans": "abc"}}', "bad_response")])
+def test_a_2xx_that_is_not_an_otlp_answer_is_not_a_delivery(env, body, expected):
+    exp = run(env, metrics=["exact-match"])
+    sink = mock_sink(lambda r: httpx.Response(200, content=body.encode()))
+    result = tx.export_pending(env.sessions, UUID(exp), sink, config(), now=datetime(2030, 1, 1, tzinfo=UTC))
+    assert result["submitted"] == 0 and result["retry"] == 30
+    assert env.sql("SELECT DISTINCT error_class FROM telemetry_export WHERE experiment_id = :e", e=exp) == [(expected,)]
+    assert mock_sink(lambda r: httpx.Response(200)).send({"resourceSpans": []}) is None  # an empty 2xx body is accepted
+
+
+def test_proxy_environment_variables_cannot_reroute_telemetry(monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    monkeypatch.setenv("ALL_PROXY", "http://127.0.0.1:1")
+    with StubLangfuse() as stub:
+        sink = tx.OtlpJsonSink(config(stub.url))
+        sink.send({"resourceSpans": []})
+        assert len(stub.posts()) == 1  # went straight to the configured host, not the proxy
+
+
+def test_every_closed_observation_gets_an_export_row_and_nothing_is_capped(env):
+    exp = run(env, metrics=["exact-match"], repeats=3)  # 3 x 6 items, well beyond one batch
+    sink = mock_sink(lambda r: httpx.Response(200, json={}))
+    result = tx.export_pending(env.sessions, UUID(exp), sink, config(batch_size=10))
+    total = env.sql("SELECT count(*) FROM observation WHERE experiment_id = :e AND end_time IS NOT NULL", e=exp)[0][0]
+    assert total > 50 and result["submitted"] == total and result["batches"] == -(-total // 10)
+    assert env.sql("SELECT count(*) FROM telemetry_export WHERE experiment_id = :e", e=exp)[0][0] == total
+
+
+def test_concurrent_export_passes_do_not_send_twice_or_overwrite_each_other(env):
+    exp = run(env, metrics=["exact-match"])
+    sent = []
+    gate = threading_event()
+
+    def slow(request):
+        sent.append(request)
+        gate.wait(timeout=5)
+        return httpx.Response(200, json={})
+    first = {}
+
+    def background():
+        first["result"] = tx.export_pending(env.sessions, UUID(exp), mock_sink(slow), config())
+    import threading
+    thread = threading.Thread(target=background)
+    thread.start()
+    for _ in range(100):
+        if sent:
+            break
+        import time
+        time.sleep(0.05)
+    second = tx.export_pending(env.sessions, UUID(exp), mock_sink(slow), config())
+    assert second.get("skipped") == "export_in_progress" and second["submitted"] == 0
+    gate.set()
+    thread.join(timeout=10)
+    assert first["result"]["submitted"] == 30 and len(sent) == 1 and export_status(env, exp) == {"SUBMITTED": 30}
+    env.sql("UPDATE telemetry_export SET status = 'PENDING' WHERE experiment_id = :e", e=exp)  # simulate a stale writer below
+    env.sql("UPDATE telemetry_export SET status = 'CONFIRMED' WHERE experiment_id = :e AND observation_id = (SELECT min(observation_id) FROM observation WHERE experiment_id = :e)", e=exp)
+    assert export_status(env, exp).get("CONFIRMED") == 1
+
+
+def threading_event():
+    import threading
+    return threading.Event()
+
+
+def test_a_partly_delivered_trace_offers_no_link(env):
+    exp = run(env, metrics=["exact-match"])
+    answers = iter([httpx.Response(200, json={}), httpx.Response(500, json={})])
+    sink = mock_sink(lambda r: next(answers))
+    result = tx.export_pending(env.sessions, UUID(exp), sink, config(batch_size=10))
+    assert result["submitted"] == 10 and result["retry"] == 10
+    with env.sessions() as session:
+        info = tx.status(session, UUID(exp), config())
+    assert info["langfuse_url"] is None and info["export"]["delivered_partial"] is True and info["export"]["all_delivered"] is False
+
+
+def test_cli_exit_code_reports_an_outage_as_failure(env, monkeypatch):
+    import os
+    import subprocess
+    import sys
+    exp = run(env, metrics=["exact-match"])
+    with StubLangfuse(default=(503, {})) as stub:
+        environment = {**os.environ, "EVALOPS_DATABASE_URL": env.url, "EVALOPS_LANGFUSE_BASE_URL": stub.url,
+                       "EVALOPS_LANGFUSE_PUBLIC_KEY": "pk-lf-a", "EVALOPS_LANGFUSE_SECRET_KEY": "sk-lf-b"}
+        done = subprocess.run([sys.executable, "-m", "evalops.cli", "telemetry", "export", "--experiment", exp],
+                              env=environment, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 30 and json.loads(done.stdout)["result"]["retry"] == 30
+    with StubLangfuse() as stub:
+        environment.update(EVALOPS_LANGFUSE_BASE_URL=stub.url)
+        env.sql("UPDATE telemetry_export SET next_attempt_at = NULL WHERE experiment_id = :e", e=exp)
+        done = subprocess.run([sys.executable, "-m", "evalops.cli", "telemetry", "export", "--experiment", exp],
+                              env=environment, capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0 and json.loads(done.stdout)["export"]["all_delivered"] is True
+
+
+def test_names_and_status_messages_are_sanitized_too(env):
+    exp = run(env, metrics=["exact-match"])
+    recorder = Recorder()
+    with env.sessions() as session, session.begin():
+        oid = recorder.open(session, experiment_id=UUID(exp), kind="event", key=("n",), name="Bearer abcdefgh1234 trailing",
+                            parent=None, attrs={}, status="x" * 300)
+    row = next(r for r in observations(env, exp) if r["id"] == oid)
+    assert row["name"] == "[REDACTED]" and row["status"] == "x" * 48 and recorder.failures == 0  # redacted and truncated
+
+
+@pytest.mark.parametrize("value", ["ghp_" + "a" * 36, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkw", "https://internal.corp/secret-path",
+                                   "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "github_pat_" + "B" * 30])
+def test_more_credential_shapes_are_redacted(value):
+    assert sanitize({"evalops.case_id": value}, [])[0] == {"evalops.case_id": "[REDACTED]"}
+    assert sanitize({"evalops.case_id": "qa-city-01"}, [])[0] == {"evalops.case_id": "qa-city-01"}
+    assert sanitize({"evalops.billed_usd": float("nan")}, []) == ({}, 1) and sanitize({"evalops.billed_usd": float("inf")}, []) == ({}, 1)
+
+
+def test_url_validation_rejects_malformed_loopback_forms():
+    base = {"EVALOPS_LANGFUSE_PUBLIC_KEY": "pk-lf-x", "EVALOPS_LANGFUSE_SECRET_KEY": "sk-lf-x"}
+    for bad in ("http://127.0.0.1:abc", "http://127.0.0.1#@evil.com", "http://127.0.0.1:80\\.evil.com", "http://localhost.evil.com",
+                "http://127.0.0.1.evil.com"):
+        with pytest.raises(tx.ConfigError):
+            tx.load_config({**base, "EVALOPS_LANGFUSE_BASE_URL": bad})
+
+
+def test_nanosecond_timestamps_are_exact():
+    stamp = datetime(2030, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
+    assert tx._ns(stamp) == "1893553445123456000"
+
+
+def test_read_back_tolerates_an_unexpected_body_shape(env):
+    exp = run(env, metrics=["exact-match"])
+    tx.export_pending(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(200, json={})), config())
+    assert tx.confirm(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(200, json=[1, 2])))["read_back"] == "unavailable"
+
+
+def test_a_stale_owner_cannot_open_spans_after_takeover(env):
+    exp = env.create(env.body(CORRECT, metrics=["exact-match"]))["id"]
+    stale = Worker(env.sessions, worker_id="stale")
+    claim = stale.claim(only=UUID(exp))
+    env.expire_lease(exp)
+    env.run(exp, Worker(env.sessions, worker_id="owner"))
+    from evalops.worker import StaleWorker
+    with pytest.raises(StaleWorker):
+        stale.run_claim(claim)
+    assert all(r["end"] is not None for r in observations(env, exp)) and not by(observations(env, exp), **{"evalops.job.fence": 1})
+
+
+def test_budget_exhaustion_marks_the_root_span_as_a_warning(env):
+    exp = run(env, {"default": [{"kind": "missing_usage"}]}, cap=330)
+    root = by(observations(env, exp), kind="experiment")[0]
+    assert root["level"] == "WARNING" and root["attrs"]["evalops.job.completion"] == "PARTIAL"
