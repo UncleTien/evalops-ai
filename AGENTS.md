@@ -27,6 +27,21 @@ Cập nhật handoff và append worklog mỗi checkpoint. Đồng bộ task stat
 - Trước staging, kiểm tra workspace, danh sách file dự kiến và secret patterns. Loại env thật, keys/tokens, credential, database files/dumps/sockets, môi trường cục bộ, logs, caches, dữ liệu chưa có quyền phân phối và reference code. Soát staged paths và staged content trước commit/push. Nếu phát hiện secret trong lịch sử, dừng và báo cáo.
 - Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh Private. Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
 - Sau nghiệm thu rõ ràng, ghi DONE, commit evidence, tích hợp nhánh đã duyệt vào `main`, push và so sánh remote ref. Không tự approve PR. Việc nghiệm thu không cấp quyền bắt đầu task kế tiếp.
+
+## Cổng merge thủ công (manual merge gate)
+
+Branch protection chưa bật do giới hạn gói GitHub (quyết định của user, T04). Quy ước ở mức ứng dụng, không do GitHub cưỡng chế. Trước mỗi lần merge một task vào `main` phải xác minh và ghi vào worklog:
+
+1. User đã nghiệm thu rõ ràng task đó.
+2. Danh tính nhánh đúng (`feat/tXX-...`) và SHA mới nhất, khớp giữa local và remote.
+3. Test local bắt buộc đã chạy và pass (số pass/fail/skip).
+4. GitHub Actions thực tế (CI, Security, Evaluation gate) `success` trên đúng commit đó, kiểm bằng run id.
+5. Kết quả security scan (gitleaks, pip-audit) sạch, không có scanner error.
+6. Acceptance criteria của task đã đạt.
+7. Working tree sạch.
+8. Không còn finding Critical/Major chưa xử lý.
+
+Nếu workflow bắt buộc fail hoặc không xác minh được thì không merge. Merge bằng fast-forward khi có thể, không force-push. Sau merge, xác minh CI chạy trên `main`.
 - Báo cáo branch, SHA và message, push status, PR URL nếu có, working tree, kết quả test gần nhất và acceptance status.
 
 ## Bảo vệ thay đổi chưa commit

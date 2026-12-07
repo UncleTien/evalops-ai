@@ -81,3 +81,8 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Review** — Separate read-only agent. Two Major findings (a partial candidate or a missing case row could pass a lean policy) plus minor ones, all fixed with tests. A mutation removing the completion check was detected. Commit `429572a` re-ran green on all three workflows (231/231). Internal review, not an external audit.
 - **Cost** — USD 0 inference. No paid service. First-run Actions use was roughly 5 billable job-minutes per push.
 - **Status** — T03 WAITING_CONFIRMATION. T04 not started.
+
+## T03 · User acceptance and GitHub finalization
+
+- **Acceptance** — The user accepted T03 in the T04 message based on 231/231 local and CI tests, 87.6% coverage, PostgreSQL 16.15, executed CI, Security and Evaluation-gate workflows and no Critical or Major blockers. T03 is DONE. Internal review only. No claim of continuous delivery or deployment.
+- **Decisions** — Repository stays Private, no GitHub Pro, manual merge gate instead of enforced branch protection, default branch change to `main` authorized.

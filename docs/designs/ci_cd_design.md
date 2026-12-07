@@ -35,6 +35,9 @@ Exit codes: 0 PASS, 10 FAIL, 20 INCONCLUSIVE, 30 invalid configuration, rejected
 
 ## Branch protection (recommended, not enabled)
 
+**User decision (T04):** the repository stays Private, GitHub Pro is not purchased and the manual merge gate in AGENTS.md replaces enforced branch protection. No GitHub-enforced protection exists.
+
+
 GitHub returned 403 ("Upgrade to GitHub Pro or make this repository public") for branch protection and rulesets on this private repository, so protection could not be enabled or verified. Recommended once the plan allows: require a pull request, require the checks `Tests (PostgreSQL 16.15)`, `Secret scan (gitleaks)`, `Dependency audit (pip-audit)` and `Keyless mock release gate`, require an up-to-date branch, block force pushes and deletion, and keep the maintainer able to merge (no "include administrators" lockout for a solo project). Until then acceptance relies on the documented workflow: no merge to `main` before the user accepts.
 
 ## Delivery roadmap
