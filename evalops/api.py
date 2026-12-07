@@ -330,7 +330,7 @@ def export_experiment_telemetry(experiment_id: UUID, body: TelemetryExportReques
     result = telemetry_export.export_pending(request.app.state.session_factory, experiment_id, sink, config,
                                              requeue_failed=body.requeue_failed)
     if body.confirm_read_back:
-        result["read_back"] = telemetry_export.confirm(request.app.state.session_factory, experiment_id, sink)
+        result["read_back"] = telemetry_export.confirm(request.app.state.session_factory, experiment_id, sink, config)
     return {"result": result, **telemetry_export.summary(session, experiment_id)}
 
 

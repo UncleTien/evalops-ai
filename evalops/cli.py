@@ -126,15 +126,20 @@ def cmd_telemetry_export(args, sessions) -> int:
         raise CliError("telemetry_not_configured", "set EVALOPS_LANGFUSE_* after approving the environment and data policy")
     sink = telemetry_export.OtlpJsonSink(config)
     experiment = UUID(args.experiment)
+    if args.preflight:
+        plan = telemetry_export.preflight(sessions, experiment, config)
+        _emit(plan)
+        return 30 if plan["violations"] else 0
     result = telemetry_export.export_pending(sessions, experiment, sink, config, requeue_failed=args.requeue_failed)
     if args.confirm:
-        result["read_back"] = telemetry_export.confirm(sessions, experiment, sink)
+        result["read_back"] = telemetry_export.confirm(sessions, experiment, sink, config)
     with sessions() as session:
         _emit({"result": result, **telemetry_export.summary(session, experiment)})
     with sessions() as session:
         export = telemetry_export.summary(session, experiment)["export"]
-    # exit 0 only when every closed observation was delivered. An outage is never reported as success.
-    return 0 if export["all_delivered"] else 30
+    # exit 0 only when every closed observation was delivered (and read back when asked). An outage is never success.
+    ok = export["all_delivered"] and not result.get("refused") and (not args.confirm or export["overall"] == "CONFIRMED")
+    return 0 if ok else 30
 
 
 def cmd_baseline_approve(args, sessions) -> int:
@@ -196,7 +201,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = telemetry.add_parser("export")
     p.add_argument("--experiment", required=True)
     p.add_argument("--requeue-failed", action="store_true")
-    p.add_argument("--confirm", action="store_true", help="read the trace back and mark found spans CONFIRMED")
+    p.add_argument("--confirm", action="store_true", help="read the trace back and mark matching spans CONFIRMED")
+    p.add_argument("--preflight", action="store_true", help="show destination, counts and payload policy check, send nothing")
     p.set_defaults(func=cmd_telemetry_export)
     baseline = sub.add_parser("baseline").add_subparsers(dest="action", required=True)
     p = baseline.add_parser("approve")

@@ -13,8 +13,9 @@ changes business state.
 import json
 import logging
 import os
+import time
 from base64 import b64encode
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 from uuid import UUID
@@ -42,6 +43,17 @@ class SinkError(Exception):
         self.error_class = error_class
 
 
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+OBSERVATION_TYPES = {"experiment": "SPAN", "job": "SPAN", "work_item": "SPAN", "attempt": "SPAN", "evaluation": "EVALUATOR",
+                     "event": "EVENT"}
+
+
+def origin_of(url: str) -> str:
+    parsed = urlparse(url)
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{parsed.scheme}://{(parsed.hostname or '').lower()}{port}"
+
+
 @dataclass(frozen=True, repr=False)
 class ExportConfig:
     base_url: str
@@ -52,6 +64,13 @@ class ExportConfig:
     batch_size: int = 50
     max_attempts: int = 5
     backoff_base_s: float = 2.0
+    max_read_requests: int = 6
+    poll_interval_s: float = 3.0
+    destination: str = field(default="")  # exact approved origin, recorded with every delivered observation
+
+    def __post_init__(self) -> None:
+        if not self.destination:
+            object.__setattr__(self, "destination", origin_of(self.base_url))
 
     def __repr__(self) -> str:  # never print keys
         return f"ExportConfig(base_url={self.base_url!r}, keys=<hidden>)"
@@ -70,16 +89,29 @@ def load_config(env: dict | None = None) -> ExportConfig | None:
         parsed.port  # noqa: B018 - raises ValueError for a malformed port
     except ValueError:
         raise ConfigError("invalid_langfuse_url") from None
-    if parsed.fragment or parsed.params or "\\" in base:
-        raise ConfigError("invalid_langfuse_url")
-    loopback = parsed.hostname in ("127.0.0.1", "localhost", "::1")
-    if parsed.scheme not in ("https", "http") or not parsed.hostname or parsed.username or parsed.query:
-        raise ConfigError("invalid_langfuse_url")
+    host = parsed.hostname or ""
+    if (parsed.fragment or parsed.params or parsed.query or parsed.username is not None or parsed.password is not None
+            or "\\" in base or parsed.path not in ("", "/") or host.endswith(".") or base != base.strip()
+            or parsed.scheme not in ("https", "http") or not host or any(c in base for c in " \t\r\n@")):
+        raise ConfigError("invalid_langfuse_url")  # no userinfo, path, query, fragment or odd characters: origin only
+    loopback = host in LOOPBACK
     if parsed.scheme == "http" and not loopback:
         raise ConfigError("insecure_transport_refused")
-    if not loopback and env.get("EVALOPS_TELEMETRY_EGRESS_APPROVED", "").lower() != "true":
-        raise ConfigError("egress_not_approved")  # data leaves this machine only after the user approves the policy
-    return ExportConfig(base.rstrip("/"), public, secret, env.get("EVALOPS_LANGFUSE_PROJECT_ID") or None)
+    origin = origin_of(base)
+    project = env.get("EVALOPS_LANGFUSE_PROJECT_ID") or None
+    if not loopback:
+        # A global on/off flag is not authorization. The user names the exact origin that may receive data.
+        approved = env.get("EVALOPS_TELEMETRY_APPROVED_DESTINATION", "").strip()
+        if not approved or approved != origin:
+            raise ConfigError("destination_not_approved")
+        if not project:
+            raise ConfigError("project_id_required")  # provenance and links need the project the data goes to
+    try:  # bounded read-back polling: 1 to 10 requests, 0 to 30 seconds apart
+        polls = min(max(int(env.get("EVALOPS_TELEMETRY_READBACK_REQUESTS", "6")), 1), 10)
+        interval = min(max(float(env.get("EVALOPS_TELEMETRY_READBACK_INTERVAL_S", "3")), 0.0), 30.0)
+    except ValueError:
+        raise ConfigError("invalid_readback_limits") from None
+    return ExportConfig(origin, public, secret, project, max_read_requests=polls, poll_interval_s=interval)
 
 
 def _ns(value: datetime) -> str:
@@ -138,8 +170,16 @@ class OtlpJsonSink:
                          "x-langfuse-ingestion-version": "4"}
         # trust_env=False: proxy variables must never reroute credentials or data to a host that was not approved
         self._client = client or httpx.Client(timeout=config.timeout_s, follow_redirects=False, trust_env=False)
+        self.read_requests = 0
+        self.write_requests = 0
+
+    def _guard(self) -> None:
+        if origin_of(self.config.base_url) != self.config.destination:
+            raise SinkError("destination_mismatch")  # credentials never go anywhere but the approved origin
 
     def send(self, payload: dict) -> None:
+        self._guard()
+        self.write_requests += 1
         try:
             response = self._client.post(self.config.base_url + "/api/public/otel/v1/traces", headers=self._headers,
                                          content=json.dumps(payload), timeout=self.config.timeout_s)
@@ -171,21 +211,36 @@ class OtlpJsonSink:
         if rejected:
             raise SinkError("partial_rejected")
 
-    def trace_exists(self, trace_id: str) -> set[str] | None:
-        """Read-back. Returns the observation ids Langfuse reports, or None when it cannot say."""
+    def observations(self, trace_id: str, start: datetime, end: datetime, max_pages: int = 3) -> list[dict] | None:
+        """Read the trace back with the Observations API v2 (the legacy trace read API is deprecated). Bounded by time
+        range, page size and page count. None means the read failed, never that the trace is empty."""
         try:
-            response = self._client.get(f"{self.config.base_url}/api/public/traces/{trace_id}", headers=self._headers,
-                                        timeout=self.config.timeout_s)
-            if response.status_code != 200:
-                return None
-            body = response.json()
-            return {str(o["id"]) for o in body.get("observations", []) if isinstance(o, dict) and "id" in o}
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            self._guard()
+        except SinkError:
             return None
+        found, cursor, window = [], None, (start - timedelta(minutes=2), end + timedelta(minutes=2))
+        for _ in range(max_pages):
+            params = {"traceId": trace_id, "fields": "core,basic,metadata", "limit": "200",
+                      "fromStartTime": window[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "toStartTime": window[1].strftime("%Y-%m-%dT%H:%M:%SZ")}
+            if cursor:
+                params["cursor"] = cursor
+            try:
+                response = self._client.get(self.config.base_url + "/api/public/v2/observations", params=params,
+                                            headers={"Authorization": self._headers["Authorization"]}, timeout=self.config.timeout_s)
+                self.read_requests += 1
+                if response.status_code != 200:
+                    return None
+                body = response.json()
+                if not isinstance(body["data"], list):
+                    return None
+                found += [o for o in body["data"] if isinstance(o, dict)]
+                cursor = (body.get("meta") or {}).get("cursor")
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+                return None
+            if not cursor:
+                return found
+        return found
 
-    def trace_url(self, trace_id: str) -> str | None:
-        return (f"{self.config.base_url}/project/{self.config.project_id}/traces/{trace_id}"
-                if self.config.project_id else None)
 
 
 def _now() -> datetime:
@@ -232,6 +287,10 @@ def _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, s
                 ORDER BY o.seq LIMIT :n"""), {"e": experiment_id, "now": now, "n": config.batch_size})]
         if not rows:
             break
+        violations = payload_violations(sessions, experiment_id, build_payload(rows))
+        if violations:
+            summary["refused"] = violations  # the outgoing payload failed the data policy: nothing is sent
+            return
         summary["batches"] += 1
         error_class = None
         try:
@@ -254,25 +313,132 @@ def _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, s
                     status, delay, cls = "FAILED_TERMINAL", None, error_class
                     summary["failed_terminal"] += 1
                 session.execute(text("""
-                    UPDATE telemetry_export SET status = :s, attempts = :a, error_class = :c, next_attempt_at = :n, updated_at = now()
+                    UPDATE telemetry_export SET status = :s, attempts = :a, error_class = :c, next_attempt_at = :n, updated_at = now(),
+                        destination = CASE WHEN :ok THEN :d ELSE destination END,
+                        project_id = CASE WHEN :ok THEN :p ELSE project_id END,
+                        trace_id = CASE WHEN :ok THEN :t ELSE trace_id END,
+                        submitted_at = CASE WHEN :ok THEN :now ELSE submitted_at END
                     WHERE experiment_id = :e AND observation_id = :o AND status IN ('PENDING', 'RETRY')"""),
                     {"s": status, "a": attempts, "c": cls, "n": now + timedelta(seconds=delay) if delay else None,
-                     "e": experiment_id, "o": row["observation_id"]})
+                     "e": experiment_id, "o": row["observation_id"], "d": config.destination, "p": config.project_id,
+                     "t": trace_id_for(experiment_id), "now": now, "ok": status == "SUBMITTED"})
         if error_class is not None:
             break  # one failed batch ends this pass: no hammering of an unhealthy endpoint
 
 
-def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink) -> dict:
-    """Read the trace back. Only spans Langfuse reports become CONFIRMED."""
-    seen = sink.trace_exists(trace_id_for(experiment_id))
-    if seen is None:
-        return {"confirmed": 0, "read_back": "unavailable"}
+def _forbidden_texts(session, experiment_id: UUID) -> list[str]:
+    """Content that must never appear in an outgoing payload: dataset inputs, answers and target outputs."""
+    texts = set()
+    manifest = session.execute(text("SELECT manifest FROM experiment WHERE id = :e"), {"e": experiment_id}).scalar()
+    version = session.execute(text("SELECT d.manifest FROM dataset_version d JOIN experiment e ON e.dataset_version_id = d.id "
+                                   "WHERE e.id = :e"), {"e": experiment_id}).scalar()
+    texts.add(manifest["prompt"]["template"])
+    for case in version["cases"]:
+        texts.add(case["input"])
+        expected = case["expected"]
+        texts.update(expected.get("answers", []))
+        if "value" in expected:
+            texts.add(json.dumps(expected["value"]))
+            texts.update(str(v) for v in expected["value"].values() if isinstance(v, str))
+    texts.update(o for (o,) in session.execute(text("SELECT output FROM attempt WHERE experiment_id = :e AND output IS NOT NULL"),
+                                               {"e": experiment_id}))
+    return [t for t in texts if t and len(t.strip()) >= 4]
+
+
+def payload_violations(sessions: sessionmaker, experiment_id: UUID, payload: dict) -> list[str]:
+    """Scan the serialized payload before it leaves: secrets, credential shapes, URLs and any dataset or output text."""
+    from evalops.telemetry import SECRET_PATTERNS, live_secrets
+    body = json.dumps(payload, ensure_ascii=False)
+    problems = []
+    if any(secret in body for secret in live_secrets()):
+        problems.append("live_secret_in_payload")
+    if any(p.search(body) for p in SECRET_PATTERNS if p.pattern != r"authorization"):
+        problems.append("credential_pattern_in_payload")
+    with sessions() as session:
+        forbidden = _forbidden_texts(session, experiment_id)
+    lowered = body.lower()
+    if any(t.lower() in lowered for t in forbidden):
+        problems.append("dataset_or_output_text_in_payload")
+    return problems
+
+
+def preflight(sessions: sessionmaker, experiment_id: UUID, config: ExportConfig) -> dict:
+    """Dry run: what would be sent, to where, and whether the payload passes the data policy. Sends nothing."""
+    with sessions() as session:
+        rows = [dict(r._mapping) for r in session.execute(text("""
+            SELECT experiment_id, observation_id, trace_id, parent_observation_id, kind, name, level, status_code, start_time,
+                   end_time, attributes FROM observation WHERE experiment_id = :e AND end_time IS NOT NULL ORDER BY seq"""),
+                                                          {"e": experiment_id})]
+    payload = build_payload(rows)
+    return {"destination": config.destination, "project_id": config.project_id, "trace_id": trace_id_for(experiment_id),
+            "observations": len(rows), "payload_bytes": len(json.dumps(payload)), "post_requests": -(-len(rows) // config.batch_size),
+            "violations": payload_violations(sessions, experiment_id, payload)}
+
+
+def _remote_matches(local: dict, remote: dict, experiment_id: UUID, config: ExportConfig, trace_id: str) -> str | None:
+    """None when the remote observation agrees with the local evidence, otherwise a short reason code."""
+    if remote.get("traceId") not in (None, trace_id):
+        return "trace_mismatch"
+    if remote.get("projectId") not in (None, config.project_id):
+        return "project_mismatch"
+    if str(remote.get("type", "")).upper() != OBSERVATION_TYPES[local["kind"]]:
+        return "type_mismatch"
+    if remote.get("name") != local["name"]:
+        return "name_mismatch"
+    if (remote.get("parentObservationId") or None) != local["parent_observation_id"]:
+        return "parent_mismatch"
+    if str(remote.get("level", local["level"])).upper() != local["level"]:
+        return "level_mismatch"
+    metadata = remote.get("metadata")
+    if isinstance(metadata, dict) and metadata.get("experiment_id") not in (None, str(experiment_id)):
+        return "metadata_mismatch"
+    return None
+
+
+def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink, config: ExportConfig, *, sleep=time.sleep) -> dict:
+    """Read the trace back (bounded polling) and compare it with the local evidence. A 2xx on export proves nothing about
+    storage. Only a remote observation that matches id, project, type, name, parent and level becomes CONFIRMED."""
+    trace_id = trace_id_for(experiment_id)
+    with sessions() as session:
+        locals_ = {r["observation_id"]: dict(r) for r in (x._mapping for x in session.execute(text(
+            "SELECT o.observation_id, o.kind, o.name, o.level, o.parent_observation_id, o.start_time, o.end_time "
+            "FROM telemetry_export e JOIN observation o USING (experiment_id, observation_id) WHERE e.experiment_id = :e "
+            "AND e.status IN ('SUBMITTED', 'CONFIRMED', 'MISMATCH') AND e.destination = :d"), {"e": experiment_id, "d": config.destination}))}
+    if not locals_:
+        return {"read_back": "nothing_to_confirm", "expected": 0, "confirmed": 0, "missing": 0, "mismatched": {}, "polls": 0,
+                "requests": 0}
+    start = min(r["start_time"] for r in locals_.values())
+    end = max(r["end_time"] for r in locals_.values())
+    remote, polls, before = {}, 0, sink.read_requests
+    for polls in range(1, max(config.max_read_requests, 1) + 1):  # bounded: ingestion is asynchronous, not infinite
+        got = sink.observations(trace_id, start, end)
+        if got is None:
+            if polls >= 1 and not remote:
+                return {"read_back": "unavailable", "expected": len(locals_), "confirmed": 0, "missing": len(locals_),
+                        "mismatched": {}, "polls": polls, "requests": sink.read_requests - before}
+            break
+        remote = {str(o["id"]): o for o in got if "id" in o}
+        if set(locals_) <= set(remote) or sink.read_requests - before >= config.max_read_requests:
+            break
+        if polls < config.max_read_requests:
+            sleep(config.poll_interval_s)
+    confirmed, mismatched = [], {}
+    for oid, local in locals_.items():
+        if oid in remote:
+            reason = _remote_matches(local, remote[oid], experiment_id, config, trace_id)
+            (mismatched.__setitem__(oid, reason) if reason else confirmed.append(oid))
     with sessions() as session, session.begin():
-        result = session.execute(text("""
-            UPDATE telemetry_export SET status = 'CONFIRMED', updated_at = now()
-            WHERE experiment_id = :e AND status = 'SUBMITTED' AND observation_id = ANY(:ids)"""),
-            {"e": experiment_id, "ids": sorted(seen)})
-        return {"confirmed": result.rowcount, "read_back": "ok"}
+        if confirmed:
+            session.execute(text("UPDATE telemetry_export SET status = 'CONFIRMED', confirmed_at = now(), readback_detail = NULL, "
+                                 "updated_at = now() WHERE experiment_id = :e AND observation_id = ANY(:ids)"),
+                            {"e": experiment_id, "ids": confirmed})
+        for oid, reason in mismatched.items():
+            session.execute(text("UPDATE telemetry_export SET status = 'MISMATCH', readback_detail = :r, updated_at = now() "
+                                 "WHERE experiment_id = :e AND observation_id = :o"), {"e": experiment_id, "o": oid, "r": reason})
+    missing = len(locals_) - len(confirmed) - len(mismatched)
+    return {"read_back": "ok", "expected": len(locals_), "found_remote": len(set(locals_) & set(remote)), "confirmed": len(confirmed),
+            "missing": missing, "mismatched": dict(sorted({r: list(mismatched.values()).count(r) for r in set(mismatched.values())}.items())),
+            "polls": polls, "requests": sink.read_requests - before, "extra_remote": len(set(remote) - set(locals_))}
 
 
 def summary(session, experiment_id: UUID) -> dict:
@@ -295,20 +461,39 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
     errors = {c: n for c, n in session.execute(text("SELECT error_class, count(*) FROM telemetry_export WHERE experiment_id = :e "
                                                    "AND error_class IS NOT NULL GROUP BY error_class"), {"e": experiment_id})}
     delivered = exports.get("SUBMITTED", 0) + exports.get("CONFIRMED", 0)
+    destinations = [{"destination": d, "project_id": p, "observations": n} for d, p, n in session.execute(text(
+        "SELECT destination, project_id, count(*) FROM telemetry_export WHERE experiment_id = :e AND destination IS NOT NULL "
+        "GROUP BY destination, project_id ORDER BY 3 DESC"), {"e": experiment_id})]
+    closed = total - sum(r[2] for r in rows)
+    complete = bool(total) and closed == total and sum(exports.values()) == total and (
+        exports.get("PENDING", 0) + exports.get("RETRY", 0) + exports.get("FAILED_TERMINAL", 0) + exports.get("MISMATCH", 0) == 0)
+    if exports.get("MISMATCH"):
+        overall = "MISMATCH"
+    elif complete and exports.get("CONFIRMED", 0) == total:
+        overall = "CONFIRMED"
+    elif complete and exports.get("CONFIRMED", 0) == 0:
+        overall = "SUBMITTED"
+    elif delivered:
+        overall = "PARTIAL"
+    elif exports.get("FAILED_TERMINAL", 0):
+        overall = "FAILED"
+    else:
+        overall = "NOT_EXPORTED"
     url = None
-    complete = bool(total) and sum(r[2] for r in rows) == 0 and sum(exports.values()) == total and (
-        exports.get("PENDING", 0) + exports.get("RETRY", 0) + exports.get("FAILED_TERMINAL", 0) == 0)
-    if config and config.project_id and delivered and complete:  # a link to a partly delivered trace would mislead
-        url = f"{config.base_url}/project/{config.project_id}/traces/{trace_id_for(experiment_id)}"
+    # The link comes from where the data was actually delivered (stored per observation), never from today's configuration.
+    if complete and len(destinations) == 1 and destinations[0]["project_id"]:
+        url = f"{destinations[0]['destination']}/project/{destinations[0]['project_id']}/traces/{trace_id_for(experiment_id)}"
     return {
         "trace_id": trace_id_for(experiment_id),
         "availability": "available" if total else "missing",
         "local_evidence": {"observations": total, "open": sum(r[2] for r in rows), "by_kind": {r[0]: r[1] for r in rows},
                            "redactions": int(sum(r[3] for r in rows)), "orphan_parents": sum(r[4] for r in rows)},
-        "export": {"configured": config is not None, "by_status": exports, "error_classes": errors,
+        "export": {"configured": config is not None, "overall": overall, "by_status": exports, "error_classes": errors,
+                   "destinations": destinations,
+                   "destination_matches_config": bool(config) and all(d["destination"] == config.destination for d in destinations),
                    # open spans are evidence that cannot be exported yet, so they count against full delivery
                    "all_delivered": complete, "delivered_partial": bool(delivered) and not complete},
-        "langfuse_url": url, "langfuse_url_verified": bool(url) and exports.get("CONFIRMED", 0) > 0,
+        "langfuse_url": url, "langfuse_url_verified": bool(url) and overall == "CONFIRMED",
         "note": ("local trace evidence only: no Langfuse environment is configured" if config is None else
                  "SUBMITTED means the endpoint answered 2xx, CONFIRMED means a read-back found the span"),
     }

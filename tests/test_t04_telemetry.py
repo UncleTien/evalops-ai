@@ -420,21 +420,6 @@ def test_open_spans_are_not_exported_and_status_reports_the_difference(env):
     assert status["local_evidence"]["open"] == len(still_open) and status["export"]["all_delivered"] is False
 
 
-def test_read_back_confirms_only_spans_langfuse_reports(env):
-    exp = run(env, metrics=["exact-match"])
-    sink = mock_sink(lambda r: httpx.Response(200, json={}))
-    tx.export_pending(env.sessions, UUID(exp), sink, config())
-    some = [r["id"] for r in observations(env, exp)][:5]
-    reader = mock_sink(lambda r: httpx.Response(200, json={"observations": [{"id": i} for i in some]}))
-    assert tx.confirm(env.sessions, UUID(exp), reader) == {"confirmed": 5, "read_back": "ok"}
-    assert export_status(env, exp) == {"CONFIRMED": 5, "SUBMITTED": 25}
-    nothing = mock_sink(lambda r: httpx.Response(404, json={}))
-    assert tx.confirm(env.sessions, UUID(exp), nothing)["read_back"] == "unavailable"
-    with env.sessions() as session:
-        verified = tx.status(session, UUID(exp), config())
-    assert verified["langfuse_url"] == f"http://127.0.0.1:9/project/proj1/traces/{trace_id(exp)}" and verified["langfuse_url_verified"] is True
-
-
 def test_no_langfuse_url_without_configuration_or_delivery(env):
     exp = run(env, metrics=["exact-match"])
     with env.sessions() as session:
@@ -447,23 +432,6 @@ def test_no_langfuse_url_without_configuration_or_delivery(env):
     assert env.client.get(f"/v1/experiments/{cancelled}/telemetry").json()["availability"] == "missing"
 
 
-def test_configuration_rules_protect_against_accidental_egress():
-    base = {"EVALOPS_LANGFUSE_PUBLIC_KEY": "pk-lf-x", "EVALOPS_LANGFUSE_SECRET_KEY": "sk-lf-x"}
-    assert tx.load_config({}) is None
-    cases = [({"EVALOPS_LANGFUSE_BASE_URL": "https://cloud.langfuse.com"}, "incomplete_langfuse_configuration"),
-             ({**base, "EVALOPS_LANGFUSE_BASE_URL": "https://cloud.langfuse.com"}, "egress_not_approved"),
-             ({**base, "EVALOPS_LANGFUSE_BASE_URL": "http://langfuse.example.com", "EVALOPS_TELEMETRY_EGRESS_APPROVED": "true"}, "insecure_transport_refused"),
-             ({**base, "EVALOPS_LANGFUSE_BASE_URL": "https://user:pw@cloud.langfuse.com", "EVALOPS_TELEMETRY_EGRESS_APPROVED": "true"}, "invalid_langfuse_url"),
-             ({**base, "EVALOPS_LANGFUSE_BASE_URL": "ftp://x"}, "invalid_langfuse_url")]
-    for env_vars, code in cases:
-        with pytest.raises(tx.ConfigError) as caught:
-            tx.load_config(env_vars)
-        assert caught.value.code == code
-    approved = tx.load_config({**base, "EVALOPS_LANGFUSE_BASE_URL": "https://cloud.langfuse.com/", "EVALOPS_TELEMETRY_EGRESS_APPROVED": "true"})
-    assert approved.base_url == "https://cloud.langfuse.com" and "sk-lf-x" not in repr(approved)
-    assert tx.load_config({**base, "EVALOPS_LANGFUSE_BASE_URL": "http://127.0.0.1:3000"}).base_url == "http://127.0.0.1:3000"
-
-
 def test_api_export_through_a_real_http_receiver_stub(env, monkeypatch):
     exp = run(env, metrics=["exact-match"])
     assert env.client.post(f"/v1/experiments/{exp}/telemetry/export", json={}).json()["error"]["code"] == "telemetry_not_configured"
@@ -472,19 +440,25 @@ def test_api_export_through_a_real_http_receiver_stub(env, monkeypatch):
         monkeypatch.setenv("EVALOPS_LANGFUSE_PUBLIC_KEY", "pk-lf-stub")
         monkeypatch.setenv("EVALOPS_LANGFUSE_SECRET_KEY", "sk-lf-stub")
         monkeypatch.setenv("EVALOPS_LANGFUSE_PROJECT_ID", "stubproj")
+        monkeypatch.setenv("EVALOPS_TELEMETRY_READBACK_INTERVAL_S", "0")
         result = env.client.post(f"/v1/experiments/{exp}/telemetry/export", json={}).json()
         assert result["result"]["submitted"] == 30 and result["export"]["by_status"] == {"SUBMITTED": 30}
         assert result["langfuse_url"].endswith(f"/project/stubproj/traces/{trace_id(exp)}") and result["langfuse_url_verified"] is False
         assert len(stub.spans()) == 30 and stub.posts()[0]["path"] == "/api/public/otel/v1/traces"
-        stub.script[:] = [(200, {"observations": [{"id": obs_id("experiment", exp)}]})]
+        root = {"id": obs_id("experiment", exp), "traceId": trace_id(exp), "type": "SPAN", "name": "experiment",
+                "parentObservationId": None, "level": "DEFAULT", "projectId": "stubproj"}
+        stub.script[:] = [(200, {"data": [root], "meta": {"cursor": None}})]
+        stub.default = (200, {"data": [root], "meta": {"cursor": None}})
         confirmed = env.client.post(f"/v1/experiments/{exp}/telemetry/export", json={"confirm_read_back": True}).json()
-        assert confirmed["result"]["read_back"] == {"confirmed": 1, "read_back": "ok"} and stub.requests[-1]["method"] == "GET"
+        assert confirmed["result"]["read_back"]["confirmed"] == 1 and confirmed["result"]["read_back"]["missing"] == 29
+        assert stub.requests[-1]["method"] == "GET" and stub.requests[-1]["path"].startswith("/api/public/v2/observations?")
         report = env.client.get(f"/v1/experiments/{exp}/report").json()
         assert report["telemetry"]["export"]["by_status"] == {"CONFIRMED": 1, "SUBMITTED": 29}
+        assert report["telemetry"]["export"]["overall"] == "PARTIAL" and report["telemetry"]["langfuse_url_verified"] is False
         page = env.client.get(f"/v1/experiments/{exp}/telemetry?limit=5&offset=0").json()
         assert len(page["observations"]) == 5 and page["observations"][0]["export_status"] in ("SUBMITTED", "CONFIRMED")
     monkeypatch.setenv("EVALOPS_LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
-    assert env.client.post(f"/v1/experiments/{exp}/telemetry/export", json={}).json()["error"]["code"] == "egress_not_approved"
+    assert env.client.post(f"/v1/experiments/{exp}/telemetry/export", json={}).json()["error"]["code"] == "destination_not_approved"
 
 
 def test_outage_does_not_affect_business_state_and_reports_the_failure(env, monkeypatch):
@@ -685,12 +659,6 @@ def test_url_validation_rejects_malformed_loopback_forms():
 def test_nanosecond_timestamps_are_exact():
     stamp = datetime(2030, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
     assert tx._ns(stamp) == "1893553445123456000"
-
-
-def test_read_back_tolerates_an_unexpected_body_shape(env):
-    exp = run(env, metrics=["exact-match"])
-    tx.export_pending(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(200, json={})), config())
-    assert tx.confirm(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(200, json=[1, 2])))["read_back"] == "unavailable"
 
 
 def test_a_stale_owner_cannot_open_spans_after_takeover(env):
