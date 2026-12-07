@@ -1,112 +1,150 @@
 # EvalOps AI
 
-**Unified LLM Evaluation, Observability & Release Reliability Platform**
+**Reproducible LLM evaluation and release checks**
 
-EvalOps AI là dự án portfolio AI Engineering về câu hỏi phát hành cụ thể: candidate có giữ được chất lượng baseline trên cùng benchmark và trong giới hạn lỗi, latency, cost đã chấp nhận? Nền tảng dự kiến đánh giá trực tiếp LLM và ứng dụng AI, liên kết case lỗi với evidence, đồng thời xuất verdict có thể chạy lại trong CI.
+EvalOps AI is an independently designed and implemented AI engineering project for deciding whether a candidate AI system is ready to replace an approved baseline. It ties each release decision to a frozen dataset, versioned metrics, case-level results, and a versioned policy so reviewers can see exactly what changed and reproduce the verdict.
 
-**Trạng thái ngày 2026-12-07:** T00, T01 và T02 DONE (user acceptance). T03 (baseline registry, regression engine, quality gate, CI/CD) WAITING_CONFIRMATION. Official EvalBench, target thật và Langfuse thuộc các checkpoint sau.
+The verified workflow runs end to end with scripted targets and synthetic fixtures. It exercises the evaluation and release machinery without model credentials or inference spend. Observability and live target integrations are tracked in the [roadmap](#roadmap).
 
-![CI](https://github.com/UncleTien/evalops-ai/actions/workflows/ci.yml/badge.svg) ![Security](https://github.com/UncleTien/evalops-ai/actions/workflows/security.yml/badge.svg) ![Evaluation gate](https://github.com/UncleTien/evalops-ai/actions/workflows/evaluation-gate.yml/badge.svg)
+## What it does
 
-Badge lấy trạng thái thật từ GitHub Actions. Repository Private nên badge chỉ hiển thị khi đã đăng nhập GitHub.
+| Capability | What you can do today |
+|---|---|
+| Versioned datasets | Preview and import JSON, JSONL, or CSV. Freeze a dataset after checking its canonical SHA-256 checksum. PostgreSQL guards protect frozen snapshots from ordinary writes. |
+| Deterministic scoring | Score QA with exact and normalized match. Score structured extraction with JSON Schema validity and field accuracy. Inspect per-case outcomes, coverage, and aggregate scores. |
+| Repeatable experiments | Run a scripted target against a frozen dataset with configurable repeats and a simulated budget. Inspect outputs, attempts, job state, usage, and ledger events. |
+| Baseline approval and regression | Explicitly approve a compatible completed experiment as a baseline. Compare candidates by case and investigate regressions, recoveries, and missing evidence. |
+| Release checks | Apply a versioned JSON policy, export a verdict and its evidence as JSON or HTML, and replay a stored decision. |
 
-## Thiết kế đề xuất
+## Architecture
 
-P0-A Core Engine chạy keyless từ dataset đã freeze đến mock evaluation, trace correlation, baseline có duyệt, gate và report. P0-B Functional AI Platform cần direct LLM qua một provider đã duyệt, controlled HTTP, prompt snapshots, basic Judge/Human Review, web workspace và real pilot đã duyệt ngân sách. P1 bổ sung repeats, paired statistics, advanced calibration và trace-aware RAG. P2 dành cho online feedback, Pareto và trợ lý read-only tùy chọn. Final audit và portfolio delivery theo sau P0-B, độc lập với P1/P2.
+```mermaid
+flowchart LR
+    Operator["Operator or CI"] --> Interface["FastAPI or CLI"]
+    Interface --> DB[("PostgreSQL")]
+    DB <-->|"Claim jobs and store results"| Worker["Background worker"]
+    Worker --> Mock["Scripted mock target"]
+    Worker --> Scoring["Deterministic scoring"]
+    DB --> Release["Baseline comparison and release gate"]
+    Release --> Report["JSON and HTML evidence"]
+```
 
-Kiến trúc đã xác nhận về định hướng là Python modular monolith, FastAPI/Pydantic, PostgreSQL/SQLAlchemy/Alembic, React/Vite/TypeScript, một background worker và DB-backed queue, Langfuse, custom evaluation và JSON gate.
+The core is a Python 3.13 modular monolith. FastAPI and Pydantic define the HTTP contracts. SQLAlchemy and Alembic manage PostgreSQL persistence and schema changes. One background worker claims jobs from PostgreSQL. The CLI and HTTP API use the same dataset, experiment, and release services. Local setup and CI use a digest-pinned PostgreSQL 16.15 image and a locked Python environment. See the [architecture](docs/ARCHITECTURE.md) and [technology decisions](docs/DECISIONS.md) for the broader design.
 
-## Tài liệu
+### Reliability engineering
 
-- [AGENTS](AGENTS.md), [Handoff](handoff.md), [Worklog](worklog.md)
-- [BRD](docs/BRD.md), [Scope](docs/PROJECT_SCOPE.md), [Task Plan](docs/TASK_PLAN.md), [Architecture](docs/ARCHITECTURE.md), [Decisions](docs/DECISIONS.md)
-- [Reference analysis](docs/research/reference_project_analysis.md), [Competitive analysis](docs/research/competitive_analysis.md), [Feature gaps](docs/research/feature_gap_analysis.md), [Sources](docs/research/references.md)
-- [Benchmark design](docs/evaluation/benchmark_design.md), [Evaluation protocol](docs/evaluation/evaluation_protocol.md), [Metrics](docs/evaluation/metrics_definition.md), [Experiment plan](docs/evaluation/experiment_plan.md)
-- [Test strategy](docs/testing/test_strategy.md), [Acceptance & traceability](docs/testing/acceptance_criteria.md)
-- [Functional workspace UX](docs/designs/ui_ux_design.md)
-- `docs/requirements/` và `docs/designs/` có cặp tài liệu cho từng task trong [Task Plan](docs/TASK_PLAN.md).
+- **Reproducible inputs.** Frozen dataset snapshots use RFC 8785 canonical JSON and SHA-256. The experiment manifest records the dataset, evaluator, target, and execution configuration used for a run.
+- **Bounded execution.** Idempotency keys prevent duplicate experiment creation. Worker leases and fencing protect state transitions when a lease expires or work is reclaimed.
+- **Transactional accounting.** The worker reserves budget before dispatch and records settlement, release, or holds in an append-only ledger using integer micro-USD. An uncertain attempt retains its reservation until reconciliation.
+- **Conservative recovery.** Crash recovery resumes work only when evidence establishes it is safe. Ambiguous dispatches remain visible for operator reconciliation.
 
-Nghiên cứu kiến trúc và quy trình từ [abhishekharis/ai-evalops](https://github.com/abhishekharis/ai-evalops) và các tài liệu sơ cấp được dẫn trong Sources. EvalOps AI sẽ tự thiết kế và triển khai. Giới hạn nghiên cứu hiện tại gồm dependency runtime của reference, không có số đo benchmark và chưa có provider/model hay data source được duyệt.
+[Dataset design](docs/designs/task-01.md) · [Worker and ledger design](docs/designs/task-02.md) · [Recovery tests](tests/test_t02_recovery.py)
 
-## Chạy local (T01 + T02)
+## From experiment to release decision
 
-Cần Python 3.13, uv và Docker Engine (Docker Compose v2). PostgreSQL dev chạy trong container `evalops-postgres`, dữ liệu nằm trong named volume `evalops_pgdata`, port chỉ bind `127.0.0.1:55433`.
+1. Import and freeze an evaluation dataset.
+2. Estimate the worst-case cost, set a cap, and submit an experiment. The worker runs the selected scripted scenarios and records evidence for each case.
+3. Explicitly approve a completed baseline, then compare a candidate on matching inputs and metrics. The comparison checks compatibility before classifying case-level changes.
+4. Evaluate the candidate against a versioned policy. The report records the observed values, thresholds, reasons, and missing evidence. Replay recomputes the decision from the recorded inputs.
+
+### Evaluation methodology
+
+Quality scores are reported alongside coverage. Missing evidence, target errors, evaluator errors, and inapplicable cases remain distinct. For example, malformed JSON fails schema validity, while its field accuracy is unavailable. Original fixtures with independently calculated expected outcomes check both the scoring rules and those distinctions. The fixtures verify the engine. They do not measure the quality of a live model. [Metric definitions](docs/evaluation/metrics_definition.md) · [Fixture provenance](tests/fixtures/README.md)
+
+### Release quality gates
+
+Policies can check pass rate, coverage, error rate, score drops, case regressions, and simulated cost. A gate can return **PASS** (`0`), **FAIL** (`10`), or **INCONCLUSIVE** (`20`). Configuration or execution errors return `30`. CI treats only `0` as success. A passing fixture policy demonstrates that the gate works and still returns `release_eligible: false`. [Release gate design](docs/designs/task-03.md) · [Example fixture policy](ci/gate-policy.fixture.json)
+
+## Getting started
+
+You need Python 3.13, [uv](https://docs.astral.sh/uv/), and Docker Compose v2.
 
 ```sh
 uv sync --locked --no-install-project
-.venv/bin/python scripts/gen_env.py      # tạo .env (mode 600) với mật khẩu và operator token ngẫu nhiên, không ghi đè .env có sẵn
-docker compose up -d postgres            # chờ trạng thái healthy: docker compose ps
-set -a; . ./.env; set +a
-.venv/bin/python -m alembic upgrade head
-.venv/bin/python -m alembic current      # 0002_t02 (head)
-.venv/bin/python -m uvicorn evalops.api:create_app --factory --host 127.0.0.1 --port 8000
-.venv/bin/python -m evalops.worker       # terminal khác: một background worker (cần cùng biến môi trường)
+test -f .env || .venv/bin/python scripts/gen_env.py
+docker compose up -d postgres
+docker compose ps
 ```
 
-`.env` bị Git bỏ qua. `.env.example` chỉ có tên biến và placeholder. Image được ghim bằng version và digest (`postgres:16.15-alpine@sha256:7218…`, ADR-10). Có thể ghi đè bằng `EVALOPS_POSTGRES_IMAGE`. Nếu đã có `.env` cũ, đặt thêm `EVALOPS_POSTGRES_PASSWORD` và URL tương ứng theo `.env.example`. Dừng service bằng `docker compose stop postgres`. Không dùng `docker compose down -v` vì lệnh đó xóa volume dữ liệu. Data directory PostgreSQL native cũ (nếu còn) không bị chương trình này chạm tới.
-
-Gửi `Authorization: Bearer <operator_token>` qua API local. Xem request shape tại `/docs`. Không đưa token vào Git, report, command history hoặc ảnh demo.
-
-| API | Contract |
-|---|---|
-| `POST /v1/datasets/imports` | JSON có `dataset_key`, `title`, `format`, `content`, tùy chọn `metadata` và `mode`. Preview trả 200 với checksum/warnings. Commit atomic trả 201 với version mới. |
-| `GET /v1/datasets`, `GET /v1/datasets/{dataset_key}` | Tìm dataset và lịch sử version theo `limit`/`offset`. |
-| `GET /v1/dataset-versions/{id}` | Đọc manifest, metadata và kết quả kiểm checksum. |
-| `POST /v1/dataset-versions/{id}/freeze` | Gửi `expected_checksum`. Mismatch trả 409. Retry cùng checksum trả cùng frozen version. |
-| `POST /v1/evaluations/deterministic` | Gửi `dataset_version_id`, `metrics` và `evidence` theo case ID. Nhận frozen fixture versions và trả per-case results, coverage, macro mean và status counts. |
-
-JSON import dùng array. JSONL dùng một object mỗi dòng nonblank. CSV cần header `id,task_type,input,expected,split,source_family`, có thể thêm `context,critical,difficulty,metadata`. Các ô `expected`, `critical` và `metadata` dùng JSON. Dùng fixture dưới `tests/fixtures` để xem QA/extraction contracts. Giới hạn 500 dòng và 1.000.000 byte cho nội dung import. Lỗi trả code và vị trí khi áp dụng. [T01 design](docs/designs/task-01.md)
-
-### T02: mock experiment, job queue và budget ledger
-
-Tất cả dưới `/v1`, cần Bearer operator token. POST body là JSON (kể cả cancel: gửi `{}`). Kết quả mock luôn gắn `evidence_class: mock-simulated`, không phải chất lượng model. Tiền tệ là USD, lưu bằng số nguyên micro-USD, hiển thị bằng chuỗi decimal chính xác. T02 không gọi mạng hay LLM, `actual_billed_micro` luôn bằng 0.
-
-| API | Contract |
-|---|---|
-| `POST /v1/experiments/estimate` | Cùng body với create. Trả cận trên chi phí (`worst_case_total_micro`), `fully_funded`, số attempt cap có thể tài trợ. Không ghi gì vào database. |
-| `POST /v1/experiments` | Header `Idempotency-Key` bắt buộc. Body: `name`, `dataset_version_id` (phải FROZEN), `metrics`, `target` (scripted-mock + `scenario`, `receipt_lookup`), `execution`, `budget.cap_micro_usd`. 202 + `Location`. Cùng key và cùng body trả 200 cùng experiment. Body khác trả 409 `idempotency_conflict`. Cap nhỏ hơn một attempt trả 422 `budget_below_one_attempt`. |
-| `GET /v1/experiments/{id}` | Manifest bất biến, checksum, job state, tiến độ, tóm tắt budget. |
-| `GET /v1/experiments/{id}/cases` | Work item phân trang kèm attempts, output, usage, latency, cost và provenance, evaluation. |
-| `GET /v1/experiments/{id}/budget` | Số dư và toàn bộ ledger events. |
-| `GET /v1/experiments/{id}/report` | Evidence tổng hợp cho T03: dataset identity, evaluator version, aggregates theo metric và repeat, cases, budget. |
-| `POST /v1/experiments/{id}/cancel` | QUEUED thành CANCELLED ngay. RUNNING thành CANCEL_REQUESTED: dừng dispatch mới, attempt đang bay vẫn được settle. Gọi lại là idempotent. |
-| `POST /v1/experiments/{id}/attempts/{attempt_id}/reconcile` | Operator giải quyết một hold (timeout, ambiguous, usage không báo). `actual_micro_usd` bỏ trống nghĩa là xác nhận không bị tính phí. Chỉ một lần cho mỗi attempt. |
-
-Scenario kinds: `correct`, `incorrect`, `fixed`, `invalid_json`, `schema_violation`, `missing_usage`, `timeout`, `execution_error`, `provider_error`, `rate_limit`. Scenario chọn script theo `case_id`, `repeat_index` và số attempt nên kết quả lặp lại được. Ví dụ body nằm trong `tests/t02_helpers.py`.
-
-Job state: `QUEUED → RUNNING → COMPLETED | FAILED | INTERRUPTED`, `RUNNING → CANCEL_REQUESTED → CANCELLED | INTERRUPTED`, `QUEUED → CANCELLED`. `COMPLETED` có `completion` `COMPLETE` hoặc `PARTIAL` (budget cạn). `INTERRUPTED` nghĩa là còn dispatch mơ hồ không thể chứng minh, không gửi lại tự động.
-
-
-### T03: baseline, regression và release gate
-
-Hai pipeline khác nhau: **Platform CI/CD** kiểm tra mã nguồn EvalOps AI, **AI Evaluation CI/CD** dùng EvalOps AI làm cổng release cho ứng dụng AI. Chi tiết, branch protection và lộ trình: [CI/CD design](docs/designs/ci_cd_design.md).
-
-| API | Contract |
-|---|---|
-| `POST /v1/gate-policies`, `GET /v1/gate-policies/{key}/{version}` | Đăng ký policy JSON có version, bất biến. `kind` là `fixture` (dữ liệu test) hoặc `release` (cần `approved_by` do người dùng cung cấp). Dự án không tự chọn ngưỡng production. |
-| `POST /v1/baselines`, `GET /v1/baselines/{scope}`, `GET /v1/baseline-approvals/{id}` | Approval append-only: cần `actor`, `reason`, `purpose`, `expected_predecessor_id` và `confirm: "approve-baseline"`. Chỉ experiment COMPLETED/COMPLETE mới được duyệt. Không bao giờ tự động duyệt. Race trả 409 `predecessor_conflict`. |
-| `POST /v1/comparisons` | So sánh theo case và kiểm tra compatibility, không ghi dữ liệu. |
-| `POST /v1/gates/evaluate` | `scope_key` hoặc `baseline_approval_id`, `candidate_experiment_id`, `policy_key`, `policy_version`. Trả report có `verdict`, `exit_code`, từng rule với expected/actual, reasons, missing evidence. Cùng đầu vào trả lại report cũ. Cặp không tương thích trả 409 `incompatible_comparison`. Chưa có baseline trả INCONCLUSIVE. |
-| `GET /v1/gate-reports/{id}`, `POST .../replay`, `GET .../view` | Đọc, tính lại từ evidence bất biến, và xem HTML. |
-
-CLI (`python -m evalops.cli`, JSON trên stdout): `dataset load`, `policy register`, `experiment run`, `baseline approve`, `gate evaluate --json-out --html-out`, `gate replay`. Exit code: **0 PASS, 10 FAIL, 20 INCONCLUSIVE, 30 cấu hình sai, so sánh bị từ chối hoặc lỗi hệ thống**. Chỉ 0 là release gate thành công. PASS với policy `fixture` trên evidence mock luôn có `release_eligible: false` kèm lý do.
-
-Chạy cổng keyless local giống CI: `.venv/bin/python scripts/ci_release_gate.py setup --out /tmp/gate && .venv/bin/python scripts/ci_release_gate.py gate pass --out /tmp/gate`. Lint: `.venv/bin/ruff check .`.
-
-### Chạy test
-
-Test dùng **database PostgreSQL mới, trống, tên bắt đầu bằng `evalops_test`**. Suite T02 tự tạo và xóa database `evalops_test_t02_*` trên server của `EVALOPS_DATABASE_URL` (cần quyền CREATE DATABASE, container dev đã có). Suite T01 cần `EVALOPS_TEST_DATABASE_URL` trỏ tới database trống mới, tạo bằng script.
+Wait for PostgreSQL to report healthy. The first-run script creates a Git-ignored `.env` with a local password and operator token. Load it before running migrations and starting the API.
 
 ```sh
-set -a; . ./.env; set +a
-.venv/bin/python -m pytest -m 'not postgres' -q
-export EVALOPS_TEST_DATABASE_URL=$(.venv/bin/python scripts/new_test_db.py)
-.venv/bin/python -m pytest -q
+set -a
+. ./.env
+set +a
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m uvicorn evalops.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Mỗi lần chạy full suite cần database test trống mới. CI chạy cùng lệnh với PostgreSQL service tạm thời. [Fixture provenance và oracle](tests/fixtures/README.md)
+For experiments submitted through the API, start the worker in another terminal with the same environment.
 
+```sh
+set -a
+. ./.env
+set +a
+.venv/bin/python -m evalops.worker
+```
 
-## Git workflow
+PostgreSQL binds to loopback on port 55433. `docker compose stop postgres` stops it while retaining the development volume.
 
-`main` lưu các milestone đã nghiệm thu. Task được cấp phép dùng nhánh `feat/tXX-description` từ `main` đã đồng bộ. Dùng `fix/description` và `docs/description` khi phù hợp. Commits theo Conventional Commits tiếng Anh. Soát workspace và index trước commit, kiểm chứng test và acceptance criteria, rồi push nhánh được phép lên GitHub Private để review. Sau xác nhận của người dùng, ghi DONE và mới tích hợp vào `main`. Điều kiện chuyển Public gồm final security audit, license/provenance review và phê duyệt riêng. [Chi tiết quy trình](AGENTS.md#git-và-github)
+### API and CLI
+
+Use the [local OpenAPI explorer](http://127.0.0.1:8000/docs) for request schemas. Requests under `/v1` use `Authorization: Bearer <operator-token>`.
+
+| Operation | API | CLI |
+|---|---|---|
+| Import and freeze a dataset | `POST /v1/datasets/imports`, `POST /v1/dataset-versions/{id}/freeze` | `dataset load` |
+| Estimate, submit, and inspect an experiment | `POST /v1/experiments/estimate`, `POST /v1/experiments`, `GET /v1/experiments/{id}/report` | `experiment run` runs a scripted experiment locally |
+| Register a policy and approve a baseline | `POST /v1/gate-policies`, `POST /v1/baselines` | `policy register`, `baseline approve` |
+| Evaluate and replay a gate | `POST /v1/gates/evaluate`, `POST /v1/gate-reports/{id}/replay` | `gate evaluate`, `gate replay` |
+
+Run `.venv/bin/python -m evalops.cli --help` for command details. The CLI talks directly to PostgreSQL.
+
+### Keyless demo
+
+With PostgreSQL running and `.env` loaded, use a fresh test database and a separate output directory. The example migrates that database. The harness then loads an original fixture and records a baseline approval for test setup. The CLI runs the mock worker inside the demo.
+
+```sh
+(
+  set -e
+  demo_db="$(.venv/bin/python scripts/new_test_db.py)"
+  export EVALOPS_DATABASE_URL="$demo_db"
+  .venv/bin/python -m alembic upgrade head
+  mkdir -p .local
+  out="$(mktemp -d .local/evalops-demo.XXXXXX)"
+  .venv/bin/python scripts/ci_release_gate.py setup --out "$out"
+  .venv/bin/python scripts/ci_release_gate.py gate pass --out "$out" --expect 0
+  .venv/bin/python scripts/ci_release_gate.py gate critical-regression --out "$out" --expect 10
+  .venv/bin/python scripts/ci_release_gate.py gate missing-required-evidence --out "$out" --expect 20
+  printf 'Reports: %s\n' "$out"
+)
+```
+
+Open `gate-critical-regression.html` to see the failing rule and affected case. The harness also writes JSON reports and replay results for all three verdicts. Reported costs are simulated.
+
+## Testing and CI
+
+GitHub Actions separates [application tests](.github/workflows/ci.yml), [security checks](.github/workflows/security.yml), and the [keyless evaluation gate](.github/workflows/evaluation-gate.yml). Application CI runs Ruff, validates migrations and the lockfile, and tests against PostgreSQL. Security CI runs Gitleaks and pip-audit. Evaluation CI verifies that a critical regression and missing required evidence block a release and uploads the generated reports.
+
+The accepted T03 milestone recorded **231 passing tests** and **87.6% statement coverage**. The [CI run on the accepted main snapshot](https://github.com/UncleTien/evalops-ai/actions/runs/47750143382) completed successfully. These figures describe the accepted milestone.
+
+With `.env` loaded, run the suite against a fresh test database:
+
+```sh
+.venv/bin/ruff check .
+EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)" \
+  .venv/bin/python -m pytest -q
+```
+
+For the database-free subset, use `.venv/bin/python -m pytest -m 'not postgres' -q`. See the [verification record](worklog.md#t03--user-acceptance-and-github-finalization) and [CI design](docs/designs/ci_cd_design.md).
+
+## Current limitations
+
+The current release supports scripted mock execution and deterministic QA and extraction scoring. Fixture runs verify this workflow. Live model quality, production throughput, and automated deployment are outside the current evidence.
+
+## Roadmap
+
+- **In progress:** observability and Langfuse integration.
+- **Planned:** controlled HTTP and direct model targets, a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
+
+Implementation and evidence are documented in the [evaluation protocol](docs/evaluation/evaluation_protocol.md) and [acceptance criteria](docs/testing/acceptance_criteria.md). Technical research and citations are recorded in the [sources index](docs/research/references.md). See [repository workflow](AGENTS.md#git-và-github) for development conventions.
