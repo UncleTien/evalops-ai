@@ -24,25 +24,22 @@ Kiến trúc đã xác nhận về định hướng là Python modular monolith,
 
 Nghiên cứu kiến trúc và quy trình từ [abhishekharis/ai-evalops](https://github.com/abhishekharis/ai-evalops) và các tài liệu sơ cấp được dẫn trong Sources. EvalOps AI sẽ tự thiết kế và triển khai. Giới hạn nghiên cứu hiện tại gồm dependency runtime của reference, không có số đo benchmark và chưa có provider/model hay data source được duyệt.
 
-## Chạy T01 local
+## Chạy local (T01 + T02)
 
-Cần Python 3.13, uv và PostgreSQL local. Tạo database dev `evalops_dev` với quyền chạy migrations, rồi cài dependencies từ lockfile vào `.venv`.
+Cần Python 3.13, uv và Docker Engine (Docker Compose v2). PostgreSQL dev chạy trong container `evalops-postgres`, dữ liệu nằm trong named volume `evalops_pgdata`, port chỉ bind `127.0.0.1:55433`.
 
 ```sh
 uv sync --locked --no-install-project
-cp .env.example .env
-```
-
-Điền `EVALOPS_DATABASE_URL` trong `.env` với URL PostgreSQL local và `EVALOPS_OPERATOR_TOKEN` bằng token riêng tối thiểu 32 ký tự. Có thể dùng `.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(32))'` để tạo token. Giữ `.env` trên máy cục bộ với quyền file phù hợp. File `.env.example` chỉ chứa cấu hình mẫu. Với Unix socket non-default, URL có dạng `postgresql+psycopg:///evalops_dev?host=/path/to/socket&port=55432`. Đặt URL trong dấu nháy nếu sử dụng `.env` như shell script.
-
-```sh
-set -a
-. ./.env
-set +a
+.venv/bin/python scripts/gen_env.py      # tạo .env (mode 600) với mật khẩu và operator token ngẫu nhiên, không ghi đè .env có sẵn
+docker compose up -d postgres            # chờ trạng thái healthy: docker compose ps
+set -a; . ./.env; set +a
 .venv/bin/python -m alembic upgrade head
-.venv/bin/python -m alembic current
+.venv/bin/python -m alembic current      # 0002_t02 (head)
 .venv/bin/python -m uvicorn evalops.api:create_app --factory --host 127.0.0.1 --port 8000
+.venv/bin/python -m evalops.worker       # terminal khác: một background worker (cần cùng biến môi trường)
 ```
+
+`.env` bị Git bỏ qua. `.env.example` chỉ có tên biến và placeholder. Image mặc định là `postgres:16-alpine` (đã kiểm chứng 16.15). Có thể ghim `EVALOPS_POSTGRES_IMAGE`. Nếu đã có `.env` cũ, đặt thêm `EVALOPS_POSTGRES_PASSWORD` và URL tương ứng theo `.env.example`. Dừng service bằng `docker compose stop postgres`. Không dùng `docker compose down -v` vì lệnh đó xóa volume dữ liệu. Data directory PostgreSQL native cũ (nếu còn) không bị chương trình này chạm tới.
 
 Gửi `Authorization: Bearer <operator_token>` qua API local. Xem request shape tại `/docs`. Không đưa token vào Git, report, command history hoặc ảnh demo.
 
@@ -56,13 +53,35 @@ Gửi `Authorization: Bearer <operator_token>` qua API local. Xem request shape 
 
 JSON import dùng array. JSONL dùng một object mỗi dòng nonblank. CSV cần header `id,task_type,input,expected,split,source_family`, có thể thêm `context,critical,difficulty,metadata`. Các ô `expected`, `critical` và `metadata` dùng JSON. Dùng fixture dưới `tests/fixtures` để xem QA/extraction contracts. Giới hạn 500 dòng và 1.000.000 byte cho nội dung import. Lỗi trả code và vị trí khi áp dụng. [T01 design](docs/designs/task-01.md)
 
+### T02: mock experiment, job queue và budget ledger
+
+Tất cả dưới `/v1`, cần Bearer operator token. POST body là JSON (kể cả cancel: gửi `{}`). Kết quả mock luôn gắn `evidence_class: mock-simulated`, không phải chất lượng model. Tiền tệ là USD, lưu bằng số nguyên micro-USD, hiển thị bằng chuỗi decimal chính xác. T02 không gọi mạng hay LLM, `actual_billed_micro` luôn bằng 0.
+
+| API | Contract |
+|---|---|
+| `POST /v1/experiments/estimate` | Cùng body với create. Trả cận trên chi phí (`worst_case_total_micro`), `fully_funded`, số attempt cap có thể tài trợ. Không ghi gì vào database. |
+| `POST /v1/experiments` | Header `Idempotency-Key` bắt buộc. Body: `name`, `dataset_version_id` (phải FROZEN), `metrics`, `target` (scripted-mock + `scenario`, `receipt_lookup`), `execution`, `budget.cap_micro_usd`. 202 + `Location`. Cùng key và cùng body trả 200 cùng experiment. Body khác trả 409 `idempotency_conflict`. Cap nhỏ hơn một attempt trả 422 `budget_below_one_attempt`. |
+| `GET /v1/experiments/{id}` | Manifest bất biến, checksum, job state, tiến độ, tóm tắt budget. |
+| `GET /v1/experiments/{id}/cases` | Work item phân trang kèm attempts, output, usage, latency, cost và provenance, evaluation. |
+| `GET /v1/experiments/{id}/budget` | Số dư và toàn bộ ledger events. |
+| `GET /v1/experiments/{id}/report` | Evidence tổng hợp cho T03: dataset identity, evaluator version, aggregates theo metric và repeat, cases, budget. |
+| `POST /v1/experiments/{id}/cancel` | QUEUED thành CANCELLED ngay. RUNNING thành CANCEL_REQUESTED: dừng dispatch mới, attempt đang bay vẫn được settle. Gọi lại là idempotent. |
+| `POST /v1/experiments/{id}/attempts/{attempt_id}/reconcile` | Operator giải quyết một hold (timeout, ambiguous, usage không báo). `actual_micro_usd` bỏ trống nghĩa là xác nhận không bị tính phí. Chỉ một lần cho mỗi attempt. |
+
+Scenario kinds: `correct`, `incorrect`, `fixed`, `invalid_json`, `schema_violation`, `missing_usage`, `timeout`, `execution_error`, `provider_error`, `rate_limit`. Scenario chọn script theo `case_id`, `repeat_index` và số attempt nên kết quả lặp lại được. Ví dụ body nằm trong `tests/t02_helpers.py`.
+
+Job state: `QUEUED → RUNNING → COMPLETED | FAILED | INTERRUPTED`, `RUNNING → CANCEL_REQUESTED → CANCELLED | INTERRUPTED`, `QUEUED → CANCELLED`. `COMPLETED` có `completion` `COMPLETE` hoặc `PARTIAL` (budget cạn). `INTERRUPTED` nghĩa là còn dispatch mơ hồ không thể chứng minh, không gửi lại tự động.
+
+
 ### Chạy test
 
-Tạo **database PostgreSQL mới, trống và dùng riêng cho test**, tên bắt đầu bằng `evalops_test`. Suite migration có bước downgrade trong database này. Đặt `EVALOPS_TEST_DATABASE_URL` riêng với database dev.
+Test dùng **database PostgreSQL mới, trống, tên bắt đầu bằng `evalops_test`**. Suite T02 tự tạo và xóa database `evalops_test_t02_*` trên server của `EVALOPS_DATABASE_URL` (cần quyền CREATE DATABASE, container dev đã có). Suite T01 cần `EVALOPS_TEST_DATABASE_URL` trỏ tới database trống mới, tạo bằng script.
 
 ```sh
+set -a; . ./.env; set +a
 .venv/bin/python -m pytest -m 'not postgres' -q
-EVALOPS_TEST_DATABASE_URL=postgresql+psycopg:///evalops_test_t01 .venv/bin/python -m pytest -q
+export EVALOPS_TEST_DATABASE_URL=$(.venv/bin/python scripts/new_test_db.py)
+.venv/bin/python -m pytest -q
 ```
 
 Mỗi lần chạy full suite cần database test trống mới. [Fixture provenance và oracle](tests/fixtures/README.md)

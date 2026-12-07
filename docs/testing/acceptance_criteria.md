@@ -55,3 +55,24 @@ Exact tests and commands are recorded in [worklog](../../worklog.md). [Fixture p
 ### Pre-acceptance audit addendum
 
 The baseline was re-run on a fresh PostgreSQL database and reproduced 60/60. The expanded suite on a second clean database passed 74/74 with no skip or failure. Findings, behavior evidence and remaining limits are recorded in the [pre-acceptance audit](t01_pre_acceptance_audit.md). Acceptance requirements remain as stated above. T01 was accepted by the user.
+
+
+## T02 execution evidence
+
+Environment: Python 3.13, PostgreSQL 16.15 in Docker (`postgres:16-alpine`, the 16.9 pull stalled), head migration `0002_t02`. Full suite on a new database: **147 passed, 0 failed, 0 skipped, 0 not run**, one upstream test-client deprecation warning. That is 74 T01 and 73 T02 tests (17 unit, 15 registry/database, 14 runner, 27 recovery/concurrency). The T02 suites passed repeatedly (six consecutive runs) after the review fixes. Expected values are hand computed in the tests. Cost is simulated only: USD 0 actual inference. Acceptance remains a user decision.
+
+| AC | Expected | Actual T02 evidence | Status |
+|---|---|---|---|
+| A03 mock scenarios | Correct, incorrect, invalid JSON, schema violation, timeout, rate limit, provider error, missing usage, budget exhaustion are reproducible, provenance visible, no network | Every scenario has a unit test (network socket calls monkeypatched to fail) and an end-to-end result in the hand-computed oracle. Reports label `mock-simulated` and `simulated` usage, latency and cost. Quality regression and telemetry failure are T03/T04. | PASS for T02 subset |
+| A04 jobs | Same key and payload reuse the manifest, changed payload conflicts, cancel blocks new sends, slots share the cap, stale lease cannot write, proven unsent work is reclaimed, ambiguous sends not repeated | Sequential and 8-thread idempotent create, 409 on change, cancel before start and with an attempt in flight, 4 slots, 12-thread claim race, stale worker fenced on admit, settle, finalize and heartbeat, nine crash-point cases, no resend without proof, racing recovery regression | PASS for T02 subset |
+| A05 budget | Aggregate cap holds under concurrent authorization, terminal events reconcile once, crash states recover or hold, replay cannot debit twice, unknown cost tagged, charges after timeout visible | 8-thread reservation race admits exactly 3 of 330/110, DB CHECK rejects oversubscription and malformed events, double settle applies once, retries reserve separately, unknown and timeout cost held at full reservation, reconcile audited once. Judge and real-provider cost are later tasks. | PASS for T02 subset |
+| A18 subset | No secrets in artifacts, operator auth, safe errors, paid actions gated | `.env` ignored, example has placeholders, 401 on bad token, structured error codes, no paid call exists | PASS for T02 subset |
+
+Exact commands are in the [worklog](../../worklog.md). Review: [T02 technical review](t02_technical_review.md).
+
+### Known limitations
+
+- The mock provider receipt and its "dedupe on attempt id" behavior is an ASSUMPTION about the mock. No exactly-once claim applies to a real provider.
+- `completion=COMPLETE` describes work items. Unresolved holds are reported separately as `unreconciled_holds`.
+- One worker process is the supported topology. Lease expiry in tests is simulated by setting the lease time in SQL.
+- Mock prices are synthetic. PostgreSQL 16.15 was used, not 16.9. The T01 migration-head assertion was updated to `0002_t02`.
