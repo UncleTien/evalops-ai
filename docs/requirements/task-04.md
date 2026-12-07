@@ -1,6 +1,6 @@
 # T04 · Theo dõi trace từ report
 
-**BLOCKED**. The keyless sink and adapter were authorized in T04. The user accepted T04.1 local hardening and approved the one-experiment, metadata-only T04.2 integration. The dedicated project configuration is missing. [Execution record](../testing/langfuse_integration_plan.md#t042-execution-record)
+**BLOCKED**. The keyless sink and adapter were authorized in T04. The user accepted T04.1 local hardening and approved the one-experiment, metadata-only T04.2 integration. Local JP preflight passed. Actual execution awaits confirmation of project identity, Hobby status and remaining free quota for the dedicated Langfuse Cloud Japan project. [Execution record](../testing/langfuse_integration_plan.md#t042-execution-record)
 
 - **Objective** — Trace hierarchy, export status và Langfuse drill-down.
 - **Requirement IDs** — R-03 R-09 R-10 R-18.

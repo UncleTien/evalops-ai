@@ -1,13 +1,13 @@
 # Controlled Langfuse integration plan (T04.1)
 
-**Status: APPROVED, EXECUTION BLOCKED.** The user approved the controlled T04.2 plan on 2026-12-07 ICT. All five settings below are missing, so no external request has been made. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
+**Status: APPROVED, EXECUTION BLOCKED.** The user approved the controlled T04.2 plan on 2026-12-07 ICT. The user confirmed Langfuse Cloud Japan (JP) as the approved region on 2026-12-07 ICT. Local preflight passed. External execution awaits verification of Hobby eligibility and at least 117 remaining free units in the dedicated JP project. Facts from [the research note](../research/langfuse_evaluation.md), checked again on 2026-12-07 against the Langfuse documentation (billable units, API limits, public API, OpenTelemetry endpoint).
 
 ## Scope and data policy
 
 | Item | Value |
 |---|---|
 | Environment | Langfuse Cloud Hobby (free plan, no card), one dedicated EvalOps AI project. Created and owned by the user. |
-| Exact destination | One origin chosen by the user, for example `https://cloud.langfuse.com` (EU) or `https://us.cloud.langfuse.com` (US). Set both `EVALOPS_LANGFUSE_BASE_URL` and `EVALOPS_TELEMETRY_APPROVED_DESTINATION` to that exact origin. Any other host is refused. |
+| Exact destination | The sole user-approved origin for this run is `https://jp.cloud.langfuse.com`. Both `EVALOPS_LANGFUSE_BASE_URL` and `EVALOPS_TELEMETRY_APPROVED_DESTINATION` must match it exactly. [Langfuse Cloud Japan](https://langfuse.com/japan) |
 | Project identity | The project id from the Langfuse URL (`/project/<id>`), set as `EVALOPS_LANGFUSE_PROJECT_ID`. Required, stored with every delivered observation and checked against the remote project on read-back. |
 | Data | Synthetic fixture `tests/fixtures/t03_cases.json` only, scripted mock target, USD 0. Metadata only. No prompt, output, personal, customer, BC55 or other-project data, no credentials or headers. |
 | Automatic export | None. Export is the explicit command below, for one experiment. |
@@ -42,7 +42,7 @@ Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, j
 | External service cost | USD 0 expected. No paid plan, no overage on Hobby. Rate limits apply per organization to the tracing and general API buckets (see the Langfuse API limits page) |
 | Inference cost | USD 0 |
 
-## Procedure (after configuration passes preflight)
+## Procedure after local preflight and Hobby quota verification
 
 1. `python -m evalops.cli telemetry export --experiment <id> --preflight` prints destination, project, counts, planned request count and the payload policy check. Nothing is sent.
 2. `python -m evalops.cli telemetry export --experiment <id> --confirm` sends one batch, records the HTTP outcome, then reads back with the Observations API v2 (bounded) and compares id, project, trace, type, name, parent and level.
@@ -56,27 +56,28 @@ Expected remote shape: 1 trace and 38 observations. Types SPAN for experiment, j
 3. The project id is the value in the browser address after `/project/`.
 4. Put the values in the ignored local `.env`, never in chat, Git or CI:
    ```
-   EVALOPS_LANGFUSE_BASE_URL=https://cloud.langfuse.com
-   EVALOPS_TELEMETRY_APPROVED_DESTINATION=https://cloud.langfuse.com
+   EVALOPS_LANGFUSE_BASE_URL=https://jp.cloud.langfuse.com
+   EVALOPS_TELEMETRY_APPROVED_DESTINATION=https://jp.cloud.langfuse.com
    EVALOPS_LANGFUSE_PUBLIC_KEY=pk-lf-...
    EVALOPS_LANGFUSE_SECRET_KEY=sk-lf-...
    EVALOPS_LANGFUSE_PROJECT_ID=...
    ```
-   Use the origin of the region you created the project in (`https://us.cloud.langfuse.com` for US).
-5. Tell the operator that all five settings are in `.env`. The plan is already approved. Keep key values in the local file.
+5. Verify in the JP organization that the project runs on Hobby and at least 117 free units remain in the current period. Keep keys in the local file. Before export, match the configured project ID with the dedicated project in JP.
 
 
 ## T04.2 execution record
 
-Preflight on `81b7b21` (2026-12-07 ICT) found `.env` ignored and untracked, with mode 0600. The base URL, destination approval, project ID, public key and secret key were absent from both the file and process environment. Project ownership, selected origin and Hobby headroom remain unverified. Vendor contract review used the [pricing page](https://langfuse.com/pricing), [Public API documentation](https://langfuse.com/docs/api-and-data-platform/features/public-api) and [OTLP integration documentation](https://langfuse.com/integrations/native/opentelemetry). Those sources describe the service, and do not attest to the missing project.
+Historical preflight on `81b7b21` (2026-12-07 ICT) found `.env` ignored and untracked, with mode 0600. The base URL, destination approval, project ID, public key and secret key were absent from both the file and process environment. At that checkpoint, project ownership, selected origin and Hobby headroom were unverified. Vendor contract review used the [pricing page](https://langfuse.com/pricing), [Public API documentation](https://langfuse.com/docs/api-and-data-platform/features/public-api) and [OTLP integration documentation](https://langfuse.com/integrations/native/opentelemetry). Those sources describe the service, and do not attest to the missing project.
+
+JP preflight on `ecb03e4` found both URL settings already correct and all five settings present. The loader accepted the configured project ID and the exact JP destination, rejected mixed-region settings, and resolved to six read-back requests at three-second intervals. Local dry run on the original synthetic experiment used PostgreSQL and sent nothing.
 
 | Check | Expected | Actual / status |
 |---|---|---|
-| Dedicated project, allowed origin, project keys and free capacity | Configured, exact destination match | **BLOCKED**, all five settings missing |
-| Controlled run and outgoing payload | One mock experiment with metadata-only policy | **NOT_RUN** |
-| Trace and observation counts | One trace, 38 observations | **NOT_RUN**, no remote counts observed |
+| Dedicated project, allowed origin, project keys and free capacity | Configured, exact destination match | **Local PASS** for settings and destination. Configured project ID and key pair are present. Ownership, key authentication, Hobby status and remaining free quota are unverified against JP. |
+| Controlled run and outgoing payload | One mock experiment with metadata-only policy | **Local PASS** for the existing mock run. Zero payload policy violations and one planned POST. |
+| Trace and observation counts | One trace, 38 observations | **Local PASS**, 1 trace, 38 unique closed observations, 1 root and 0 orphan parents. Remote counts **NOT_RUN**. |
 | Service requests and usage | One POST expected, at most 3 POST and 6 GET. 39 estimated units, max estimated 117 | **0 POST, 0 GET**, zero units submitted by EvalOps AI. Provider usage not queried. |
-| Submission/read-back and identity | Confirm hierarchy, project, IDs, timing, simulated labels and deep link | **NOT_RUN**, no remote or UI evidence |
+| Submission/read-back and identity | Confirm hierarchy, project, IDs, timing, simulated labels and deep link | **NOT_RUN** for remote and UI evidence. The exporter uses stored delivery provenance for `https://jp.cloud.langfuse.com/project/<id>/traces/<trace-id>`. The unexported run has no link. |
 | Controlled before/after business and gate invariants | Same results, execution, ledger, verdict and digest after live export | **NOT_RUN** for live export. Local and stub evidence remains in the acceptance record. |
 | Cost | USD 0 inference and service cost | **USD 0 incurred by this checkpoint** |
 

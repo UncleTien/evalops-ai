@@ -50,4 +50,4 @@ Trade-offs kept: observation writes stay in the business transaction (atomicity 
 
 ## T04.2 execution boundary
 
-The controlled cloud run is approved for one dedicated eligible Hobby project, a single synthetic experiment and metadata-only telemetry, within the [documented budget](../testing/langfuse_integration_plan.md#limits-the-run-stops-at-any-of-them-and-asks). Missing project configuration blocks execution. Local/stub proof does not satisfy A10 actual Langfuse evidence. No compatibility change was made.
+The controlled cloud run is approved for one dedicated eligible Hobby project, a single synthetic experiment and metadata-only telemetry, within the [documented budget](../testing/langfuse_integration_plan.md#limits-the-run-stops-at-any-of-them-and-asks). The user approved Langfuse Cloud Japan. Local preflight passed, and external execution awaits confirmation of project identity, Hobby status and remaining free quota. Deep links use the destination and project recorded in successful delivery provenance. Local/stub proof does not satisfy A10 actual Langfuse evidence. No compatibility change was made.

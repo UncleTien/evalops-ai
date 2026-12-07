@@ -60,7 +60,7 @@ Store dataset/version/case, target config version, optional prompt snapshot, exp
 
 ### Release, review and trace
 
-A maintains a keyless end-to-end path using a local sink and the same trace IDs, export mapping and status model. Langfuse transport, export and deep-link correctness require a separate isolated integration run, approved in T04.2 and blocked on project configuration. [Execution record](testing/langfuse_integration_plan.md#t042-execution-record) UI fallback always exposes case evidence and trace status. B adds actual HTTP/model evidence, immutable prompt revision capture and an authorized pilot. T13 audits both checkpoints and T14 packages delivery.
+A maintains a keyless end-to-end path using a local sink and the same trace IDs, export mapping and status model. Langfuse transport, export and deep-link correctness require a separate isolated integration run, approved in T04.2 and blocked pending confirmation of Hobby eligibility and free quota for the dedicated Japan project. [Execution record](testing/langfuse_integration_plan.md#t042-execution-record) UI fallback always exposes case evidence and trace status. B adds actual HTTP/model evidence, immutable prompt revision capture and an authorized pilot. T13 audits both checkpoints and T14 packages delivery.
 
 
 ```mermaid
