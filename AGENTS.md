@@ -28,3 +28,9 @@ Cập nhật handoff và append worklog mỗi checkpoint. Đồng bộ task stat
 - Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh Private. Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
 - Sau nghiệm thu rõ ràng, ghi DONE, commit evidence, tích hợp nhánh đã duyệt vào `main`, push và so sánh remote ref. Không tự approve PR. Việc nghiệm thu không cấp quyền bắt đầu task kế tiếp.
 - Báo cáo branch, SHA và message, push status, PR URL nếu có, working tree, kết quả test gần nhất và acceptance status.
+
+## Bảo vệ thay đổi chưa commit
+
+- Trước mọi lệnh Git có thể ghi đè working tree (`checkout <path>`, `restore`, `reset --hard`, `clean`, `stash drop`, `rebase`), chạy `git status` và `git diff --stat`. Nếu có thay đổi chưa commit, commit chúng, hoặc sao lưu bản patch/file vào scratchpad và xác minh bản sao, trước khi tiếp tục.
+- Không dùng `git checkout`/`git restore` để hoàn tác thử nghiệm (ví dụ mutation test). Làm việc trên bản sao ngoài repository hoặc dùng patch có thể đảo ngược, rồi so sánh bằng `diff` với bản sao lưu.
+- Chuyển nhánh bằng `git switch` chỉ khi working tree sạch. Ghi sự cố mất dữ liệu vào worklog bằng entry đính chính. (Sự cố T02: một lệnh checkout làm mất sửa chưa commit của `worker.py`, đã khôi phục từ bản sao.)

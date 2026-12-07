@@ -21,7 +21,7 @@ Python 3.13, uv and Docker (Compose v2) are required.
 ```sh
 uv sync --locked --no-install-project            # install into .venv
 .venv/bin/python scripts/gen_env.py              # one-time: writes an ignored .env with random secrets
-docker compose up -d postgres                    # PostgreSQL 16 on 127.0.0.1:55433, named volume evalops_pgdata
+docker compose up -d postgres                    # PostgreSQL 16.15 (digest-pinned) on 127.0.0.1:55433, named volume evalops_pgdata
 set -a; . ./.env; set +a                         # EVALOPS_DATABASE_URL, EVALOPS_OPERATOR_TOKEN (>=32 chars)
 .venv/bin/python -m alembic upgrade head         # head is 0002_t02
 .venv/bin/python -m uvicorn evalops.api:create_app --factory --host 127.0.0.1 --port 8000

@@ -39,7 +39,7 @@ set -a; . ./.env; set +a
 .venv/bin/python -m evalops.worker       # terminal khác: một background worker (cần cùng biến môi trường)
 ```
 
-`.env` bị Git bỏ qua. `.env.example` chỉ có tên biến và placeholder. Image mặc định là `postgres:16-alpine` (đã kiểm chứng 16.15). Có thể ghim `EVALOPS_POSTGRES_IMAGE`. Nếu đã có `.env` cũ, đặt thêm `EVALOPS_POSTGRES_PASSWORD` và URL tương ứng theo `.env.example`. Dừng service bằng `docker compose stop postgres`. Không dùng `docker compose down -v` vì lệnh đó xóa volume dữ liệu. Data directory PostgreSQL native cũ (nếu còn) không bị chương trình này chạm tới.
+`.env` bị Git bỏ qua. `.env.example` chỉ có tên biến và placeholder. Image được ghim bằng version và digest (`postgres:16.15-alpine@sha256:7218…`, ADR-10). Có thể ghi đè bằng `EVALOPS_POSTGRES_IMAGE`. Nếu đã có `.env` cũ, đặt thêm `EVALOPS_POSTGRES_PASSWORD` và URL tương ứng theo `.env.example`. Dừng service bằng `docker compose stop postgres`. Không dùng `docker compose down -v` vì lệnh đó xóa volume dữ liệu. Data directory PostgreSQL native cũ (nếu còn) không bị chương trình này chạm tới.
 
 Gửi `Authorization: Bearer <operator_token>` qua API local. Xem request shape tại `/docs`. Không đưa token vào Git, report, command history hoặc ảnh demo.
 

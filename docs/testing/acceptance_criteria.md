@@ -59,7 +59,7 @@ The baseline was re-run on a fresh PostgreSQL database and reproduced 60/60. The
 
 ## T02 execution evidence
 
-Environment: Python 3.13, PostgreSQL 16.15 in Docker (`postgres:16-alpine`, the 16.9 pull stalled), head migration `0002_t02`. Full suite on a new database: **147 passed, 0 failed, 0 skipped, 0 not run**, one upstream test-client deprecation warning. That is 74 T01 and 73 T02 tests (17 unit, 15 registry/database, 14 runner, 27 recovery/concurrency). The T02 suites passed repeatedly (six consecutive runs) after the review fixes. Expected values are hand computed in the tests. Cost is simulated only: USD 0 actual inference. Acceptance remains a user decision.
+Environment: Python 3.13, PostgreSQL 16.15 in Docker (`postgres:16-alpine`, the 16.9 pull stalled), head migration `0002_t02`. Full suite on a new database: **147 passed, 0 failed, 0 skipped, 0 not run**, one upstream test-client deprecation warning. That is 74 T01 and 73 T02 tests (17 unit, 15 registry/database, 14 runner, 27 recovery/concurrency). The T02 suites passed repeatedly (six consecutive runs) after the review fixes. Expected values are hand computed in the tests. Cost is simulated only: USD 0 actual inference. The user accepted T02 on 2026-12-07 ICT based on the reported evidence (internal technical review and mutation checks only, no external independent audit).
 
 | AC | Expected | Actual T02 evidence | Status |
 |---|---|---|---|

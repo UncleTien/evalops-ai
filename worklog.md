@@ -66,3 +66,8 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Tests** — `set -a; . ./.env; set +a; export EVALOPS_TEST_DATABASE_URL=$(.venv/bin/python scripts/new_test_db.py); .venv/bin/python -m pytest -q` gave **147 passed**, 0 failed, 0 skipped, 0 not run. Six consecutive T02 runs stable. Real-process smoke: uvicorn and `python -m evalops.worker` completed a six-case experiment, simulated spend 0.000054 USD, actual billed 0.
 - **Cost** — USD 0 actual inference. All dollar figures are synthetic mock prices.
 - **Status** — T02 WAITING_CONFIRMATION. T03 not started.
+
+## T02 · User acceptance
+
+- **Acceptance** — The user accepted T02 in the T03 authorization message (2026-12-07 ICT) based on 147/147 tests (74 T01, 73 T02), real PostgreSQL concurrency, failure injection, seven detected mutations, resolved Major findings and USD 0 actual inference. T02 is DONE. Limitations are retained: internal review only, not an external audit, and no exactly-once claim for real providers.
+- **PostgreSQL decision** — The user accepted 16.15 instead of 16.9. Compose now pins `postgres:16.15-alpine@sha256:721873c3…` (the local image's index digest, verified pullable with amd64 and arm64 entries). The upstream floating tag 16.15-alpine now resolves to a different digest, so the digest is authoritative.
