@@ -2,6 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
+import evalops.execution  # noqa: F401  (registers T02 models on the shared metadata)
 from evalops.database import Base, database_url
 
 
