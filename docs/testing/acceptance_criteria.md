@@ -41,7 +41,7 @@ DOC-01 inventory and scope. DOC-02 Markdown links and task/requirement/AC covera
 
 ## T01 execution evidence
 
-Environment is Python 3.13.11 and an isolated real PostgreSQL 16.9 cluster. Dev migration is `0001_t01 (head)`. Fresh PostgreSQL suite returned **60 passed, 0 failed, 0 skipped, 0 not run**, with one upstream test-client deprecation warning. Acceptance remains a user decision.
+Environment is Python 3.13.11 and an isolated real PostgreSQL 16.9 cluster. Dev migration is `0001_t01 (head)`. Fresh PostgreSQL suite returned **60 passed, 0 failed, 0 skipped, 0 not run**, with one upstream test-client deprecation warning. The user accepted T01 on 2026-12-07 ICT based on the reported evidence (internal audit only, no external independent audit).
 
 | Requirement and AC | Expected | Actual T01 evidence | Verification |
 |---|---|---|---|
@@ -54,4 +54,4 @@ Exact tests and commands are recorded in [worklog](../../worklog.md). [Fixture p
 
 ### Pre-acceptance audit addendum
 
-The baseline was re-run on a fresh PostgreSQL database and reproduced 60/60. The expanded suite on a second clean database passed 74/74 with no skip or failure. Findings, behavior evidence and remaining limits are recorded in the [pre-acceptance audit](t01_pre_acceptance_audit.md). Acceptance requirements remain as stated above. T01 is awaiting user acceptance.
+The baseline was re-run on a fresh PostgreSQL database and reproduced 60/60. The expanded suite on a second clean database passed 74/74 with no skip or failure. Findings, behavior evidence and remaining limits are recorded in the [pre-acceptance audit](t01_pre_acceptance_audit.md). Acceptance requirements remain as stated above. T01 was accepted by the user.

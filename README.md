@@ -4,7 +4,7 @@
 
 EvalOps AI là dự án portfolio AI Engineering về câu hỏi phát hành cụ thể: candidate có giữ được chất lượng baseline trên cùng benchmark và trong giới hạn lỗi, latency, cost đã chấp nhận? Nền tảng dự kiến đánh giá trực tiếp LLM và ứng dụng AI, liên kết case lỗi với evidence, đồng thời xuất verdict có thể chạy lại trong CI.
 
-**Trạng thái ngày 2026-12-07:** T00 DONE. T01 WAITING_CONFIRMATION và cung cấp dataset registry và deterministic evaluation API cho Engine Verification Suite. Official EvalBench, target execution và release pipeline thuộc các checkpoint sau.
+**Trạng thái ngày 2026-12-07:** T00 DONE. T01 DONE (user acceptance, 2026-12-07) và cung cấp dataset registry và deterministic evaluation API cho Engine Verification Suite. Official EvalBench, target execution và release pipeline thuộc các checkpoint sau.
 
 ## Thiết kế đề xuất
 

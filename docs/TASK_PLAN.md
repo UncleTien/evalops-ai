@@ -1,11 +1,11 @@
 # Project task plan
 
-Dependency-based, no calendar deadlines. T00 is DONE following explicit user acceptance in the T01 authorization message. T01 is WAITING_CONFIRMATION after implementation and verification. T02–T14 remain NOT_STARTED and gated by owner approval. T10/T11 are optional P2. Allowed statuses PROPOSED, NOT_STARTED, READY, IN_PROGRESS, BLOCKED, WAITING_CONFIRMATION, DONE. DONE requires verified evidence and user acceptance.
+Dependency-based, no calendar deadlines. T00 is DONE following explicit user acceptance in the T01 authorization message. T01 is DONE following explicit user acceptance in the T02 authorization message (2026-12-07 ICT). T02–T14 remain NOT_STARTED and gated by owner approval. T10/T11 are optional P2. Allowed statuses PROPOSED, NOT_STARTED, READY, IN_PROGRESS, BLOCKED, WAITING_CONFIRMATION, DONE. DONE requires verified evidence and user acceptance.
 
 | Task ID | Task Name | Objective | Dependencies | Deliverables and detailed plan | Priority | Status |
 |---|---|---|---|---|---|---|
 | T00 | Khởi tạo tài liệu | Research, Markdown và audit | — | [Requirements](requirements/task-00.md) · [Design](designs/task-00.md) | Initialization | DONE |
-| T01 | Freeze và kiểm chứng dataset | Import, frozen fixture, scorer deterministic | T00 | [Requirements](requirements/task-01.md) · [Design](designs/task-01.md) | P0-A | WAITING_CONFIRMATION |
+| T01 | Freeze và kiểm chứng dataset | Import, frozen fixture, scorer deterministic | T00 | [Requirements](requirements/task-01.md) · [Design](designs/task-01.md) | P0-A | DONE |
 | T02 | Thực thi mock có ledger | Keyless runner, job state và budget ledger | T01 | [Requirements](requirements/task-02.md) · [Design](designs/task-02.md) | P0-A | NOT_STARTED |
 | T03 | Cổng release và CI từ mock | Baseline approvals, paired report, gate CLI/CI, report view | T02 | [Requirements](requirements/task-03.md) · [Design](designs/task-03.md) | P0-A | NOT_STARTED |
 | T04 | Theo dõi trace từ report | Keyless Core Engine UAT, trace correlation và Langfuse integration | T03 | [Requirements](requirements/task-04.md) · [Design](designs/task-04.md) | P0-A | NOT_STARTED |

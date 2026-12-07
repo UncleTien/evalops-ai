@@ -72,4 +72,4 @@ Inline Draft 2020-12 excludes schema references and regex. JSON input uses the s
 
 ## M. Recommendation
 
-T01 is ready for user acceptance and remains WAITING_CONFIRMATION. T02 remains NOT_STARTED.
+T01 was ready for user acceptance at the time of this audit. The user accepted T01 in the T02 authorization message (2026-12-07 ICT), relying on the reported evidence. See the worklog acceptance entry. This is an internal audit, not an external independent audit.
