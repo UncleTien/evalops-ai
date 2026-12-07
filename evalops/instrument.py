@@ -115,21 +115,25 @@ class Trace:
                     level=level or "DEFAULT", status=status)
 
     @safe
-    def evaluation(self, session: Session, experiment_id: UUID, item, results: list[dict], evaluator_version: str) -> None:
+    def evaluation(self, session: Session, experiment_id: UUID, item, results: list[dict], evaluator_version: str,
+                   timings: dict | None = None) -> None:
         parent = oid("work_item", experiment_id, item.id)
         for result in results:
             if result["status"] == "N/A":
                 continue  # inapplicable metric: nothing was evaluated, so there is nothing to trace
             bad = result["status"] in ("EVALUATOR_ERROR",)
             warn = result["status"] in ("TARGET_ERROR", "MISSING")
+            started, finished = (timings or {}).get(result["metric"], (None, None))
             self.recorder.open(
                 session, experiment_id=experiment_id, kind="evaluation", key=(item.id, result["metric"]),
                 name=f"evaluate:{result['metric']}"[:80], parent=parent, level="ERROR" if bad else "WARNING" if warn else "DEFAULT",
-                status=result["status"].lower() if bad or warn else None, end=None,
+                status=result["status"].lower() if bad or warn else None, start=started, end=finished,
                 attrs={**BASE, "evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
                        "evalops.eval.metric": result["metric"], "evalops.eval.status": result["status"],
                        "evalops.eval.reason": result["reason"], "evalops.eval.evaluator_version": result["version"]})
-            self.recorder.close(session, experiment_id=experiment_id, oid=oid("evaluation", experiment_id, item.id, result["metric"]))
+            if finished is None:  # no timing available: close it now so no span is left open
+                self.recorder.close(session, experiment_id=experiment_id,
+                                    oid=oid("evaluation", experiment_id, item.id, result["metric"]))
 
     @safe
     def event(self, session: Session, experiment_id: UUID, name: str, *key: object, parent: str | None = None,

@@ -30,7 +30,7 @@ ALLOWED: dict[str, type] = {
     "evalops.repeat_index": int, "evalops.attempt_no": int, "evalops.stage": str, "evalops.job.fence": int,
     "evalops.worker_id": str, "evalops.evidence_class": str, "evalops.target.mode": str, "evalops.target.adapter": str,
     "evalops.simulated": bool, "evalops.attempt.state": str, "evalops.item.state": str, "evalops.error_class": str,
-    "evalops.target.status": str, "evalops.latency_ms.simulated": int, "evalops.duration_ms.wall": int,
+    "evalops.target.status": str, "evalops.latency_ms.simulated": int, "evalops.duration_ms.wall": int, "evalops.duration_us.wall": int,
     "evalops.usage.input_tokens.simulated": int, "evalops.usage.output_tokens.simulated": int,
     "evalops.output.chars": int, "evalops.cost_micro.simulated": int, "evalops.cost_provenance": str,
     "evalops.reserved_micro": int, "evalops.budget.event": str, "evalops.budget.amount_micro": int,
@@ -136,8 +136,11 @@ class Recorder:
         """Create an observation (idempotent) and return its id. Passing `end` records a closed span or an event."""
         oid = observation_id(kind, experiment_id, *key)
         name, status = clean_text(name, 80), clean_text(status, 48)
-        safe, redactions = sanitize({"evalops.experiment_id": str(experiment_id), **attrs})
         start = start or now()
+        if end is not None:  # a span recorded with both ends carries its real measured duration
+            micros = max(int((end - start).total_seconds() * 1_000_000), 0)
+            attrs = {**attrs, "evalops.duration_ms.wall": micros // 1000, "evalops.duration_us.wall": micros}
+        safe, redactions = sanitize({"evalops.experiment_id": str(experiment_id), **attrs})
 
         def work() -> None:
             session.execute(text("""

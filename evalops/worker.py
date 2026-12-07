@@ -33,10 +33,11 @@ from evalops.datasets import Case
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.evaluation import Evidence, Result, evaluate
 from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, WorkItem
-from evalops.experiments import DomainError, load_cases, missing_evaluation, render_prompt
+from evalops.experiments import DomainError, load_cases, render_prompt
 from evalops.instrument import Trace, oid
 from evalops.targets import RETRYABLE, Scenario, ScriptedMock, TargetRequest, TargetResponse
 from evalops.telemetry import Recorder
+from evalops.telemetry import now as utc_now
 
 log = logging.getLogger("evalops.worker")
 
@@ -272,14 +273,14 @@ class Worker:
                     return "wait"  # only other in-flight reservations are in the way: they settle or release soon
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
-                item.evaluation = self._evaluation(case, manifest, Evidence(status="MISSING"))
+                item.evaluation, timings = self._evaluation_timed(case, manifest, Evidence(status="MISSING"))
                 self.trace.item_open(session, claim.experiment_id, item)
                 self.trace.event(session, claim.experiment_id, "budget.blocked", item.id,
                                  parent=oid("work_item", claim.experiment_id, item.id),
                                  attrs={"evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
                                         "evalops.budget.event": "BLOCKED", "evalops.budget.amount_micro": reservation},
                                  level="WARNING", status="budget_exhausted")
-                self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+                self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
                 self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="budget_blocked")
                 return "blocked"
             prompt = render_prompt(manifest["prompt"]["template"], case)
@@ -317,14 +318,20 @@ class Worker:
 
     # ---- settlement ----------------------------------------------------------------------------------------
     def _evaluation(self, case: Case, manifest: dict, evidence: Evidence) -> list[dict]:
-        results = []
+        return self._evaluation_timed(case, manifest, evidence)[0]
+
+    def _evaluation_timed(self, case: Case, manifest: dict, evidence: Evidence) -> tuple[list[dict], dict]:
+        """Run the evaluator per metric and record its real wall-clock start and end (not the time to write the span)."""
+        results, timings = [], {}
         for metric in manifest["scoring"]["metrics"]:
+            started = utc_now()
             try:
                 results.append(self.evaluator(metric, case, evidence).model_dump(mode="json"))
             except Exception:  # noqa: BLE001 - evaluator failures are evidence, not run failures
                 results.append(Result(case_id=case.id, metric=metric, status="EVALUATOR_ERROR", denominator=0,
                                       reason="evaluator_exception").model_dump(mode="json"))
-        return results
+            timings[metric] = (started, utc_now())
+        return results, timings
 
     def _settle(self, claim: Claim, manifest: dict, cases: dict[str, Case], item_id: UUID, attempt_id: UUID,
                 response: TargetResponse, recovery: str | None = None) -> str:
@@ -394,11 +401,11 @@ class Worker:
                 return "retry"
             evidence = (Evidence(status="OBSERVED", output=response.output) if response.outcome == "OK"
                         else Evidence(status="TARGET_ERROR"))
-            item.evaluation = self._evaluation(case, manifest, evidence)
+            item.evaluation, timings = self._evaluation_timed(case, manifest, evidence)
             item.final_attempt_id = attempt.id
             item.state = "SETTLED"
             item.updated_at = func.now()
-            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
             self.trace.item_close(session, claim.experiment_id, item,
                                   level="WARNING" if response.outcome != "OK" else None,
                                   status=None if response.outcome == "OK" else "target_error")
@@ -457,11 +464,11 @@ class Worker:
             item = session.execute(select(WorkItem).where(WorkItem.id == item_id).with_for_update()
                                    .execution_options(populate_existing=True)).scalar_one()
             item.state, item.final_attempt_id = "AMBIGUOUS", attempt.id
-            item.evaluation = self._evaluation(cases[item.case_id], manifest, Evidence(status="MISSING"))
+            item.evaluation, timings = self._evaluation_timed(cases[item.case_id], manifest, Evidence(status="MISSING"))
             self.trace.attempt_close(session, claim.experiment_id, attempt, status="ambiguous_dispatch", level="ERROR",
                                      budget_event="HOLD", budget_amount=attempt.reserved_micro,
                                      event="recovery.marked_ambiguous")
-            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+            self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
             self.trace.item_close(session, claim.experiment_id, item, level="ERROR", status="ambiguous_dispatch")
 
     def finalize(self, claim: Claim, manifest: dict, cases: dict[str, Case]) -> None:
@@ -479,9 +486,9 @@ class Worker:
                 for item in session.scalars(select(WorkItem).where(
                         WorkItem.experiment_id == claim.experiment_id, WorkItem.state == "PENDING").with_for_update()):
                     item.state = "CANCELLED"
-                    item.evaluation = missing_evaluation(cases[item.case_id], manifest["scoring"]["metrics"])
+                    item.evaluation, timings = self._evaluation_timed(cases[item.case_id], manifest, Evidence(status="MISSING"))
                     self.trace.item_open(session, claim.experiment_id, item)
-                    self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION)
+                    self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
                     self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="cancelled")
                 session.flush()
             partial = bool(counts.get("BUDGET_BLOCKED") or counts.get("AMBIGUOUS") or counts.get("PENDING"))
