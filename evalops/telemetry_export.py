@@ -13,6 +13,7 @@ changes business state.
 import json
 import logging
 import os
+import re
 import time
 from base64 import b64encode
 from dataclasses import dataclass, field
@@ -50,8 +51,10 @@ OBSERVATION_TYPES = {"experiment": "SPAN", "job": "SPAN", "work_item": "SPAN", "
 
 def origin_of(url: str) -> str:
     parsed = urlparse(url)
-    port = f":{parsed.port}" if parsed.port else ""
-    return f"{parsed.scheme}://{(parsed.hostname or '').lower()}{port}"
+    host = (parsed.hostname or "").lower()
+    host = f"[{host}]" if ":" in host else host  # IPv6 literals keep their brackets
+    port = f":{parsed.port}" if parsed.port is not None else ""
+    return f"{parsed.scheme}://{host}{port}"
 
 
 @dataclass(frozen=True, repr=False)
@@ -84,8 +87,8 @@ def load_config(env: dict | None = None) -> ExportConfig | None:
         return None
     if not (base and public and secret):
         raise ConfigError("incomplete_langfuse_configuration")
-    parsed = urlparse(base)
     try:
+        parsed = urlparse(base)
         parsed.port  # noqa: B018 - raises ValueError for a malformed port
     except ValueError:
         raise ConfigError("invalid_langfuse_url") from None
@@ -97,8 +100,13 @@ def load_config(env: dict | None = None) -> ExportConfig | None:
     loopback = host in LOOPBACK
     if parsed.scheme == "http" and not loopback:
         raise ConfigError("insecure_transport_refused")
-    origin = origin_of(base)
+    try:
+        origin = origin_of(base)
+    except ValueError:
+        raise ConfigError("invalid_langfuse_url") from None
     project = env.get("EVALOPS_LANGFUSE_PROJECT_ID") or None
+    if len(origin) > 255 or (project is not None and not re.fullmatch(r"[A-Za-z0-9_\-]{1,80}", project)):
+        raise ConfigError("invalid_langfuse_project_or_destination")  # also keeps links and stored provenance well formed
     if not loopback:
         # A global on/off flag is not authorization. The user names the exact origin that may receive data.
         approved = env.get("EVALOPS_TELEMETRY_APPROVED_DESTINATION", "").strip()
@@ -211,35 +219,36 @@ class OtlpJsonSink:
         if rejected:
             raise SinkError("partial_rejected")
 
-    def observations(self, trace_id: str, start: datetime, end: datetime, max_pages: int = 3) -> list[dict] | None:
-        """Read the trace back with the Observations API v2 (the legacy trace read API is deprecated). Bounded by time
-        range, page size and page count. None means the read failed, never that the trace is empty."""
+    def observations(self, trace_id: str, start: datetime, end: datetime, budget: int = 3) -> tuple[list[dict] | None, bool]:
+        """Read the trace back with the Observations API v2 (the legacy trace read API is deprecated). Bounded by time range,
+        page size and an exact request budget. Returns (rows, truncated). rows None means the read failed, never that the
+        trace is empty. truncated means the budget ended while a cursor was still open."""
         try:
             self._guard()
         except SinkError:
-            return None
+            return None, False
         found, cursor, window = [], None, (start - timedelta(minutes=2), end + timedelta(minutes=2))
-        for _ in range(max_pages):
-            params = {"traceId": trace_id, "fields": "core,basic,metadata", "limit": "200",
+        for _ in range(max(budget, 0)):
+            params = {"traceId": trace_id, "fields": "core,basic,metadata", "limit": "1000",
                       "fromStartTime": window[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "toStartTime": window[1].strftime("%Y-%m-%dT%H:%M:%SZ")}
             if cursor:
                 params["cursor"] = cursor
+            self.read_requests += 1  # counted before the call, so a timeout is counted too
             try:
                 response = self._client.get(self.config.base_url + "/api/public/v2/observations", params=params,
                                             headers={"Authorization": self._headers["Authorization"]}, timeout=self.config.timeout_s)
-                self.read_requests += 1
                 if response.status_code != 200:
-                    return None
+                    return None, False
                 body = response.json()
                 if not isinstance(body["data"], list):
-                    return None
+                    return None, False
                 found += [o for o in body["data"] if isinstance(o, dict)]
                 cursor = (body.get("meta") or {}).get("cursor")
             except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
-                return None
+                return None, False
             if not cursor:
-                return found
-        return found
+                return found, False
+        return found, bool(cursor)
 
 
 
@@ -260,8 +269,11 @@ def export_pending(sessions: sessionmaker, experiment_id: UUID, sink, config: Ex
         try:
             _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, summary)
         finally:
-            lock_session.execute(text("SELECT pg_advisory_unlock(hashtextextended(:k, 4))"), {"k": f"export:{experiment_id}"})
-            lock_session.commit()
+            try:
+                lock_session.execute(text("SELECT pg_advisory_unlock(hashtextextended(:k, 4))"), {"k": f"export:{experiment_id}"})
+                lock_session.commit()
+            except Exception:  # noqa: BLE001 - never leave a session-level lock on a pooled connection
+                lock_session.invalidate()
     return summary
 
 
@@ -326,8 +338,20 @@ def _export_locked(sessions, experiment_id, sink, config, now, requeue_failed, s
             break  # one failed batch ends this pass: no hammering of an unhealthy endpoint
 
 
+def _strings(value) -> list[str]:
+    """Every string inside a JSON value, nested ones included."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [t for v in value.values() for t in _strings(v)]
+    if isinstance(value, list):
+        return [t for v in value for t in _strings(v)]
+    return []
+
+
 def _forbidden_texts(session, experiment_id: UUID) -> list[str]:
-    """Content that must never appear in an outgoing payload: dataset inputs, answers and target outputs."""
+    """Content that must never appear in an outgoing payload: dataset inputs, answers, nested expected values, the prompt
+    template, context and target outputs."""
     texts = set()
     manifest = session.execute(text("SELECT manifest FROM experiment WHERE id = :e"), {"e": experiment_id}).scalar()
     version = session.execute(text("SELECT d.manifest FROM dataset_version d JOIN experiment e ON e.dataset_version_id = d.id "
@@ -335,14 +359,30 @@ def _forbidden_texts(session, experiment_id: UUID) -> list[str]:
     texts.add(manifest["prompt"]["template"])
     for case in version["cases"]:
         texts.add(case["input"])
+        texts.update(_strings(case.get("context")))
         expected = case["expected"]
-        texts.update(expected.get("answers", []))
+        texts.update(_strings(expected.get("answers")))
         if "value" in expected:
             texts.add(json.dumps(expected["value"]))
-            texts.update(str(v) for v in expected["value"].values() if isinstance(v, str))
+            texts.update(_strings(expected["value"]))
     texts.update(o for (o,) in session.execute(text("SELECT output FROM attempt WHERE experiment_id = :e AND output IS NOT NULL"),
                                                {"e": experiment_id}))
-    return [t for t in texts if t and len(t.strip()) >= 4]
+    return [t for t in texts if t and len(t.strip()) >= 3]
+
+
+def _contains(body: str, needle: str) -> bool:
+    """Match the text itself, its JSON-escaped form, a whitespace-normalized form and, for long texts, a leading fragment.
+    Short texts must match as whole tokens so that common words do not block an export without cause."""
+    candidates = {needle, json.dumps(needle, ensure_ascii=False)[1:-1], json.dumps(needle)[1:-1], " ".join(needle.split())}
+    if len(needle) >= 60:
+        candidates.add(needle[:40])
+    for candidate in candidates:
+        if len(candidate) >= 8:
+            if candidate.lower() in body:
+                return True
+        elif candidate and re.search(r"(?<![A-Za-z0-9])" + re.escape(candidate.lower()) + r"(?![A-Za-z0-9])", body):
+            return True
+    return False
 
 
 def payload_violations(sessions: sessionmaker, experiment_id: UUID, payload: dict) -> list[str]:
@@ -357,7 +397,7 @@ def payload_violations(sessions: sessionmaker, experiment_id: UUID, payload: dic
     with sessions() as session:
         forbidden = _forbidden_texts(session, experiment_id)
     lowered = body.lower()
-    if any(t.lower() in lowered for t in forbidden):
+    if any(_contains(lowered, t) for t in forbidden):
         problems.append("dataset_or_output_text_in_payload")
     return problems
 
@@ -377,9 +417,9 @@ def preflight(sessions: sessionmaker, experiment_id: UUID, config: ExportConfig)
 
 def _remote_matches(local: dict, remote: dict, experiment_id: UUID, config: ExportConfig, trace_id: str) -> str | None:
     """None when the remote observation agrees with the local evidence, otherwise a short reason code."""
-    if remote.get("traceId") not in (None, trace_id):
-        return "trace_mismatch"
-    if remote.get("projectId") not in (None, config.project_id):
+    if remote.get("traceId") != trace_id:
+        return "trace_mismatch"  # a remote row must state its trace
+    if config.project_id is not None and remote.get("projectId") not in (None, config.project_id):
         return "project_mismatch"
     if str(remote.get("type", "")).upper() != OBSERVATION_TYPES[local["kind"]]:
         return "type_mismatch"
@@ -409,36 +449,43 @@ def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink, con
                 "requests": 0}
     start = min(r["start_time"] for r in locals_.values())
     end = max(r["end_time"] for r in locals_.values())
-    remote, polls, before = {}, 0, sink.read_requests
-    for polls in range(1, max(config.max_read_requests, 1) + 1):  # bounded: ingestion is asynchronous, not infinite
-        got = sink.observations(trace_id, start, end)
+    remote, polls, before, truncated, duplicates = {}, 0, sink.read_requests, False, set()
+    while sink.read_requests - before < max(config.max_read_requests, 1):  # exact total request budget, pages included
+        polls += 1
+        got, truncated = sink.observations(trace_id, start, end, budget=max(config.max_read_requests, 1) - (sink.read_requests - before))
         if got is None:
-            if polls >= 1 and not remote:
+            if not remote:
                 return {"read_back": "unavailable", "expected": len(locals_), "confirmed": 0, "missing": len(locals_),
                         "mismatched": {}, "polls": polls, "requests": sink.read_requests - before}
             break
-        remote = {str(o["id"]): o for o in got if "id" in o}
-        if set(locals_) <= set(remote) or sink.read_requests - before >= config.max_read_requests:
+        remote, duplicates = {}, set()
+        for o in got:
+            if "id" in o:
+                (duplicates.add(str(o["id"])) if str(o["id"]) in remote else None)
+                remote[str(o["id"])] = o
+        if set(locals_) <= set(remote) or sink.read_requests - before >= max(config.max_read_requests, 1):
             break
-        if polls < config.max_read_requests:
-            sleep(config.poll_interval_s)
+        sleep(config.poll_interval_s)
     confirmed, mismatched = [], {}
     for oid, local in locals_.items():
         if oid in remote:
-            reason = _remote_matches(local, remote[oid], experiment_id, config, trace_id)
+            reason = "duplicate_remote_id" if oid in duplicates else _remote_matches(local, remote[oid], experiment_id, config, trace_id)
             (mismatched.__setitem__(oid, reason) if reason else confirmed.append(oid))
     with sessions() as session, session.begin():
         if confirmed:
             session.execute(text("UPDATE telemetry_export SET status = 'CONFIRMED', confirmed_at = now(), readback_detail = NULL, "
-                                 "updated_at = now() WHERE experiment_id = :e AND observation_id = ANY(:ids)"),
-                            {"e": experiment_id, "ids": confirmed})
+                                 "updated_at = now() WHERE experiment_id = :e AND observation_id = ANY(:ids) AND destination = :d "
+                                 "AND status IN ('SUBMITTED', 'CONFIRMED', 'MISMATCH')"),
+                            {"e": experiment_id, "ids": confirmed, "d": config.destination})
         for oid, reason in mismatched.items():
             session.execute(text("UPDATE telemetry_export SET status = 'MISMATCH', readback_detail = :r, updated_at = now() "
-                                 "WHERE experiment_id = :e AND observation_id = :o"), {"e": experiment_id, "o": oid, "r": reason})
+                                 "WHERE experiment_id = :e AND observation_id = :o AND destination = :d AND status IN ('SUBMITTED', 'CONFIRMED', "
+                                 "'MISMATCH')"), {"e": experiment_id, "o": oid, "r": reason, "d": config.destination})
     missing = len(locals_) - len(confirmed) - len(mismatched)
     return {"read_back": "ok", "expected": len(locals_), "found_remote": len(set(locals_) & set(remote)), "confirmed": len(confirmed),
             "missing": missing, "mismatched": dict(sorted({r: list(mismatched.values()).count(r) for r in set(mismatched.values())}.items())),
-            "polls": polls, "requests": sink.read_requests - before, "extra_remote": len(set(remote) - set(locals_))}
+            "polls": polls, "requests": sink.read_requests - before, "extra_remote": len(set(remote) - set(locals_)),
+            "truncated": truncated}
 
 
 def summary(session, experiment_id: UUID) -> dict:
@@ -477,6 +524,8 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
         overall = "PARTIAL"
     elif exports.get("FAILED_TERMINAL", 0):
         overall = "FAILED"
+    elif exports.get("RETRY", 0):
+        overall = "RETRYING"
     else:
         overall = "NOT_EXPORTED"
     url = None
@@ -490,7 +539,8 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
                            "redactions": int(sum(r[3] for r in rows)), "orphan_parents": sum(r[4] for r in rows)},
         "export": {"configured": config is not None, "overall": overall, "by_status": exports, "error_classes": errors,
                    "destinations": destinations,
-                   "destination_matches_config": bool(config) and all(d["destination"] == config.destination for d in destinations),
+                   "destination_matches_config": (bool(config) and all(d["destination"] == config.destination for d in destinations))
+                   if destinations else None,
                    # open spans are evidence that cannot be exported yet, so they count against full delivery
                    "all_delivered": complete, "delivered_partial": bool(delivered) and not complete},
         "langfuse_url": url, "langfuse_url_verified": bool(url) and overall == "CONFIRMED",

@@ -60,10 +60,10 @@ class Trace:
                attrs={**BASE, "evalops.job.fence": fence, "evalops.worker_id": worker_id})
 
     @safe
-    def item_open(self, session: Session, experiment_id: UUID, item) -> str:
+    def item_open(self, session: Session, experiment_id: UUID, item, start=None) -> str:
         return self.recorder.open(
             session, experiment_id=experiment_id, kind="work_item", key=(item.id,), name=f"case:{item.case_id}"[:80],
-            parent=self._root(experiment_id),
+            parent=self._root(experiment_id), start=start,
             attrs={**BASE, "evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
                    "evalops.repeat_index": item.repeat_index, "evalops.stage": item.stage})
 

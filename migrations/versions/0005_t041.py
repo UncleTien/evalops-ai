@@ -20,6 +20,11 @@ def upgrade() -> None:
     op.create_check_constraint(
         "ck_export_status", "telemetry_export",
         "status IN ('PENDING','RETRY','SUBMITTED','CONFIRMED','FAILED_TERMINAL','MISMATCH')")
+    # Rows delivered before provenance existed (none outside tests) get an explicit legacy marker, not invented data.
+    op.execute("""
+        UPDATE telemetry_export SET destination = 'legacy-unknown', submitted_at = updated_at,
+            trace_id = left(encode(sha256(convert_to('evalops:trace:' || experiment_id::text, 'UTF8')), 'hex'), 32)
+        WHERE status IN ('SUBMITTED', 'CONFIRMED') AND destination IS NULL""")
     op.create_check_constraint(
         "ck_export_provenance", "telemetry_export",
         "status NOT IN ('SUBMITTED','CONFIRMED','MISMATCH') OR (destination IS NOT NULL AND trace_id IS NOT NULL AND submitted_at IS NOT NULL)")

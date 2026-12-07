@@ -78,7 +78,7 @@ def test_credentials_are_never_sent_to_a_destination_other_than_the_configured_o
     with pytest.raises(tx.SinkError) as caught:
         sink.send({"resourceSpans": []})
     assert caught.value.error_class == "destination_mismatch" and not seen
-    assert sink.observations("a" * 32, T0, T0) is None  # read-back is guarded as well
+    assert sink.observations("a" * 32, T0, T0) == (None, False)  # read-back is guarded as well
     assert not seen
 
 
@@ -90,7 +90,7 @@ def test_redirects_are_never_followed_and_credentials_do_not_travel_with_them(en
         result = tx.export_pending(env.sessions, UUID(exp), tx.OtlpJsonSink(cfg), cfg, now=T0)
         assert result["failed_terminal"] == 30 and result["submitted"] == 0 and not elsewhere.requests
         assert env.sql("SELECT DISTINCT error_class FROM telemetry_export WHERE experiment_id = :e", e=exp) == [("rejected",)]
-        assert tx.OtlpJsonSink(cfg).observations(trace_id(exp), T0, T0) is None and not elsewhere.requests
+        assert tx.OtlpJsonSink(cfg).observations(trace_id(exp), T0, T0)[0] is None and not elsewhere.requests
 
 
 def test_secrets_stay_out_of_results_logs_and_database_rows(env, caplog):
@@ -149,6 +149,7 @@ def remote_view(env, exp, project="proj-1", only=None, **overrides):
 
 
 def v2_sink(handler_data, **kw):
+    kw.setdefault("project_id", "proj-1")
     """handler_data: list of pages (each a list) returned in order, then the last page repeats."""
     pages, calls = list(handler_data), []
 
@@ -158,7 +159,7 @@ def v2_sink(handler_data, **kw):
         calls.append(request)
         page = pages[min(len(calls) - 1, len(pages) - 1)]
         return httpx.Response(200, json=page if isinstance(page, dict) else {"data": page, "meta": {"cursor": None}})
-    sink = mock_sink(handler, project_id="proj-1", **kw)
+    sink = mock_sink(handler, **kw)
     return sink, calls
 
 
@@ -177,7 +178,7 @@ def test_a_faithful_remote_confirms_everything_and_the_link_becomes_verified(env
     request = calls[0]
     assert request.url.path == "/api/public/v2/observations"
     params = dict(request.url.params)
-    assert params["traceId"] == trace_id(exp) and params["fields"] == "core,basic,metadata" and params["limit"] == "200"
+    assert params["traceId"] == trace_id(exp) and params["fields"] == "core,basic,metadata" and params["limit"] == "1000"
     assert "fromStartTime" in params and "toStartTime" in params and "Basic" in request.headers["authorization"]
     with env.sessions() as session:
         info = tx.status(session, UUID(exp), cfg)
@@ -365,3 +366,128 @@ def test_the_planned_synthetic_experiment_has_the_hand_derived_observation_count
         counts[r["kind"]] = counts.get(r["kind"], 0) + 1
     assert counts == {"experiment": 1, "job": 1, "work_item": 6, "attempt": 7, "evaluation": 6, "event": 17} and len(rows) == 38
     assert sum(1 for r in rows if r["level"] == "ERROR") == 2 and sum(1 for r in rows if r["kind"] == "attempt" and r["status"] == "timeout") == 1
+
+
+# ---- regressions for the T04.1 review ------------------------------------------------------------------------
+@pytest.mark.parametrize("project", ["x" * 81, "has/slash", "has?query", "has space", "über", "a#b"])
+def test_project_ids_are_validated_before_anything_is_sent(project):
+    with pytest.raises(tx.ConfigError) as caught:
+        tx.load_config(env_for(ORIGIN, approved=ORIGIN, project=project))
+    assert caught.value.code == "invalid_langfuse_project_or_destination"
+    assert tx.load_config(env_for(ORIGIN, approved=ORIGIN, project="x" * 80)).project_id == "x" * 80
+
+
+def test_ipv6_loopback_and_port_zero_are_handled_without_raw_exceptions():
+    assert tx.load_config(env_for("http://[::1]:3000")).destination == "http://[::1]:3000"
+    assert tx.load_config(env_for("http://127.0.0.1:0")).destination == "http://127.0.0.1:0"
+    with pytest.raises(tx.ConfigError):
+        tx.load_config(env_for("http://[::1"))  # malformed bracket is a ConfigError, not a traceback
+
+
+def test_a_loopback_destination_without_a_project_id_does_not_mismatch_on_the_remote_project(env):
+    exp = run(env, metrics=["exact-match"])
+    cfg = config(project_id=None)
+    tx.export_pending(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(200, json={})), cfg, now=T0)
+    sink, _ = v2_sink([remote_view(env, exp, project="whatever-the-server-says")], project_id=None, max_read_requests=2)
+    result = tx.confirm(env.sessions, UUID(exp), sink, cfg, sleep=lambda s: None)
+    assert result["confirmed"] == 30 and result["mismatched"] == {}
+
+
+def test_a_remote_row_without_a_trace_or_with_a_duplicate_id_is_not_confirmed(env):
+    exp = exported(env)
+    rows = remote_view(env, exp)
+    victim = rows[3]["id"]
+    rows[3].pop("traceId")
+    rows.append({**rows[5], "name": "forged duplicate"})
+    sink, _ = v2_sink([rows], max_read_requests=1)
+    result = tx.confirm(env.sessions, UUID(exp), sink, config(project_id="proj-1", max_read_requests=1), sleep=lambda s: None)
+    assert result["mismatched"] == {"trace_mismatch": 1, "duplicate_remote_id": 1} and result["confirmed"] == 28
+    assert env.sql("SELECT readback_detail FROM telemetry_export WHERE experiment_id = :e AND observation_id = :o", e=exp, o=victim) == [("trace_mismatch",)]
+
+
+def test_the_read_back_request_budget_is_exact_even_with_pagination_and_failures(env):
+    exp = exported(env)
+    full = remote_view(env, exp)
+    endless = [{"data": full[i:i + 1], "meta": {"cursor": f"c{i}"}} for i in range(30)]  # a cursor that never ends
+    sink, calls = v2_sink(endless, max_read_requests=4)
+    result = tx.confirm(env.sessions, UUID(exp), sink, config(project_id="proj-1", max_read_requests=4), sleep=lambda s: None)
+    assert len(calls) == 4 and result["requests"] == 4 and result["truncated"] is True and result["confirmed"] <= 4
+    broken = mock_sink(lambda r: (_ for _ in ()).throw(httpx.ReadTimeout("x")), project_id="proj-1")
+    tx.confirm(env.sessions, UUID(exp), broken, config(project_id="proj-1", max_read_requests=3), sleep=lambda s: None)
+    assert broken.read_requests == 1  # a failed request is counted, and a first failure stops the read-back
+
+
+def test_confirm_cannot_overwrite_rows_that_moved_to_another_destination(env):
+    exp = exported(env)
+    env.sql("UPDATE telemetry_export SET destination = 'http://127.0.0.1:1' WHERE experiment_id = :e", e=exp)
+    sink, _ = v2_sink([remote_view(env, exp)], max_read_requests=1)
+    result = tx.confirm(env.sessions, UUID(exp), sink, config(project_id="proj-1", max_read_requests=1), sleep=lambda s: None)
+    assert result["read_back"] == "nothing_to_confirm" and export_status(env, exp) == {"SUBMITTED": 30}
+
+
+def test_payload_policy_catches_escaped_nested_and_short_text_without_blocking_common_words(env):
+    cases = [{"id": "esc-a", "task_type": "qa", "input": 'Say "hi"\nthere', "expected": {"answers": ["NY"]}, "split": "test", "source_family": "z"},
+             {"id": "esc-b", "task_type": "extraction", "input": "list items please", "split": "dev", "source_family": "y",
+              "expected": {"value": {"items": ["alpha-secret-item"], "note": None}, "schema": {"type": "object", "properties": {
+                  "items": {"type": "array"}, "note": {"type": ["string", "null"]}}, "required": ["items", "note"]},
+                           "paths": ["/note"]}}]
+    imported = env.client.post("/v1/datasets/imports", json={"dataset_key": "t041-policy", "title": "p", "format": "json", "mode": "commit",
+                                                              "content": json.dumps(cases)}).json()["version"]
+    frozen = env.client.post(f"/v1/dataset-versions/{imported['id']}/freeze", json={"expected_checksum": imported["checksum"]}).json()
+    insert = ("INSERT INTO observation (experiment_id, observation_id, trace_id, kind, name, level, start_time, end_time, attributes, "
+              "redactions) VALUES (:e, 'f0f0f0f0f0f0f0f0', :t, 'event', :n, 'DEFAULT', now(), now(), '{}'::jsonb, 0)")
+    # observations are append-only, so every probe gets its own experiment. Texts under 3 characters ("NY") are a documented
+    # residual risk: they cannot be told apart from ids and enums, and span names are length-limited and charset-restricted anyway.
+    probes = (('Say "hi"\nthere', True), ("alpha-secret-item", True), ("NY", False), ("error", False), ("NYC and new york", False),
+              ("target.dispatch", False))
+    for name, leaks in probes:
+        exp = env.create(env.body(CORRECT, metrics=["exact-match"], version_id=frozen["id"]))["id"]
+        env.run(exp)
+        env.sql(insert, e=exp, t=trace_id(exp), n=name)
+        found = tx.preflight(env.sessions, UUID(exp), config())["violations"]
+        assert (found == ["dataset_or_output_text_in_payload"]) is leaks, (name, found)
+
+
+def test_spans_never_start_before_their_parent_on_the_blocked_and_cancelled_paths(env):
+    blocked = run(env, {"default": [{"kind": "missing_usage"}]}, cap=330)
+    rows = observations(env, blocked)
+    for span in by(rows, kind="evaluation"):
+        parent = next(r for r in rows if r["id"] == span["parent"])
+        assert parent["start"] <= span["start"] <= span["end"] <= parent["end"]
+    exp = env.create(env.body(CORRECT, metrics=["exact-match"]))["id"]
+    state = {"done": False}
+
+    def cancel(point, ctx):
+        if point == "after_intent" and not state["done"]:
+            state["done"] = True
+            env.client.post(f"/v1/experiments/{exp}/cancel", json={})
+    env.run(exp, Worker(env.sessions, fault=cancel))
+    rows = observations(env, exp)
+    cancelled = [r for r in by(rows, kind="evaluation") if r["status"] == "missing"]
+    assert cancelled
+    for span in cancelled:
+        parent = next(r for r in rows if r["id"] == span["parent"])
+        assert parent["start"] <= span["start"] <= span["end"] <= parent["end"]
+
+
+def test_retrying_is_a_distinct_overall_status_and_empty_destinations_are_not_a_match(env):
+    exp = run(env, metrics=["exact-match"])
+    cfg = config(project_id="proj-1")
+    tx.export_pending(env.sessions, UUID(exp), mock_sink(lambda r: httpx.Response(503, json={})), cfg, now=T0)
+    with env.sessions() as session:
+        info = tx.status(session, UUID(exp), cfg)
+    assert info["export"]["overall"] == "RETRYING" and info["export"]["destination_matches_config"] is None
+
+
+def test_legacy_rows_survive_the_provenance_migration(env):
+    from alembic import command
+    exp = run(env, metrics=["exact-match"])
+    try:
+        command.downgrade(env.config, "0004_t04")
+        env.sql("INSERT INTO telemetry_export (experiment_id, observation_id, status, attempts) "
+                "SELECT experiment_id, observation_id, 'SUBMITTED', 1 FROM observation WHERE experiment_id = :e", e=exp)
+        command.upgrade(env.config, "head")
+        row = env.sql("SELECT destination, trace_id, submitted_at IS NOT NULL FROM telemetry_export WHERE experiment_id = :e LIMIT 1", e=exp)[0]
+        assert row == ("legacy-unknown", trace_id(exp), True)
+    finally:
+        command.upgrade(env.config, "head")

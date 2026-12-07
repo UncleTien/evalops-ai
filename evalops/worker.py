@@ -274,7 +274,7 @@ class Worker:
                 # Known required reservation exceeds the budget that can ever be available: nothing is dispatched.
                 item.state = "BUDGET_BLOCKED"
                 item.evaluation, timings = self._evaluation_timed(case, manifest, Evidence(status="MISSING"))
-                self.trace.item_open(session, claim.experiment_id, item)
+                self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()))
                 self.trace.event(session, claim.experiment_id, "budget.blocked", item.id,
                                  parent=oid("work_item", claim.experiment_id, item.id),
                                  attrs={"evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
@@ -487,7 +487,7 @@ class Worker:
                         WorkItem.experiment_id == claim.experiment_id, WorkItem.state == "PENDING").with_for_update()):
                     item.state = "CANCELLED"
                     item.evaluation, timings = self._evaluation_timed(cases[item.case_id], manifest, Evidence(status="MISSING"))
-                    self.trace.item_open(session, claim.experiment_id, item)
+                    self.trace.item_open(session, claim.experiment_id, item, start=min(t[0] for t in timings.values()))
                     self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings)
                     self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="cancelled")
                 session.flush()
