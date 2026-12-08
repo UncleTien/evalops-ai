@@ -32,6 +32,19 @@ Sent options: `max_tokens` 64, `temperature` 0, `seed` 7, `stream` false, routin
 
 **Local bound** is the figure the gateway checks before sending: UTF-8 bytes of both messages, plus 16 per message, plus 16. **Approx.** is characters divided by 4 plus about 8. Both are local estimates. The provider counts with each model's own tokenizer, so neither is a provider limit and neither is guaranteed. All six are below the 320 limit. `p-ext-1` has the least margin (303).
 
+## Checksums (what you are approving)
+
+| Item | SHA-256 |
+|---|---|
+| `tests/fixtures/t06_pilot_cases.json` (file bytes) | `6651c6c33cc3a91b5223272b1356759397ebfc27f0bf28af7d9d9c50c726ae4c` |
+| `tests/fixtures/t06_pilot_prompt.json` (file bytes) | `fe6092b0987c4ac43136374ad06e7f1b23af86ea4398347ef6c067c9cf8a2e47` |
+| Prompt snapshot checksum (`pilot-qa` v1, canonical form of id, version, system and template) | `394686905063bbf0616ccd8cc611777a469ba72c21da7688af443365ff62d22c` |
+| Dataset version checksum for the exact import request below | `d31b0478fcd51b019f058e9cdb89332fc9710dd30c927cc693010bed23298f3a` |
+
+Case content digests (first 16 hex digits): p-qa-1 `86ce226b177fae46`, p-qa-2 `abed0f42ef1da482`, p-qa-3 `02396c4976e6259f`, p-qa-4 `dfe04eed8dae6c19`, p-ext-1 `610b9677e484a14e`, p-ext-2 `5514160b35251b63`.
+
+The dataset checksum also depends on the dataset key and title. It is the value of the import request `{"dataset_key": "t06-pilot", "title": "T06 pilot synthetic cases", "format": "json", "content": <the cases file>, "mode": "commit"}`. The freeze call must pass this value as `expected_checksum`, so a changed file or request is refused. Nothing has been imported or frozen outside throw-away test databases.
+
 ## Evaluation contract
 
 - QA: the output is compared with the expected answer list after NFC, case folding and whitespace collapsing. PASS gives 1.0, otherwise 0.0.

@@ -241,3 +241,21 @@ All local: PostgreSQL 16.15 and the loopback provider fixture. No provider reque
 | Live behavior | Real provider | NOT_RUN | PENDING_USER_ACTION |
 
 Review: a separate read-only agent (not an external audit) found no Critical or Major issue. Fixed from its notes: the request digest of earlier experiments is preserved (an old idempotent create still replays), a reconciled attempt no longer blocks resume forever, model matching no longer accepts a different model that shares a prefix, and `experiment run` exits 40 when it stops at a checkpoint. Accepted: a pause takes precedence over the `ambiguous_dispatch` terminal reason (the ambiguous items stay in the evidence), and attempts marked "not dispatched" count against the allowance, which is conservative.
+
+## T06.4 final preflight and acceptance readiness (keyless)
+
+Repository check: branch `feat/t06-real-llm-gateway` at `47b6130`, equal to its remote, clean tree before this checkpoint. `main` is `e34f4c6` (accepted T05) and contains no T06 commit. CI 47972918433, Security 47972918535 and Evaluation gate 47972918498 succeeded on `47b6130`. Repository Private, default branch `main`.
+
+| Check | Result | Status |
+|---|---|---|
+| Rehearsal of the planned pilot with the real CLI and API against a loopback fixture | Two models on the same six-case dataset, one dispatch then pause per experiment (exit 40), explicit resume, six dispatches each, twelve in total, no retry, concurrency 1. A seventh attempt is refused by the database. | PASS (fixture) |
+| Request contract | Every request body is checked: model, two messages, `max_tokens` 64, `stream` false, temperature 0, seed 7, routing block with `max_price` from the snapshot, Bearer credential. | PASS (fixture) |
+| Financial evidence | Reservation 12 and 87 micro-USD per request. Spend recomputed with Decimal equals the ledger. No hold, no overrun, no breach. Actual provider cost unverified. | PASS (fixture), live NOT_RUN |
+| Compatible evaluation | Same dataset, prompt, scoring and execution. Comparison compatible with only the target axis changed. | PASS (fixture) |
+| Stop conditions | A model-mismatch issue keeps the first experiment paused, refuses resume and leaves the second experiment uncreated. | PASS (fixture) |
+| Cross-experiment behavior | Two queued experiments run independently. Sequential creation and per-experiment `experiment run` are the control. | PASS, documented |
+| Privacy | The credential is absent from every table, report and trace. No prompt text in telemetry. Export is refused for model targets. | PASS (fixture) |
+| Dataset review | Six cases, checksums and rendered inputs ready. Not reviewed, not frozen. | PENDING_USER_ACTION |
+| Live provider verification | [Checklist](t06_live_verification_checklist.md) prepared, every box open. | NOT_RUN |
+
+Local regression for this checkpoint is recorded in the [worklog](../../worklog.md#t064--final-preflight-and-acceptance-readiness).

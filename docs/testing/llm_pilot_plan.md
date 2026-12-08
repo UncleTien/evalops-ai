@@ -103,6 +103,10 @@ Experiment request (template, one per model, `<dataset>` is the frozen dataset v
  "budget": {"cap_micro_usd": 5000}}
 ```
 
+## Local rehearsal result (keyless, no provider)
+
+[`tests/test_t06_pilot_rehearsal.py`](../../tests/test_t06_pilot_rehearsal.py) runs the whole plan against a loopback fixture with the real CLI and API: both experiments on one dataset, `dispatch_limit` 1, concurrency 1, one attempt per case, stage 1 pauses at one request per experiment (exit code 40), explicit resume, then the same request and key continue to six dispatches each and twelve in total. It checks every request body and routing block against values written in the test, the reservation (12 and 87 micro-USD), the spend recomputed with Decimal from the price snapshot, the returned model and serving provider fields, evaluation results, ledger invariants, a compatible comparison between the two models, credential and prompt absence from every table and trace, local-only telemetry, and that a seventh attempt is refused by the database. A model-mismatch issue in the first experiment keeps it paused and blocks resume while the second experiment does not exist. The script also shows that two queued experiments are independent (a worker on the global queue gives the second its first request without any review of the first), so **the plan creates the second experiment only after the first one's stage 1 is reviewed, and runs each experiment by its own `experiment run` command, which claims only that experiment.** None of this is live evidence.
+
 ## Stop conditions
 
 The pilot stays paused or stops, and I do not change the model, relax privacy or raise a budget to continue, if any of these appears: a reservation overrun, a budget breach, an unknown financial liability, an unexpected provider response, a returned model that is not the requested model or a dated snapshot of it, a routing policy violation, a privacy concern, missing usage or cost evidence, or an unexpected operational failure. The resume itself is refused automatically for a recorded overrun, an unreconciled hold, an unreconciled operational failure, a model mismatch or missing response evidence. A model answering a case wrongly is an evaluation result. It is distinct from a provider contract failure (an error class, a missing field, a malformed or truncated response) and does not stop the pilot.
@@ -122,6 +126,10 @@ EVALOPS_LLM_API_KEY_OPENROUTER=<keep your existing key>
 ```
 
 Leave `EVALOPS_LLM_ALLOW_LOOPBACK` unset. The credential alias in the target profile is `OPENROUTER`. A value containing `<` or `>` makes the shell fail when sourcing `.env`.
+
+## Evidence to record
+
+Use the [live verification checklist](t06_live_verification_checklist.md). It lists, per item, where to read the value and when to stop.
 
 ## Steps after you approve
 

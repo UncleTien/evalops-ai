@@ -220,3 +220,13 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Preflight** — One public `GET /api/v1/models` at 2026-12-08T02:32Z. Both models listed, prices and supported parameters unchanged. Reservation 12 and 87 micro-USD per request, worst case USD 0.000072 and USD 0.000522 for six, recomputed with the real code. `.env` re-checked by presence and format only. The models line still holds placeholders. Not edited. No credential read or shown. No account or credit change.
 - **Cost** — USD 0 inference. One free public GET.
 - **Status** — T06 BLOCKED (PENDING_USER_ACTION). Not merged. T07 not started.
+
+## T06.4 · Final preflight and acceptance readiness
+
+- **Owner direction** — ADR-13, ADR-14 and ADR-15 accepted technically. T06 is not accepted. No new feature, no external request, no credential read.
+- **Repository** — Branch `feat/t06-real-llm-gateway` at `47b6130`, local equals remote, tree clean. `main` stays `e34f4c6` (accepted T05). Workflows on `47b6130`: CI 47972918433, Security 47972918535, Evaluation gate 47972918498, all success. Repository Private, default branch `main`. Documentation consistency passed.
+- **Rehearsal** — Added `tests/test_t06_pilot_rehearsal.py`: the two-model, two-stage pilot executed with the real CLI and API against a loopback fixture (6 + 6 dispatches, pause and resume, ledger, privacy, compatible comparison, stop conditions). It surfaced no defect. It also confirms the operational rule that the second experiment is created only after the first one's stage 1 review, since queued experiments are independent.
+- **Dataset** — Checksums, rendered inputs and the exact import request recorded in the review sheet. The dataset checksum depends on the dataset key and title, so the freeze must use the stated request. Nothing imported or frozen outside throw-away test databases.
+- **Readiness** — Added the [live verification checklist](docs/testing/t06_live_verification_checklist.md). Pricing snapshot unchanged (2026-12-08). Actual cost, billing unit, `data_collection: deny`, `max_price` and serving provider remain unverified.
+- **Cost** — USD 0. No request to any external service in this checkpoint.
+- **Status** — T06 BLOCKED (PENDING_USER_ACTION). Not merged. T07 not started.
