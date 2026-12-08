@@ -89,6 +89,7 @@ class ExecutionSpec(Contract):
 class BudgetSpec(Contract):
     cap_micro_usd: int = Field(gt=0, le=10_000_000_000)
     price_table_version: Literal["mock-price-v1"] = "mock-price-v1"
+    approval_id: UUID | None = Field(default=None, strict=False)  # required for real-provider spend
 
 
 class ExperimentRequest(Contract):
@@ -265,6 +266,7 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
         | {"max_attempts": estimated["max_attempts_per_item"]},
         "budget": {
             "currency": "USD", "unit": "micro-usd", "cap_micro": request.budget.cap_micro_usd,
+            **({"approval_id": str(request.budget.approval_id)} if request.budget.approval_id else {}),
             "price_table": table.as_dict(), "price_table_digest": digest(table.as_dict()),
             "cost_provenance": provenance, "pricing_snapshot": pricing_snapshot, "estimate": {k: estimated[k] for k in (
                 "work_items", "worst_case_attempt_micro", "worst_case_total_micro", "fully_funded")},
@@ -279,8 +281,10 @@ def create_experiment(session: Session, request: ExperimentRequest, idempotency_
     """Returns (experiment, created). The caller owns the transaction. Manifest, job, ledger and work items
     commit together or not at all."""
     dumped = request.model_dump(mode="json")
-    if dumped["execution"].get("dispatch_limit") is None:
-        dumped["execution"].pop("dispatch_limit", None)  # keeps the digest of every pre-checkpoint request unchanged
+    # Fields added later are dropped when unset, so the digest of every earlier request is unchanged.
+    for section, field in (("execution", "dispatch_limit"), ("budget", "approval_id")):
+        if dumped[section].get(field) is None:
+            dumped[section].pop(field, None)
     request_digest = digest(dumped)
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": idempotency_key})
     existing = session.scalar(select(Experiment).where(Experiment.idempotency_key == idempotency_key))
@@ -296,12 +300,15 @@ def create_experiment(session: Session, request: ExperimentRequest, idempotency_
     if not estimated["can_dispatch_one_attempt"]:
         raise DomainError(422, "budget_below_one_attempt")
     manifest = build_manifest(request, version, cases)
+    from evalops import approvals
+    approvals.check_new_experiment(session, request, manifest, len(cases))
     experiment = Experiment(
         id=uuid4(), idempotency_key=idempotency_key, request_digest=request_digest, manifest=manifest,
         manifest_checksum=digest(manifest), dataset_version_id=version.id,
     )
     session.add(experiment)
     session.flush()
+    approvals.bind(session, experiment.id, request.budget.approval_id)
     session.add(Job(experiment_id=experiment.id))
     session.add(BudgetAccount(experiment_id=experiment.id, cap_micro=request.budget.cap_micro_usd))
     if request.execution.dispatch_limit is not None:

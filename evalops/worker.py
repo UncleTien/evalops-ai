@@ -27,7 +27,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from evalops import budget
+from evalops import approvals, budget, judge
 from evalops.database import DatasetVersion
 from evalops.datasets import Case
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
@@ -135,7 +135,7 @@ class Worker:
 
     def run_forever(self, stop: threading.Event, poll_seconds: float = 0.5) -> None:
         while not stop.is_set():
-            if self.run_once() is None:
+            if self.run_once() is None and not judge.run_once(self.sessions):
                 stop.wait(poll_seconds)
 
     def run_claim(self, claim: Claim) -> None:
@@ -300,7 +300,8 @@ class Worker:
             account = budget.snapshot(session, claim.experiment_id, lock=True)
             # ADR-14: a recorded overrun means the worst-case bound was wrong, so nothing new is admitted. Requests that
             # were already in flight still settle. Otherwise admit only if the reservation fits in the open budget.
-            halted = account.overrun_micro > 0
+            stale = approvals.dispatch_problem(session, manifest)  # revoked or expired since admission of the run
+            halted = account.overrun_micro > 0 or stale is not None
             if halted or budget.available(account) < reservation:
                 if not halted and (account.cap_micro - account.spent_micro - account.held_micro
                                    - account.overrun_micro >= reservation):
@@ -313,7 +314,7 @@ class Worker:
                                  parent=oid("work_item", claim.experiment_id, item.id),
                                  attrs={"evalops.work_item_id": str(item.id), "evalops.case_id": item.case_id,
                                         "evalops.budget.event": "BLOCKED", "evalops.budget.amount_micro": reservation},
-                                 level="WARNING", status="budget_exhausted", context=context)
+                                 level="WARNING", status=(stale or "budget_exhausted")[:48], context=context)
                 self.trace.evaluation(session, claim.experiment_id, item, item.evaluation, EVALUATOR_VERSION, timings,
                                       context=context)
                 self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="budget_blocked")
@@ -574,13 +575,16 @@ class Worker:
                     self.trace.item_close(session, claim.experiment_id, item, level="WARNING", status="cancelled")
                 session.flush()
             partial = bool(counts.get("BUDGET_BLOCKED") or counts.get("AMBIGUOUS") or counts.get("PENDING"))
+            # Read before the job is modified: a query in between would flush a half-written terminal state.
+            blocked_by = ((approvals.dispatch_problem(session, manifest) or "budget_exhausted")
+                          if counts.get("BUDGET_BLOCKED") else None)
             if cancelling:
                 job.state, job.terminal_reason, job.completion = "CANCELLED", "cancel_requested", "PARTIAL"
             elif counts.get("AMBIGUOUS"):
                 job.state, job.terminal_reason, job.completion = "INTERRUPTED", "ambiguous_dispatch", "PARTIAL"
             else:
                 job.state, job.completion = "COMPLETED", "PARTIAL" if partial else "COMPLETE"
-                job.terminal_reason = "budget_exhausted" if counts.get("BUDGET_BLOCKED") else "all_items_settled"
+                job.terminal_reason = blocked_by or "all_items_settled"
             job.finished_at = func.now()
             bad = job.state in ("FAILED", "INTERRUPTED")
             self.trace.finish(session, claim.experiment_id, claim.fence, job_state=job.state, completion=job.completion,

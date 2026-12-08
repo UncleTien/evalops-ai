@@ -63,7 +63,7 @@ def observation_id(kind: str, *parts: object) -> str:
 def live_secrets() -> list[str]:
     """Values that must never appear in telemetry, taken from the running process environment."""
     values = [os.environ.get(name, "") for name in ("EVALOPS_OPERATOR_TOKEN", "EVALOPS_POSTGRES_PASSWORD", "PGPASSWORD",
-                                                    "EVALOPS_LANGFUSE_SECRET_KEY", "EVALOPS_LANGFUSE_PUBLIC_KEY")]
+                                                    "EVALOPS_LANGFUSE_SECRET_KEY", "EVALOPS_LANGFUSE_PUBLIC_KEY", "EVALOPS_REVIEWER_TOKEN")]
     url = os.environ.get("EVALOPS_DATABASE_URL", "")
     match = re.search(r"://[^:/@]*:([^@]+)@", url)
     if match:

@@ -1,10 +1,14 @@
 """Private T01 registry and pure scoring endpoints."""
 
 import hmac
+import logging
+import os
+import re
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from http import HTTPStatus
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -12,6 +16,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Respons
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
 from pydantic import Field, ValidationError, model_validator
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -42,8 +47,11 @@ from evalops.llm_gateway import LlmTargetSpec, validate_llm
 from evalops.release_models import BaselineApproval, GateReport
 from evalops.report_html import render as render_report
 from evalops.worker import reconcile_hold
+from evalops.workspace_api import register as register_workspace
+from evalops.workspace_models import AuditEvent
 
 MAX_REQUEST_BYTES = 6_000_000
+log = logging.getLogger("evalops.api")
 PageLimit = Annotated[int, Query(ge=1, le=100)]
 
 
@@ -70,10 +78,31 @@ class EvaluationRequest(Contract):
         return self
 
 
+# POSTs that only read or compute. A reviewer may use them and they are not audit events.
+READ_ONLY_POSTS = re.compile(
+    r"^/v1/(comparisons|experiments/estimate|judge-runs/estimate|prompt-versions/[^/]+/preview|"
+    r"gate-reports/[^/]+/replay)$")
+REVIEWER_WRITES = re.compile(r"^/v1/reviews$")
+
+
 def authorize(request: Request, authorization: Annotated[str | None, Header()] = None) -> None:
+    """Identity and role come from the credential. Every protected rule is enforced here, not in the interface."""
     scheme, _, value = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(value.encode(), request.app.state.operator_token):
+    state = request.app.state
+    presented = value.encode()
+    owner = hmac.compare_digest(presented, state.operator_token)
+    reviewer = state.reviewer_token is not None and hmac.compare_digest(presented, state.reviewer_token)
+    if scheme.lower() != "bearer" or not (owner or reviewer):
         raise ApiError(401, "operator_token_required")
+    request.state.actor, request.state.role = ("owner", "owner") if owner else (state.reviewer_name, "reviewer")
+    path = request.url.path
+    if not owner and request.method not in ("GET", "HEAD") and not (
+            READ_ONLY_POSTS.match(path) or REVIEWER_WRITES.match(path)):
+        raise ApiError(403, "owner_required")
+
+
+def actor_of(request: Request) -> tuple[str, str]:
+    return request.state.actor, request.state.role
 
 
 class BoundedJsonRoute(APIRoute):
@@ -550,6 +579,9 @@ def view_gate_report(report_id: UUID, session: Db) -> HTMLResponse:
     return HTMLResponse(render_report(rel.report_view(session, _report_row(session, report_id))))
 
 
+register_workspace(router, db_session, actor_of)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     engine = create_engine(settings.database_url, hide_parameters=True, pool_pre_ping=True)
@@ -564,6 +596,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="EvalOps AI", version="0.2.0", lifespan=lifespan)
     app.state.session_factory = sessionmaker(engine)
     app.state.operator_token = settings.operator_token.encode()
+    app.state.reviewer_token = settings.reviewer_token.encode() if settings.reviewer_token else None
+    app.state.reviewer_name = settings.reviewer_name
+
+    @app.middleware("http")
+    async def audit_and_headers(request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        actor = getattr(request.state, "actor", None)
+        # Every accepted or denied change by an authenticated actor leaves a record. Domain records (approvals, reviews,
+        # ledger events) stay the authoritative evidence. This is the access trail around them.
+        if (actor and request.method == "POST" and path.startswith("/v1/") and not READ_ONLY_POSTS.match(path)
+                and (response.status_code < 300 or response.status_code == 403)):
+            try:
+                with app.state.session_factory() as session, session.begin():
+                    session.add(AuditEvent(
+                        actor=actor, role=request.state.role, action="denied" if response.status_code == 403 else "change",
+                        subject_type="route", subject_id=path[:128], detail={"status": response.status_code}))
+            except Exception:  # noqa: BLE001 - a failed audit insert must not turn a committed change into an error
+                log.exception("audit insert failed")
+        if not path.startswith("/v1"):
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
 
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -596,4 +653,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await api_error(request, ApiError(503, "database_unavailable"))
 
     app.include_router(router)
+    web = Path(os.getenv("EVALOPS_WEB_DIR") or Path(__file__).resolve().parent.parent / "web" / "dist")
+    if web.is_dir():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app

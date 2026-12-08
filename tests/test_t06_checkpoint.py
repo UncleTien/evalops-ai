@@ -337,5 +337,6 @@ def test_an_old_create_request_still_replays_after_the_checkpoint_field_was_adde
     from evalops.experiments import ExperimentRequest, digest
     stored = env.sql("SELECT request_digest FROM experiment WHERE id = :e", e=first.json()["id"])[0][0]
     legacy = ExperimentRequest.model_validate(request).model_dump(mode="json")
-    legacy["execution"].pop("dispatch_limit")  # a request digest as computed before the field existed
+    legacy["execution"].pop("dispatch_limit")  # a request digest as computed before these fields existed
+    legacy["budget"].pop("approval_id")
     assert stored == digest(legacy)

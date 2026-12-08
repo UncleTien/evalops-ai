@@ -37,7 +37,7 @@ FIXTURE_CREDENTIAL = "fixture-llm-credential-0001"
 MODELS = "fixture/model-a,fixture/model-b"
 METRICS = ["exact-match", "schema-validity", "field-accuracy"]
 PATHS = ("ok", "ok2", "no-cost", "no-usage", "truncated", "auth", "rate", "bad-gateway", "body-error", "malformed",
-         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow", "wrong-model", "wrong-first", "no-provider", "filtered", "toolcall", "no-model", "empty")
+         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow", "wrong-model", "wrong-first", "no-provider", "filtered", "toolcall", "no-model", "empty", "judge")
 # Prices: 0.5 and 1.5 USD per million tokens. Reservation = ceil(200*0.5) + ceil(40*1.5) = 100 + 60 = 160 micro-USD.
 # Usage (10, 3) computes to ceil(5.0) + ceil(4.5) = 10. A reported cost of 0.000012 USD is 12 micro-USD.
 RESERVATION = 160
@@ -68,6 +68,9 @@ class ProviderFixture:
                 app.requests.append((self.path, payload, self.headers.get("Authorization")))
                 if self.headers.get("Authorization") != f"Bearer {FIXTURE_CREDENTIAL}":
                     return self.reply(401, {"error": {"code": 401, "message": "No auth"}})
+                if self.path == "/judge":
+                    return self.reply(200, completion('{"score": 4, "rationale": "fixture opinion", "evidence": ["output"]}',
+                                                      usage=(30, 12), cost=0.000033))
                 user = payload["messages"][-1]["content"]
                 answer = ANSWERS[user]
                 name = self.path.strip("/")

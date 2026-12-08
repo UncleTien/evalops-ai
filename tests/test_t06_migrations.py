@@ -11,7 +11,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0008_t06_checkpoint"
+HEAD = "0009_t12_workspace"
 
 
 def revision(env):
@@ -78,3 +78,19 @@ def test_0008_rolls_back_empty_and_is_refused_once_a_checkpoint_exists(env, stoc
     with pytest.raises(RuntimeError, match="0008_t06_checkpoint downgrade refused"):
         command.downgrade(env.config, "0007_t06_overrun")  # a paused job is also evidence
     assert env.job(staged["id"])["state"] == "PAUSED"
+
+
+def test_0009_is_refused_while_workspace_evidence_exists_and_rolls_back_when_empty(env):
+    env.client.post("/v1/rubrics", json={"rubric_key": "keep", "criteria": "text", "scale_min": 1, "scale_max": 2,
+                                         "pass_score": 2})
+    with pytest.raises(RuntimeError, match="0009_t12_workspace downgrade refused"):
+        command.downgrade(env.config, "0008_t06_checkpoint")
+    assert revision(env) == HEAD
+    for table in ("rubric_version",):
+        env.sql(f"ALTER TABLE {table} DISABLE TRIGGER USER")
+        env.sql(f"DELETE FROM {table}")
+        env.sql(f"ALTER TABLE {table} ENABLE TRIGGER USER")
+    command.downgrade(env.config, "0008_t06_checkpoint")
+    assert "review_event" not in {row[0] for row in env.sql("SELECT tablename FROM pg_tables")}
+    command.upgrade(env.config, "head")
+    assert revision(env) == HEAD

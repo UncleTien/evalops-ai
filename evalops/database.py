@@ -30,15 +30,23 @@ def validate_database_url(url: str) -> None:
 class Settings:
     database_url: str
     operator_token: str
+    reviewer_token: str | None = None
+    reviewer_name: str = "reviewer"
 
     def __post_init__(self) -> None:
         validate_database_url(self.database_url)
-        if len(self.operator_token) < 32 or any(ch.isspace() for ch in self.operator_token):
-            raise ValueError("EVALOPS_OPERATOR_TOKEN must be a dedicated token of at least 32 characters")
+        for name, token in (("EVALOPS_OPERATOR_TOKEN", self.operator_token), ("EVALOPS_REVIEWER_TOKEN", self.reviewer_token)):
+            if token is not None and (len(token) < 32 or any(ch.isspace() for ch in token)):
+                raise ValueError(f"{name} must be a dedicated token of at least 32 characters")
+        if self.reviewer_token == self.operator_token:
+            raise ValueError("The reviewer token must differ from the operator token")
+        if not 1 <= len(self.reviewer_name.strip()) <= 80 or self.reviewer_name == "owner":
+            raise ValueError("EVALOPS_REVIEWER_NAME must name the reviewer and cannot be 'owner'")
 
     @classmethod
     def from_env(cls) -> "Settings":
-        return cls(database_url(), os.environ.get("EVALOPS_OPERATOR_TOKEN", ""))
+        return cls(database_url(), os.environ.get("EVALOPS_OPERATOR_TOKEN", ""),
+                   os.environ.get("EVALOPS_REVIEWER_TOKEN") or None, os.environ.get("EVALOPS_REVIEWER_NAME") or "reviewer")
 
 
 class Base(DeclarativeBase):
