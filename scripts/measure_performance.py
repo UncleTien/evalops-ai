@@ -131,6 +131,25 @@ def main() -> None:
             "cases_filtered": time_calls(lambda: system.client.get(f"/v1/experiments/{last}/cases?status=PASS&limit=15")),
             "analytics": time_calls(lambda: system.client.get("/v1/analytics"), 10),
         }
+        # The largest dataset the contract allows, then the reads and analyses that grow with it.
+        begin = time.perf_counter()
+        biggest = system.dataset("perf-500", [qa(f"l{i:03d}", "Blue Sky") for i in range(500)])
+        import_s = time.perf_counter() - begin
+        two = [run_workload(system, biggest, mock, 500, 4, r)["experiment"] for r in range(2)]
+        paired = {"baseline_experiment_id": two[0], "candidate_experiment_id": two[1], "metrics": ["exact-match"],
+                  "primary_metric": "exact-match", "cluster": "case"}
+        large_size = {
+            "cases": 500, "import_and_freeze_s": round(import_s, 3),
+            "export_json": time_calls(lambda: system.client.get(f"/v1/experiments/{two[0]}/export?format=json"), 5),
+            "export_html": time_calls(lambda: system.client.get(f"/v1/experiments/{two[0]}/export?format=html"), 5),
+            "stability": time_calls(lambda: system.client.post(
+                "/v1/analyses/stability", json={"experiment_id": two[0], "metric": "exact-match"}), 5),
+            "paired_2000_resamples": time_calls(lambda: system.client.post("/v1/analyses/paired", json=paired), 5),
+            "paired_20000_resamples": time_calls(lambda: system.client.post(
+                "/v1/analyses/paired", json=paired | {"resamples": 20_000}), 3),
+            "pareto_2_runs": time_calls(lambda: system.client.post(
+                "/v1/analyses/pareto", json={"experiment_ids": two, "quality_metric": "exact-match"}), 5),
+        }
         result = {
             "kind": "descriptive-measurement", "thresholds": None,
             "build": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
@@ -142,7 +161,7 @@ def main() -> None:
                          "attempts": system.sql("SELECT count(*) FROM attempt")[0][0],
                          "observations": system.sql("SELECT count(*) FROM observation")[0][0],
                          "budget_events": system.sql("SELECT count(*) FROM budget_event")[0][0]},
-            "workloads": workloads, "api_latency": api,
+            "workloads": workloads, "api_latency": api, "large_dataset": large_size,
         }
         out = ROOT / args.out
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -151,6 +170,7 @@ def main() -> None:
             print(f"{w['target']:<18} c={w['concurrency']} n={w['items']} median {w['median_items_per_s']} items/s, "
                   f"run {w['median_run_s']} s, queue {w['median_queue_wait_s']} s, worker peak {w['worker_peak_rss_mib']} MiB")
         print("api", json.dumps(api))
+        print("large", json.dumps(large_size))
         print("db", json.dumps(result["database"]))
         print("written", out)
     finally:
