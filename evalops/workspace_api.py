@@ -27,6 +27,7 @@ from evalops.workspace_models import (
     AuditEvent,
     BudgetApproval,
     BudgetRevocation,
+    ExperimentApproval,
     JudgeRun,
     PromptVersion,
     ReviewEvent,
@@ -203,7 +204,11 @@ def _run_summary(session: Session, experiment: Experiment, job: Job, account: Bu
     for attempt in attempts:
         if attempt.cost_micro is not None:
             by_provenance[attempt.cost_provenance] = by_provenance.get(attempt.cost_provenance, 0) + attempt.cost_micro
-    llm = experiment.manifest["target"]["mode"] == "llm"
+        reconciled = (attempt.reconciliation or {}).get("actual_micro")
+        if reconciled is not None:  # a reconciled hold is real recorded money
+            by_provenance["RECONCILED"] = by_provenance.get("RECONCILED", 0) + reconciled
+    from evalops import budget
+    invoiced = budget.ledger_view(session, experiment.id)["actual_billed_micro"]  # None means unknown, never zero
     return {
         **_experiment_row(experiment, job, account),
         "metrics": {a["metric"] if a["repeat_index"] == 0 else f"{a['metric']} (repeat {a['repeat_index']})": {
@@ -214,8 +219,9 @@ def _run_summary(session: Session, experiment: Experiment, job: Job, account: Bu
                     "provenance": "simulated" if experiment.manifest["target"]["mode"] == "mock" else "measured-wall"},
         "cost": {"simulated_micro": by_provenance.get("SIMULATED"), "provider_reported_micro": by_provenance.get("REPORTED"),
                  "computed_estimate_micro": by_provenance.get("COMPUTED"),
+                 "reconciled_micro": by_provenance.get("RECONCILED"),
                  "unknown_held_micro": account.held_micro, "overrun_micro": account.overrun_micro,
-                 "actual_invoiced_micro": None if llm else 0},
+                 "actual_invoiced_micro": invoiced},
     }
 
 
@@ -294,10 +300,13 @@ def create_review(session: Session, body: ReviewRequest, actor: str, role: str) 
 
 def approval_view(session: Session, row: BudgetApproval) -> dict:
     revoked = session.get(BudgetRevocation, row.id)
+    used_by = (session.scalar(select(ExperimentApproval.experiment_id).where(ExperimentApproval.approval_id == row.id))
+               or session.scalar(select(JudgeRun.experiment_id).where(JudgeRun.approval_id == row.id)))
     return {"id": row.id, "scope": row.scope, "subject_digest": row.subject_digest, "estimate_digest": row.estimate_digest,
             "cap_micro": row.cap_micro, "max_requests": row.max_requests, "actor": row.actor, "reason": row.reason,
             "expires_at": _at(row.expires_at), "created_at": _at(row.created_at),
-            "status": approvals.problem(session, row.id) or "usable",
+            "status": approvals.problem(session, row.id) or ("in_use" if used_by else "usable"),
+            "used_by_experiment_id": used_by,
             "revoked_by": revoked.actor if revoked else None}
 
 

@@ -99,7 +99,7 @@ class ExperimentApproval(Base):
     __tablename__ = "experiment_approval"
     __table_args__ = (UniqueConstraint("approval_id", name="uq_approval_single_use"),)
     experiment_id: Mapped[UUID] = mapped_column(_fk("experiment.id"), primary_key=True)
-    approval_id: Mapped[UUID] = mapped_column(_fk("budget_approval.id"))
+    approval_id: Mapped[UUID] = mapped_column(_fk("budget_approval.id"), primary_key=True)
     created_at: Mapped[datetime] = _created()
 
 
@@ -125,6 +125,7 @@ class ReviewEvent(Base):
 
 class JudgeRun(Base):
     __tablename__ = "judge_run"
+    __table_args__ = (Index("uq_judge_run_approval", "approval_id", unique=True, postgresql_where=text("approval_id IS NOT NULL")),)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     experiment_id: Mapped[UUID] = mapped_column(_fk("experiment.id"))
     rubric_id: Mapped[UUID] = mapped_column(_fk("rubric_version.id"))

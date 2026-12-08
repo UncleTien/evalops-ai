@@ -11,7 +11,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0009_t12_workspace"
+HEAD = "0010_t12_review"
 
 
 def revision(env):

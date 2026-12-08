@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from pydantic import Field, ValidationError, model_validator
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import func, insert, or_, select, text
 from sqlalchemy.orm import Session
 
 from evalops import budget, telemetry_export
@@ -408,9 +408,24 @@ def attempt_view(attempt: Attempt, *, http: bool = False) -> dict:
     }
 
 
-def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: int, http: bool = False) -> list[dict]:
+def _case_filter(experiment_id: UUID, status: str | None, query: str | None) -> list:
+    """`status` matches a work item state or any evaluator result status. Filtering happens before pagination."""
+    conditions = [WorkItem.experiment_id == experiment_id]
+    if status:
+        conditions.append(or_(WorkItem.state == status, WorkItem.evaluation.contains([{"status": status}])))
+    if query:
+        conditions.append(WorkItem.case_id.contains(query, autoescape=True))
+    return conditions
+
+
+def case_count(session: Session, experiment_id: UUID, *, status: str | None = None, query: str | None = None) -> int:
+    return session.scalar(select(func.count()).select_from(WorkItem).where(*_case_filter(experiment_id, status, query)))
+
+
+def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: int, http: bool = False,
+                  status: str | None = None, query: str | None = None) -> list[dict]:
     items = session.scalars(
-        select(WorkItem).where(WorkItem.experiment_id == experiment_id)
+        select(WorkItem).where(*_case_filter(experiment_id, status, query))
         .order_by(WorkItem.repeat_index, WorkItem.case_id).limit(limit).offset(offset)).all()
     attempts: dict[UUID, list[Attempt]] = {}
     if items:
@@ -520,6 +535,10 @@ def checkpoint_blockers(session: Session, experiment: Experiment) -> list[str]:
     """Reasons a paused experiment must not continue. Wrong answers are not among them: only provider, cost and
     routing evidence that needs a human decision."""
     blockers = []
+    from evalops import approvals
+    stale = approvals.dispatch_problem(session, experiment.manifest, experiment.id)
+    if stale is not None:  # resuming would only block every pending case: renew the approval first
+        blockers.append("approval_invalid")
     account = session.get(BudgetAccount, experiment.id)
     if account.overrun_micro > 0 or account.spent_micro + account.held_micro + account.overrun_micro > account.cap_micro:
         blockers.append("overrun")
@@ -567,10 +586,11 @@ def checkpoint_view(session: Session, experiment: Experiment) -> dict | None:
 
 
 def resume_checkpoint(session: Session, experiment_id: UUID, *, actor: str, reason: str, additional: int,
-                      expected_dispatched: int, key: str) -> tuple[CheckpointResume, bool]:
+                      expected_dispatched: int, key: str, approval_id: UUID | None = None) -> tuple[CheckpointResume, bool]:
     """One audited resume. The caller owns the transaction. Returns (record, created)."""
     request_digest = digest({"actor": actor, "reason": reason, "additional": additional,
-                             "expected_dispatched": expected_dispatched})
+                             "expected_dispatched": expected_dispatched,
+                             **({"approval_id": str(approval_id)} if approval_id else {})})
     job = session.scalar(select(Job).where(Job.experiment_id == experiment_id).with_for_update())
     if job is None:
         raise DomainError(404, "experiment_not_found")
@@ -592,6 +612,11 @@ def resume_checkpoint(session: Session, experiment_id: UUID, *, actor: str, reas
     if used != expected_dispatched:
         raise DomainError(409, "checkpoint_state_changed")
     experiment = session.get(Experiment, experiment_id)
+    if approval_id is not None:
+        from evalops import approvals
+        waiting = session.scalar(select(func.count()).where(WorkItem.experiment_id == experiment_id,
+                                                            WorkItem.state == "PENDING")) or 0
+        approvals.renew(session, experiment_id, experiment.manifest, approval_id, waiting)
     blockers = checkpoint_blockers(session, experiment)
     if blockers:
         raise DomainError(409, f"resume_blocked_{blockers[0]}")

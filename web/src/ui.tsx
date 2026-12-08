@@ -92,7 +92,7 @@ export function useAction() {
 }
 
 const TONE: Record<string, string> = {
-  PASS: "good", COMPLETED: "good", COMPLETE: "good", SETTLED: "good", CONFIRMED: "good", SCORED: "good", usable: "good",
+  PASS: "good", COMPLETED: "good", COMPLETE: "good", SETTLED: "good", CONFIRMED: "good", SCORED: "good", usable: "good", in_use: "info",
   FAIL: "bad", FAILED: "bad", TARGET_ERROR: "bad", EVALUATOR_ERROR: "bad", ERROR: "bad", INTERRUPTED: "bad",
   INCONCLUSIVE: "warn", PARTIAL: "warn", PAUSED: "warn", CANCELLED: "warn", AMBIGUOUS: "warn", MISSING: "warn",
   BUDGET_BLOCKED: "warn", TIMEOUT: "warn", REFUSED: "warn", INVALID_OUTPUT: "warn", RUNNING: "info", QUEUED: "info",

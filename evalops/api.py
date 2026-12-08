@@ -13,6 +13,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
@@ -278,6 +279,7 @@ class ResumeRequest(Contract):
     additional_dispatches: int = Field(ge=1, le=1500)
     expected_dispatched: int = Field(ge=0, le=1500)
     confirm: str
+    approval_id: UUID | None = Field(default=None, strict=False)  # renews an expired or revoked budget approval
 
 
 def _experiment_summary(session: Session, experiment: Experiment) -> dict:
@@ -342,11 +344,13 @@ def get_experiment(experiment_id: UUID, session: Db) -> dict:
 
 @router.get("/experiments/{experiment_id}/cases")
 def experiment_cases(experiment_id: UUID, session: Db, limit: PageLimit = 50,
-                     offset: Annotated[int, Query(ge=0)] = 0) -> dict:
+                     offset: Annotated[int, Query(ge=0)] = 0,
+                     status: Annotated[str | None, Query(pattern=r"^[A-Z/_]{1,20}$")] = None,
+                     q: Annotated[str | None, Query(max_length=80)] = None) -> dict:
     experiment = _experiment(session, experiment_id)
     return {"cases": xp.case_evidence(session, experiment_id, limit=limit, offset=offset,
-                                      http=experiment.manifest["target"]["mode"] in ("http", "llm")),
-            "limit": limit, "offset": offset}
+                                      http=experiment.manifest["target"]["mode"] in ("http", "llm"), status=status, query=q),
+            "total": xp.case_count(session, experiment_id, status=status, query=q), "limit": limit, "offset": offset}
 
 
 @router.get("/experiments/{experiment_id}/budget")
@@ -439,7 +443,7 @@ def resume_checkpoint(experiment_id: UUID, body: ResumeRequest, idempotency_key:
         experiment = _experiment(session, experiment_id)
         record, created = xp.resume_checkpoint(
             session, experiment_id, actor=body.actor, reason=body.reason, additional=body.additional_dispatches,
-            expected_dispatched=body.expected_dispatched, key=idempotency_key)
+            expected_dispatched=body.expected_dispatched, key=idempotency_key, approval_id=body.approval_id)
         response.status_code = 202 if created else 200
         session.flush()
         return {"resume_no": record.resume_no, "created": created, "job": xp.job_view(session.get(Job, experiment_id)),
@@ -582,6 +586,12 @@ def view_gate_report(report_id: UUID, session: Db) -> HTMLResponse:
 register_workspace(router, db_session, actor_of)
 
 
+def record_access(app: FastAPI, actor: str, role: str, path: str, status: int) -> None:
+    with app.state.session_factory() as session, session.begin():
+        session.add(AuditEvent(actor=actor, role=role, action="denied" if status == 403 else "change",
+                               subject_type="route", subject_id=path[:128], detail={"status": status}))
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     engine = create_engine(settings.database_url, hide_parameters=True, pool_pre_ping=True)
@@ -609,10 +619,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if (actor and request.method == "POST" and path.startswith("/v1/") and not READ_ONLY_POSTS.match(path)
                 and (response.status_code < 300 or response.status_code == 403)):
             try:
-                with app.state.session_factory() as session, session.begin():
-                    session.add(AuditEvent(
-                        actor=actor, role=request.state.role, action="denied" if response.status_code == 403 else "change",
-                        subject_type="route", subject_id=path[:128], detail={"status": response.status_code}))
+                await run_in_threadpool(record_access, app, actor, request.state.role, path, response.status_code)
             except Exception:  # noqa: BLE001 - a failed audit insert must not turn a committed change into an error
                 log.exception("audit insert failed")
         if not path.startswith("/v1"):

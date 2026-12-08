@@ -36,7 +36,7 @@ export function Experiments() {
               <Table caption="Experiments" head={["Run", "State", "Coverage", "Dataset", "Target", "Spent / cap", "Evidence", "Created"]}
                 empty="No experiment matches."
                 rows={data.experiments.map((e: any) => [<a href={`#/experiments/${e.id}`}>{e.name}</a>, <Badge value={e.state} />, <Badge value={e.completion} />,
-                  `${e.dataset.key} v${e.dataset.version}`, e.target, `${usd(e.spent_micro)} / ${usd(e.cap_micro)}`, <Evidence value={e.evidence_class} />, when(e.created_at)])} />
+                  `${e.dataset.key} v${e.dataset.version}`, e.target, `${usd(e.spent_micro)} / ${usd(e.cap_micro)}${e.held_micro ? ` (held ${usd(e.held_micro)})` : ""}${e.overrun_micro ? ` (overrun ${usd(e.overrun_micro)})` : ""}`, <Evidence value={e.evidence_class} />, when(e.created_at)])} />
               <Pager offset={offset} limit={15} total={data.total} onChange={setOffset} />
             </>
           )}
@@ -164,17 +164,21 @@ function Checkpoint({ id, view, reload }: { id: string; view: any; reload: () =>
   const action = useAction();
   const [reason, setReason] = useState("");
   const [more, setMore] = useState(view.pending_cases);
+  const [renewal, setRenewal] = useState("");
+  const expired = view.blockers.includes("approval_invalid");
+  const stuck = view.blockers.filter((b: string) => b !== "approval_invalid" || !renewal).length > 0;
   const key = useRef(newKey());
   return (
     <section aria-label="Dispatch checkpoint">
       <h2>Dispatch checkpoint <Badge value={view.state} /></h2>
       <p>{view.dispatched} of {view.allowance} allowed dispatches used (initial limit {view.dispatch_limit}). {view.pending_cases} case(s) waiting.</p>
       {view.blockers.length > 0 && <p className="error">Resume is blocked: {view.blockers.join(", ")}. Open the affected case to reconcile or acknowledge it.</p>}
+      {owner && expired && <Field label="New budget approval id" hint="The earlier approval expired or was revoked. Approve the same configuration again."><input value={renewal} onChange={(e) => setRenewal(e.target.value.trim())} /></Field>}
       {owner && view.state === "PAUSED" && (
         <p className="actions">
-          <Confirm trigger="Resume…" title="Dispatch more cases?" confirmLabel="Resume" disabled={view.blockers.length > 0}
+          <Confirm trigger="Resume…" title="Dispatch more cases?" confirmLabel="Resume" disabled={stuck}
             onConfirm={() => void action.run(async () => {
-              await post(`/experiments/${id}/checkpoint/resume`, { actor: "owner", reason, additional_dispatches: Number(more), expected_dispatched: view.dispatched, confirm: "resume-checkpoint" }, { "Idempotency-Key": key.current });
+              await post(`/experiments/${id}/checkpoint/resume`, { actor: "owner", reason, additional_dispatches: Number(more), expected_dispatched: view.dispatched, confirm: "resume-checkpoint", ...(renewal ? { approval_id: renewal } : {}) }, { "Idempotency-Key": key.current });
               key.current = newKey(); reload(); return "Resumed.";
             })}>
             <Field label="Additional dispatches"><input type="number" min={1} max={view.pending_cases} value={more} onChange={(e) => setMore(Number(e.target.value))} /></Field>
@@ -250,7 +254,8 @@ function AttemptActions({ experiment, attempt, reload }: { experiment: string; a
   const [reason, setReason] = useState("");
   const [actual, setActual] = useState("");
   const held = attempt.reconciliation === null && (attempt.state === "AMBIGUOUS" || attempt.cost_provenance === "UNKNOWN");
-  const failed = attempt.reconciliation === null && !held && ["ERROR", "TIMEOUT"].includes(attempt.target_status);
+  const evidenceMissing = attempt.target_status === "OK" && attempt.response_meta && (!attempt.response_meta.returned_model || !attempt.usage);
+  const failed = attempt.reconciliation === null && !held && (["ERROR", "TIMEOUT"].includes(attempt.target_status) || evidenceMissing);
   if (!owner || (!held && !failed)) return action.note;
   return (
     <>
@@ -345,13 +350,13 @@ function CaseDetail({ experiment, item }: { experiment: string; item: string }) 
   );
 }
 
-function Cases({ id, report }: { id: string; report: any }) {
+function Cases({ id }: { id: string }) {
   const [filter, setFilter] = useState("");
-  const [criticalFirst, setSearch] = useState("");
+  const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState("");
-  const rows = report.cases.filter((c: any) =>
-    (!filter || (c.evaluation ?? []).some((r: any) => r.status === filter) || c.state === filter) && (!criticalFirst || c.case_id.includes(criticalFirst)));
+  const query = new URLSearchParams({ limit: "15", offset: String(offset), ...(filter ? { status: filter } : {}), ...(search ? { q: search } : {}) });
+  const load = useLoad(() => get(`/experiments/${id}/cases?${query}`), [id, query.toString()]);
   return (
     <>
       <section>
@@ -361,14 +366,20 @@ function Cases({ id, report }: { id: string; report: any }) {
               <option value="">Any</option>{["PASS", "FAIL", "TARGET_ERROR", "MISSING", "EVALUATOR_ERROR", "AMBIGUOUS", "BUDGET_BLOCKED", "CANCELLED", "PENDING"].map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
-          <Field label="Case id contains"><input value={criticalFirst} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} /></Field>
+          <Field label="Case id contains"><input value={search} onChange={(e) => { setSearch(e.target.value); setOffset(0); }} /></Field>
         </div>
-        <Table caption="Cases" head={["Case", "State", "Results", "Attempts", ""]}
-          empty={report.cases.length ? "No case matches the filter." : "No case evidence yet."}
-          rows={rows.slice(offset, offset + 15).map((c: any) => [c.case_id, <Badge value={c.state} />,
-            <>{(c.evaluation ?? []).filter((r: any) => r.status !== "N/A").map((r: any) => <div key={r.metric}>{r.metric} <Badge value={r.status} /></div>)}</>,
-            c.attempts.length, <button onClick={() => setSelected(c.work_item_id)}>Open {c.case_id}</button>])} />
-        <Pager offset={offset} limit={15} total={rows.length} onChange={setOffset} />
+        <Async load={load}>
+          {(data: any) => (
+            <>
+              <Table caption="Cases" head={["Case", "State", "Results", "Attempts", ""]}
+                empty={filter || search ? "No case matches the filter." : "No case evidence yet."}
+                rows={data.cases.map((c: any) => [c.case_id, <Badge value={c.state} />,
+                  <>{(c.evaluation ?? []).filter((r: any) => r.status !== "N/A").map((r: any) => <div key={r.metric}>{r.metric} <Badge value={r.status} /></div>)}</>,
+                  c.attempts.length, <button onClick={() => setSelected(c.work_item_id)}>Open {c.case_id}</button>])} />
+              <Pager offset={offset} limit={15} total={data.total} onChange={setOffset} />
+            </>
+          )}
+        </Async>
       </section>
       {selected && <CaseDetail key={selected} experiment={id} item={selected} />}
     </>
@@ -402,6 +413,7 @@ function Judge({ id }: { id: string }) {
   const targets = useLoad(() => get("/targets"), []);
   const runs = useLoad(() => get(`/experiments/${id}/judge-runs`), [id], (d: any) => (d.runs.some((r: any) => ["QUEUED", "RUNNING"].includes(r.state)) ? 1500 : null));
   const [form, setForm] = useState({ rubric: "", judge: "mock", cap: 100000 });
+  const [approval, setApproval] = useState("");
   const profile = () => (form.judge === "mock" ? { adapter: "mock-judge", default: "high" } : (targets.data as any).targets.find((t: any) => t.id === form.judge).profile);
   const rubric = form.rubric || (rubrics.data as any)?.rubrics[0]?.id;
   return (
@@ -410,7 +422,8 @@ function Judge({ id }: { id: string }) {
         <h2>Advisory judge</h2>
         <p className="muted">Opinions only. They never change a deterministic result, a baseline or a gate.</p>
         {owner && (
-          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap }); runs.reload(); return "Judge run queued for the worker."; }); }}>
+          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, ...(approval ? { approval_id: approval } : {}) });
+            setApproval(""); runs.reload(); return "Judge run queued for the worker."; }); }}>
             <div className="row">
               <Field label="Rubric"><select value={rubric ?? ""} onChange={(e) => setForm({ ...form, rubric: e.target.value })}>{((rubrics.data as any)?.rubrics ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.rubric_key} v{r.version}</option>)}</select></Field>
               <Field label="Judge">
@@ -420,6 +433,9 @@ function Judge({ id }: { id: string }) {
                 </select>
               </Field>
               <Field label="Cap (micro-USD)"><input type="number" min={1} value={form.cap} onChange={(e) => setForm({ ...form, cap: Number(e.target.value) })} /></Field>
+              <Field label="Approval id" hint="Needed for a real-provider judge."><input value={approval} onChange={(e) => setApproval(e.target.value.trim())} /></Field>
+              <button type="button" disabled={action.busy || !rubric || form.judge === "mock"}
+                onClick={() => void action.run(async () => { const a: any = await post("/budget-approvals/judge", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, reason: "approved in the workspace", confirm: "approve-budget" }); setApproval(a.id); return "Judge budget approved. It can be used once."; })}>Approve judge budget</button>
               <button className="primary" disabled={action.busy || !rubric}>Run judge</button>
             </div>
             {!rubric && <p className="empty">Create a rubric in <a href="#/settings">Settings</a> first.</p>}
@@ -434,7 +450,7 @@ function Judge({ id }: { id: string }) {
             {data.runs.map((r: any) => (
               <section key={r.id}>
                 <h3>{r.rubric.key} v{r.rubric.version} · {r.model ?? r.adapter} <Badge value={r.state} /></h3>
-                <p><Evidence value={r.evidence_class} /> Scored {r.coverage.scored} of {r.coverage.attempted}; {r.coverage.passing} at or above {r.rubric.pass_score}. Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)} of {usd(r.budget.cap_micro)}.</p>
+                <p><Evidence value={r.evidence_class} /> Scored {r.coverage.scored} of {r.coverage.attempted}; {r.coverage.passing} at or above {r.rubric.pass_score}. Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)}, overrun {usd(r.budget.overrun_micro)} of {usd(r.budget.cap_micro)}.</p>
                 {owner && ["QUEUED", "RUNNING"].includes(r.state) && <button onClick={() => void action.run(async () => { await post(`/judge-runs/${r.id}/cancel`, {}); runs.reload(); })}>Cancel judge run</button>}
                 <Table caption="Judge results" head={["Case", "Status", "Score", "Rationale", "Evidence"]}
                   rows={r.results.map((x: any) => [x.case_id, <Badge value={x.status} />, x.score ?? "—", x.rationale ?? "—", (x.evidence_refs ?? []).join(", ")])} />
@@ -466,7 +482,7 @@ export function ExperimentDetail({ id, tab }: { id: string; tab: string }) {
             {["summary", "cases", "traces", "judge"].map((t) => <a key={t} href={`#/experiments/${id}/${t}`} aria-current={tab === t ? "page" : undefined}>{t}</a>)}
           </div>
           {tab === "summary" && <Summary id={id} report={report} manifest={view.manifest} reload={load.reload} />}
-          {tab === "cases" && <Cases id={id} report={report} />}
+          {tab === "cases" && <Cases id={id} />}
           {tab === "traces" && <Traces id={id} />}
           {tab === "judge" && <Judge id={id} />}
         </>

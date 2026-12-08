@@ -148,7 +148,7 @@ test("model and application cohorts stay apart and an incompatible pair is refus
 test("approvals and the audit trail are visible to the owner and hold no secret", async ({ page }) => {
   await signIn(page);
   await page.goto("/#/settings");
-  await expect(page.getByRole("table", { name: "Budget approvals" })).toContainText("usable");
+  await expect(page.getByRole("table", { name: "Budget approvals" })).toContainText("in_use");
   await expect(page.getByRole("table", { name: "Audit events" })).toContainText("owner (owner)");
   await expect(page.getByText("credential aliases: FIXTURE")).toBeVisible();
   expect(await page.content()).not.toContain("e2e-fixture-credential-not-real");

@@ -346,3 +346,83 @@ def test_export_is_owner_only_escaped_audited_and_downloadable(env):
     assert document["report"]["experiment_id"] == experiment and document["manifest"]["evidence_class"] == "mock-simulated"
     events = env.client.get("/v1/audit-events?limit=100").json()["events"]
     assert any(e["action"] == "export_experiment" and e["subject_id"] == experiment for e in events)
+
+
+# ---- review findings -------------------------------------------------------------------------------------------------
+def test_a_judge_approval_can_be_used_once(env, stock_dataset, provider):
+    experiment = env.create(body(env, stock_dataset, provider))["id"]
+    env.run(experiment)
+    score = rubric(env)
+    profile = body(env, stock_dataset, provider, path="judge")["target"]
+    approved = env.client.post("/v1/budget-approvals/judge", json={
+        "experiment_id": experiment, "rubric_id": score["id"], "profile": profile, "cap_micro_usd": 100_000,
+        "reason": "one judge run", "confirm": "approve-budget"})
+    assert approved.status_code == 201, approved.text
+    request = {"experiment_id": experiment, "rubric_id": score["id"], "profile": profile, "cap_micro_usd": 100_000,
+               "approval_id": approved.json()["id"]}
+    assert env.client.post("/v1/judge-runs", json=request).status_code == 202
+    again = env.client.post("/v1/judge-runs", json=request)
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "budget_approval_already_used")
+    assert env.sql("SELECT count(*) FROM judge_run WHERE approval_id = :a", a=approved.json()["id"])[0][0] == 1
+    listed = env.client.get("/v1/budget-approvals").json()["approvals"][0]
+    assert listed["status"] == "in_use" and listed["used_by_experiment_id"] == experiment
+
+
+def test_an_expired_approval_keeps_the_run_paused_until_it_is_renewed(env, stock_dataset, provider, monkeypatch):
+    monkeypatch.setenv("EVALOPS_REQUIRE_BUDGET_APPROVAL", "1")
+    request = body(env, stock_dataset, provider, dispatch_limit=1)
+    first = approve(env, request)
+    experiment = create(env, with_approval(request, first)).json()["id"]
+    env.run(experiment)
+    assert env.client.post(f"/v1/budget-approvals/{first}/revoke", json={"reason": "expired for this test"}).status_code == 200
+    resume = {"actor": "owner", "reason": "continue", "additional_dispatches": 3, "expected_dispatched": 1,
+              "confirm": "resume-checkpoint"}
+    url = f"/v1/experiments/{experiment}/checkpoint/resume"
+    refused = env.client.post(url, json=resume, headers={"Idempotency-Key": uuid4().hex})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "resume_blocked_approval_invalid")
+    assert env.job(experiment)["state"] == "PAUSED"  # nothing was destroyed
+    assert sorted(env.item_states(experiment).values()) == ["PENDING"] * 3 + ["SETTLED"]
+    other = approve(env, body(env, stock_dataset, provider, model="fixture/model-b", dispatch_limit=1))
+    wrong = env.client.post(url, json=resume | {"approval_id": other}, headers={"Idempotency-Key": uuid4().hex})
+    assert wrong.json()["error"]["code"] == "budget_approval_scope_mismatch"
+    renewal = approve(env, request)
+    done = env.client.post(url, json=resume | {"approval_id": renewal}, headers={"Idempotency-Key": uuid4().hex})
+    assert done.status_code == 202, done.text
+    env.run(experiment)
+    assert env.job(experiment)["completion"] == "COMPLETE" and len(provider.requests) == 4
+    check_ledger(env, experiment)
+
+
+def test_unknown_billing_is_never_shown_as_zero_and_reconciled_money_is_counted(env, stock_dataset, provider):
+    experiment = env.create(body(env, stock_dataset, provider, path="delayed", attempt_timeout_ms=200))["id"]
+    env.run(experiment)
+    attempt = env.report(experiment)["cases"][0]["attempts"][0]["attempt_id"]
+    assert env.client.post(f"/v1/experiments/{experiment}/attempts/{attempt}/reconcile",
+                           json={"actual_micro_usd": 33, "reason": "provider log"}).status_code == 200
+    env.sql("SELECT 1")
+    runs = [r for c in env.client.get("/v1/analytics").json()["cohorts"] for r in c["runs"] if r["id"] == experiment]
+    if runs:  # an interrupted run is not part of completed cohorts
+        assert runs[0]["cost"]["actual_invoiced_micro"] is None and runs[0]["cost"]["reconciled_micro"] == 33
+    from evalops.execution import BudgetAccount, Experiment, Job
+    from evalops.workspace_api import _run_summary
+    with env.sessions() as session:
+        summary = _run_summary(session, session.get(Experiment, UUID(experiment)), session.get(Job, UUID(experiment)),
+                               session.get(BudgetAccount, UUID(experiment)))
+    assert summary["cost"]["actual_invoiced_micro"] is None and summary["cost"]["reconciled_micro"] == 33
+
+
+def test_case_filtering_and_totals_cover_every_item_not_only_the_first_page(env):
+    cases = [{"id": f"p{i:03d}", "task_type": "qa", "input": f"q{i}", "split": "test", "source_family": f"f{i}",
+              "expected": {"answers": ["yes"]}} for i in range(130)]
+    imported = env.client.post("/v1/datasets/imports", json={"dataset_key": "many", "title": "many", "format": "json",
+                                                             "content": json.dumps(cases), "mode": "commit"}).json()["version"]
+    env.client.post(f"/v1/dataset-versions/{imported['id']}/freeze", json={"expected_checksum": imported["checksum"]})
+    request = env.body({"default": [{"kind": "correct"}], "cases": {"p129": [[{"kind": "incorrect"}]]}},
+                       metrics=["exact-match"], version_id=imported["id"], cap=100_000)
+    experiment = env.create(request)["id"]
+    env.run(experiment)
+    everything = env.client.get(f"/v1/experiments/{experiment}/cases?limit=15").json()
+    assert everything["total"] == 130 and len(everything["cases"]) == 15
+    failed = env.client.get(f"/v1/experiments/{experiment}/cases?status=FAIL").json()
+    assert (failed["total"], [c["case_id"] for c in failed["cases"]]) == (1, ["p129"])
+    assert env.client.get(f"/v1/experiments/{experiment}/cases?q=p12").json()["total"] == 10

@@ -103,9 +103,24 @@ def bind(session: Session, experiment_id: UUID, approval_id: UUID | None) -> Non
         session.flush()
 
 
-def dispatch_problem(session: Session, manifest: dict) -> str | None:
+def current_for(session: Session, experiment_id: UUID) -> UUID | None:
+    """The most recently bound approval governs. An older one never comes back after a newer one."""
+    return session.scalar(select(ExperimentApproval.approval_id).where(ExperimentApproval.experiment_id == experiment_id)
+                          .order_by(ExperimentApproval.created_at.desc(), ExperimentApproval.approval_id).limit(1))
+
+
+def dispatch_problem(session: Session, manifest: dict, experiment_id: UUID) -> str | None:
     """Re-checked inside every admission transaction, so a revocation or expiry stops the next send."""
-    approval_id = manifest["budget"].get("approval_id")
+    approval_id = current_for(session, experiment_id)
     if approval_id is None:
         return "budget_approval_required" if required_for(manifest) else None
-    return problem(session, UUID(approval_id))
+    return problem(session, approval_id)
+
+
+def renew(session: Session, experiment_id: UUID, manifest: dict, approval_id: UUID, remaining_requests: int) -> None:
+    """Attach a fresh approval for exactly the same configuration and estimate to a paused experiment."""
+    check(session, approval_id, scope="experiment", subject_digest=subject_of(manifest), estimate_digest=estimate_of(manifest),
+          cap_micro=manifest["budget"]["cap_micro"], requests=remaining_requests)
+    if session.scalar(select(ExperimentApproval.experiment_id).where(ExperimentApproval.approval_id == approval_id)):
+        raise _error(409, "budget_approval_already_used")
+    bind(session, experiment_id, approval_id)

@@ -63,7 +63,7 @@ export function Analytics() {
                   <h2>{c.kind} cohort · {c.dataset} <span className="muted">({c.cohort_id})</span></h2>
                   <p><Evidence value={c.evidence_class} /></p>
                   <Table caption={`Cohort ${c.cohort_id}`}
-                    head={["Run", "Target", "Quality (mean / coverage)", "Median latency", "Simulated", "Provider reported", "Computed estimate", "Unknown (held)", "Invoiced"]}
+                    head={["Run", "Target", "Quality (mean / coverage)", "Median latency", "Simulated", "Provider reported", "Computed estimate", "Reconciled", "Unknown (held)", "Invoiced"]}
                     rows={c.runs.map((r: any) => [
                       runLink(r.id, r.name), r.target,
                       <>{Object.entries<any>(r.metrics).map(([name, m]) => <div key={name}>{name}: {num(m.mean)} / {num(m.coverage, 2)}</div>)}</>,
@@ -71,6 +71,7 @@ export function Analytics() {
                       r.cost.simulated_micro === null ? "—" : usd(r.cost.simulated_micro),
                       r.cost.provider_reported_micro === null ? "—" : usd(r.cost.provider_reported_micro),
                       r.cost.computed_estimate_micro === null ? "—" : usd(r.cost.computed_estimate_micro),
+                      r.cost.reconciled_micro === null ? "—" : usd(r.cost.reconciled_micro),
                       usd(r.cost.unknown_held_micro), usd(r.cost.actual_invoiced_micro),
                     ])} />
                 </section>
@@ -98,10 +99,10 @@ function Approvals() {
             empty="No spending has been authorized."
             rows={data.approvals.map((a: any) => [
               short(a.id), a.scope, usd(a.cap_micro), a.max_requests, `${a.actor}: ${a.reason}`, when(a.expires_at), <Badge value={a.status} />,
-              owner && a.status === "usable" ? (
+              owner && ["usable", "in_use"].includes(a.status) ? (
                 <Confirm trigger="Revoke" title="Revoke this approval?" confirmLabel="Revoke"
                   onConfirm={() => action.run(async () => { await post(`/budget-approvals/${a.id}/revoke`, { reason: "revoked in the workspace" }); load.reload(); return "Revoked. The next dispatch is refused."; })}>
-                  <p>No further request will be sent under approval {a.id}.</p>
+                  <p>No further request will be sent under approval {a.id}.{a.used_by_experiment_id ? ` It is bound to experiment ${a.used_by_experiment_id}, which will stop dispatching.` : ""}</p>
                 </Confirm>
               ) : null,
             ])} />

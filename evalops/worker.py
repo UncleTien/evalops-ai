@@ -300,7 +300,7 @@ class Worker:
             account = budget.snapshot(session, claim.experiment_id, lock=True)
             # ADR-14: a recorded overrun means the worst-case bound was wrong, so nothing new is admitted. Requests that
             # were already in flight still settle. Otherwise admit only if the reservation fits in the open budget.
-            stale = approvals.dispatch_problem(session, manifest)  # revoked or expired since admission of the run
+            stale = approvals.dispatch_problem(session, manifest, claim.experiment_id)  # revoked or expired since admission of the run
             halted = account.overrun_micro > 0 or stale is not None
             if halted or budget.available(account) < reservation:
                 if not halted and (account.cap_micro - account.spent_micro - account.held_micro
@@ -576,7 +576,7 @@ class Worker:
                 session.flush()
             partial = bool(counts.get("BUDGET_BLOCKED") or counts.get("AMBIGUOUS") or counts.get("PENDING"))
             # Read before the job is modified: a query in between would flush a half-written terminal state.
-            blocked_by = ((approvals.dispatch_problem(session, manifest) or "budget_exhausted")
+            blocked_by = ((approvals.dispatch_problem(session, manifest, claim.experiment_id) or "budget_exhausted")
                           if counts.get("BUDGET_BLOCKED") else None)
             if cancelling:
                 job.state, job.terminal_reason, job.completion = "CANCELLED", "cancel_requested", "PARTIAL"

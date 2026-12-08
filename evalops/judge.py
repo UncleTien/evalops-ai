@@ -117,6 +117,8 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
         raise DomainError(422, "budget_below_one_attempt")
     stored = spec.model_dump(mode="json")
     real = provenance_of(spec) == "llm-real-inference"
+    if approval_id is not None and session.scalar(select(JudgeRun.id).where(JudgeRun.approval_id == approval_id)):
+        raise DomainError(409, "budget_approval_already_used")
     if real or approval_id is not None:
         approvals.check(session, approval_id, scope="judge", subject_digest=subject_digest(experiment, rubric, stored),
                         estimate_digest=digest(estimated), cap_micro=cap_micro, requests=estimated["judgeable"])
