@@ -117,7 +117,7 @@ def provider(monkeypatch):
 @pytest.fixture(scope="module")
 def pilot_dataset(env):
     imported = env.client.post("/v1/datasets/imports", json={
-        "dataset_key": "t06-pilot-rehearsal", "title": "Pilot rehearsal (throw-away)", "format": "json",
+        "dataset_key": "t06-rehearsal", "title": "Pilot rehearsal (throw-away)", "format": "json",
         "content": (FIXTURES / "t06_pilot_cases.json").read_text(), "mode": "commit"})
     assert imported.status_code == 201, imported.text
     version = imported.json()["version"]
