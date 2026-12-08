@@ -1,5 +1,7 @@
 # Technical report
 
+> Written for the workspace delivery (build `859020d`). The study modules added later are covered by the [final project report](final_project_report.md).
+
 ## Problem
 
 Teams change prompts, models and applications often. A release decision needs the same inputs, case-level differences, cost and failure accounting, and an explicit human approval, in a form that can be replayed later.

@@ -1,6 +1,6 @@
 # T07 · Đo stability và paired uncertainty
 
-**PROPOSED design** pending review. It covers Repeated mock runs, paired inference và stability report. [Requirements](../requirements/task-07.md)
+**WAITING_CONFIRMATION**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. It covers Repeated mock runs, paired inference và stability report. [Requirements](../requirements/task-07.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,9 @@ Approve T07 and ADR-07 methods. Approve k and cap before any paid extension. A s
 ## T00.1 refinement
 
 Use T12 evidence contract with repeat index and pinned aggregation versions.
+
+## Implementation (2026-12-08)
+
+Implemented: `evalops/stats.py`, `research.py`; reports `stability` and `paired` with seed, Holm, coverage and replay.
+
+**Open** — ADR-07 methods await approval. No sample-size planning. No paid repeats. Evidence: [final acceptance report](../testing/final_acceptance_report.md).

@@ -19,3 +19,11 @@ Suggested walk-through with `--serve` (about five minutes):
 5. **Settings**: add a rubric, then add a human review to a case, and run the scripted advisory judge. Note that neither changes the verdict.
 6. **Experiments** → *New experiment* with "Pause after N dispatches" 1: the run stops after one case until you resume it with a reason.
 7. Sign out and sign in with the reviewer token: protected actions are gone, and the server refuses them if requested directly.
+
+## Studies (after `--serve`)
+
+1. **Analysis** → *Paired comparison* between the baseline and the regressed run, then *Replay*.
+2. **Analysis** → *Trade-offs (Pareto)* over the demo runs. Note the excluded runs and why.
+3. Run the scripted judge on a run, create a study under **Calibration**, sign in as reviewer and label. The judge scores stay hidden until you finish.
+4. **Feedback**: add a policy, submit an invented interaction with an e-mail address and see it redacted.
+5. Diagnosis needs the [synthetic RAG application](../../examples/rag_reference/README.md) running as an approved loopback target.

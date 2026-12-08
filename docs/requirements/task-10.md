@@ -1,6 +1,6 @@
 # T10 · Online feedback có kiểm duyệt
 
-**PROPOSED**. Pending task authorization.
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. Pending task authorization.
 
 - **Objective** — Opt-in sampled feedback and reviewed dataset promotion proposal.
 - **Requirement IDs** — R-16 R-18.

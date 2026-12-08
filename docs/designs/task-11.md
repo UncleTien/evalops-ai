@@ -1,6 +1,6 @@
 # T11 · Báo cáo trade-off và trợ lý tùy chọn
 
-**PROPOSED design** pending review. It covers Cohort Pareto report. Optional read-only assistant. [Requirements](../requirements/task-11.md)
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. It covers Cohort Pareto report. Optional read-only assistant. [Requirements](../requirements/task-11.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,9 @@ Approve T11 after useful cohort exists. Separate authorization for agent subfeat
 ## T00.1 refinement
 
 Evaluate MCP for scoped retrieval and LangGraph only if multi-step state is needed. Require separate task approval for agent activation.
+
+## Implementation (2026-12-08)
+
+Implemented: Pareto report over one cohort with exclusions, coverage, intervals and provenance (`pareto.py`).
+
+**Open** — Blocked: no real comparable cohort. The optional assistant was not built and needs separate approval. Evidence: [final acceptance report](../testing/final_acceptance_report.md).

@@ -1,6 +1,6 @@
 # T09 · Chẩn đoán trace-aware
 
-**PROPOSED**. Pending task authorization.
+**WAITING_CONFIRMATION**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. Pending task authorization.
 
 - **Objective** — Synthetic RAG reference application and E6 failure report.
 - **Requirement IDs** — R-15 R-18.

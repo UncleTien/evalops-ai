@@ -1,6 +1,6 @@
 # T07 · Đo stability và paired uncertainty
 
-**PROPOSED**. Pending task authorization.
+**WAITING_CONFIRMATION**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. Pending task authorization.
 
 - **Objective** — Repeated mock runs, paired inference và stability report.
 - **Requirement IDs** — R-03 R-13 R-18.

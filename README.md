@@ -20,6 +20,7 @@ EvalOps AI is an independently designed and implemented AI engineering project f
 | Evidence | Per case: input, expected, output, evaluator results, attempts, usage, cost provenance and a local trace. |
 | Budget | Reservation before every send, append-only ledger, holds for unknown cost, explicit overruns, owner approvals for real spend. |
 | Review | Append-only human reviews with conflict detection, and an advisory judge with its own budget. Neither changes results or gates. |
+| Studies | Repeat stability and paired uncertainty, blind judge calibration, trace-based stage diagnosis with abstention, consented feedback with expiry, quality, cost and latency trade-offs. Stored and replayable, never changing a gate. |
 | Release | Explicit baseline approval, compatibility check, case-level comparison, versioned JSON gate policies, PASS / FAIL / INCONCLUSIVE, replay, JSON and HTML export. |
 | Operation | Owner and reviewer roles enforced by the server, audit trail, CLI with stable exit codes for CI. |
 
@@ -87,7 +88,7 @@ EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)" .venv/bin
 (cd web && npx playwright test)
 ```
 
-On the audited code build: 614 tests passed (90% statement coverage, including a black-box system audit with an independent scoring oracle) and 16 browser tests passed, locally. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance matrix](docs/testing/t13_acceptance_matrix.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
+On code build `b29552b`: 652 tests passed (91% statement coverage, including a black-box system audit with an independent scoring oracle) and 23 browser tests passed, locally. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
 
 ## Status and limitations
 
@@ -96,10 +97,11 @@ On the audited code build: 614 tests passed (90% statement coverage, including a
 | Engine, HTTP adapter, observability (T01–T05) | Accepted |
 | Model gateway (T06) | Implemented, keyless verified. Live pilot blocked on owner approval |
 | Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on the real pilot |
-| Statistics, calibration, trace-aware analysis, online evaluation (T07–T11) | Not started |
+| Stability and paired uncertainty (T07), trace diagnosis (T09) | Implemented on mock and synthetic evidence, awaiting acceptance |
+| Judge calibration (T08), online feedback (T10), trade-offs (T11) | Partly complete or waiting for owner policy and real evidence. No assistant, no pairwise judge study |
 
 Read the [known limitations](docs/delivery/limitations.md) before relying on any result.
 
 ## Documentation
 
-[API](docs/delivery/api.md) · [Security](docs/delivery/security.md) · [Technical report](docs/delivery/technical_report.md) · [Performance](docs/delivery/performance_report.md) · [Reproducibility](docs/delivery/reproducibility.md) · [Portfolio summary](docs/delivery/portfolio.md) · [Task plan](docs/TASK_PLAN.md) · [Decisions](docs/DECISIONS.md) · [Evaluation protocol](docs/evaluation/evaluation_protocol.md) · [Acceptance criteria](docs/testing/acceptance_criteria.md) · [Sources](docs/research/references.md) · [Repository workflow](AGENTS.md#git-và-github)
+[API](docs/delivery/api.md) · [Security](docs/delivery/security.md) · [Technical report](docs/delivery/technical_report.md) · [Performance](docs/delivery/performance_report.md) · [Reproducibility](docs/delivery/reproducibility.md) · [Database](docs/delivery/database.md) · [Deployment](docs/delivery/deployment.md) · [Troubleshooting](docs/delivery/troubleshooting.md) · [Project report](docs/delivery/final_project_report.md) · [Project audit](docs/delivery/final_project_audit.md) · [Portfolio summary](docs/delivery/portfolio.md) · [Task plan](docs/TASK_PLAN.md) · [Decisions](docs/DECISIONS.md) · [Evaluation protocol](docs/evaluation/evaluation_protocol.md) · [Acceptance criteria](docs/testing/acceptance_criteria.md) · [Sources](docs/research/references.md) · [Repository workflow](AGENTS.md#git-và-github)

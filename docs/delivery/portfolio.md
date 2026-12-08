@@ -24,7 +24,7 @@ A self-hosted platform that decides, with reproducible evidence, whether a candi
 > - Built a self-hosted evaluation and release-gate platform (Python, FastAPI, PostgreSQL, React/TypeScript) with versioned datasets, deterministic scoring, baseline comparison and replayable PASS/FAIL/INCONCLUSIVE gates.
 > - Designed crash-safe job execution (fenced leases, intent-before-send) and an append-only budget ledger with database-enforced invariants, including overrun handling and a persistent dispatch checkpoint.
 > - Implemented a provider-aware model gateway and HTTP target adapter with deny-by-default, DNS-pinned egress, verified against local stand-ins.
-> - Verified with 600+ automated tests (90% statement coverage), browser end-to-end tests and a black-box system audit; all keyless.
+> - Verified with 650+ automated tests (91% statement coverage), browser end-to-end tests and a black-box system audit; all keyless.
 
 Use only the claims above. Do not describe model quality results, production traffic, throughput capacity or real-provider operation: there is no evidence for them.
 

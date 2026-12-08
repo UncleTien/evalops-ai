@@ -1,6 +1,6 @@
 # T08 · Advanced Judge–Human Calibration
 
-**PROPOSED**. Pending task authorization.
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. Pending task authorization.
 
 - **Objective** — Extend the T12 review and judge flows with held-out calibration.
 - **Requirement IDs** — R-05 R-14 R-18.

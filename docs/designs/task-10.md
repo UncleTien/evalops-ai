@@ -1,6 +1,6 @@
 # T10 · Online feedback có kiểm duyệt
 
-**PROPOSED design** pending review. It covers Opt-in sampled feedback and reviewed dataset promotion proposal. [Requirements](../requirements/task-10.md)
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. It covers Opt-in sampled feedback and reviewed dataset promotion proposal. [Requirements](../requirements/task-10.md)
 
 ## Responsibilities, models and integration
 
@@ -17,3 +17,9 @@ Unconsented/missing rights filtered. Redaction/retention failures block use. Sam
 ## Trade-offs and decisions
 
 Task approval and explicit privacy, retention, consent and cost policy. Freeze only user-approved dataset changes. Sampling limits cost but introduces selection bias. Explicit review and retention require operational effort.
+
+## Implementation (2026-12-08)
+
+Implemented: versioned policy, content-free receipts, consent and rights, redaction, daily limit, expiry, review with human ground truth, draft proposal (`feedback.py`).
+
+**Open** — Blocked: no approved purpose, consent, retention or cost policy, so it must not receive real data. No bias analysis beyond counts. Evidence: [final acceptance report](../testing/final_acceptance_report.md).

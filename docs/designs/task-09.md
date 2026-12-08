@@ -1,6 +1,6 @@
 # T09 · Chẩn đoán trace-aware
 
-**PROPOSED design** pending review. It covers Synthetic RAG reference application and E6 failure report. [Requirements](../requirements/task-09.md)
+**WAITING_CONFIRMATION**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. It covers Synthetic RAG reference application and E6 failure report. [Requirements](../requirements/task-09.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,9 @@ Approve T09, instrumentation and harmless synthetic corpus. Any paid generation 
 ## T00.1 refinement
 
 Reuse T05 adapter through T12 and T04 trace identities.
+
+## Implementation (2026-12-08)
+
+Implemented: stage record contract bound to attempt and application identity, rules `diag-v1` with abstention, synthetic application in `examples/rag_reference/`.
+
+**Open** — Evidence is synthetic. Records join by idempotency key rather than trace context propagation. Evidence: [final acceptance report](../testing/final_acceptance_report.md).

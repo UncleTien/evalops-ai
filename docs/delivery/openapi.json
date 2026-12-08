@@ -117,6 +117,31 @@
     "title": "BudgetSpec",
     "type": "object"
    },
+   "CalibrationReportRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "split": {
+      "default": "calibration",
+      "enum": [
+       "calibration",
+       "held_out",
+       "all"
+      ],
+      "title": "Split",
+      "type": "string"
+     },
+     "study_id": {
+      "format": "uuid",
+      "title": "Study Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "study_id"
+    ],
+    "title": "CalibrationReportRequest",
+    "type": "object"
+   },
    "CancelRequest": {
     "additionalProperties": false,
     "properties": {},
@@ -140,6 +165,27 @@
      }
     },
     "title": "Compatibility",
+    "type": "object"
+   },
+   "ConsistencyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "first_run_id": {
+      "format": "uuid",
+      "title": "First Run Id",
+      "type": "string"
+     },
+     "second_run_id": {
+      "format": "uuid",
+      "title": "Second Run Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "first_run_id",
+     "second_run_id"
+    ],
+    "title": "ConsistencyRequest",
     "type": "object"
    },
    "DatasetImport": {
@@ -196,6 +242,79 @@
      "content"
     ],
     "title": "DatasetImport",
+    "type": "object"
+   },
+   "DecisionRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ],
+      "title": "Decision",
+      "type": "string"
+     },
+     "expected_answer": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Answer"
+     },
+     "reason": {
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "decision",
+     "reason"
+    ],
+    "title": "DecisionRequest",
+    "type": "object"
+   },
+   "DiagnosisRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "labels": {
+      "maxProperties": 500,
+      "patternProperties": {
+       "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+        "enum": [
+         "retrieval",
+         "context",
+         "generation",
+         "tool",
+         "parser"
+        ],
+        "type": "string"
+       }
+      },
+      "propertyNames": {
+       "maxLength": 80,
+       "minLength": 1
+      },
+      "title": "Labels",
+      "type": "object"
+     }
+    },
+    "required": [
+     "experiment_id"
+    ],
+    "title": "DiagnosisRequest",
     "type": "object"
    },
    "EvaluationRequest": {
@@ -456,6 +575,66 @@
      "budget"
     ],
     "title": "ExperimentRequest",
+    "type": "object"
+   },
+   "FeedbackRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "consent_ref": {
+      "maxLength": 160,
+      "title": "Consent Ref",
+      "type": "string"
+     },
+     "context": {
+      "anyOf": [
+       {
+        "maxLength": 16000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context"
+     },
+     "input": {
+      "maxLength": 16000,
+      "minLength": 1,
+      "title": "Input",
+      "type": "string"
+     },
+     "output": {
+      "maxLength": 16000,
+      "minLength": 1,
+      "title": "Output",
+      "type": "string"
+     },
+     "policy_id": {
+      "format": "uuid",
+      "title": "Policy Id",
+      "type": "string"
+     },
+     "rights_confirmed": {
+      "title": "Rights Confirmed",
+      "type": "boolean"
+     },
+     "source_ref": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Source Ref",
+      "type": "string"
+     }
+    },
+    "required": [
+     "policy_id",
+     "source_ref",
+     "consent_ref",
+     "rights_confirmed",
+     "input",
+     "output"
+    ],
+    "title": "FeedbackRequest",
     "type": "object"
    },
    "FreezeRequest": {
@@ -832,6 +1011,15 @@
       "title": "Experiment Id",
       "type": "string"
      },
+     "perturbation": {
+      "default": "none",
+      "enum": [
+       "none",
+       "verbose"
+      ],
+      "title": "Perturbation",
+      "type": "string"
+     },
      "profile": {
       "additionalProperties": true,
       "title": "Profile",
@@ -850,6 +1038,40 @@
      "cap_micro_usd"
     ],
     "title": "JudgeRunRequest",
+    "type": "object"
+   },
+   "LabelRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "comment": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "score": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Score",
+      "type": "integer"
+     },
+     "work_item_id": {
+      "format": "uuid",
+      "title": "Work Item Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "work_item_id",
+     "score"
+    ],
+    "title": "LabelRequest",
     "type": "object"
    },
    "LlmTargetSpec": {
@@ -1316,6 +1538,169 @@
     "title": "NoCriticalRegression",
     "type": "object"
    },
+   "PairedRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed_axes": {
+      "items": {
+       "maxLength": 40,
+       "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Allowed Axes",
+      "type": "array"
+     },
+     "baseline_experiment_id": {
+      "format": "uuid",
+      "title": "Baseline Experiment Id",
+      "type": "string"
+     },
+     "candidate_experiment_id": {
+      "format": "uuid",
+      "title": "Candidate Experiment Id",
+      "type": "string"
+     },
+     "cluster": {
+      "default": "source_family",
+      "enum": [
+       "case",
+       "source_family"
+      ],
+      "title": "Cluster",
+      "type": "string"
+     },
+     "metrics": {
+      "items": {
+       "enum": [
+        "exact-match",
+        "normalized-exact-match",
+        "schema-validity",
+        "field-accuracy"
+       ],
+       "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Metrics",
+      "type": "array"
+     },
+     "primary_metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Primary Metric",
+      "type": "string"
+     },
+     "resamples": {
+      "default": 2000,
+      "maximum": 20000.0,
+      "minimum": 100.0,
+      "title": "Resamples",
+      "type": "integer"
+     },
+     "seed": {
+      "default": 20260101,
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "baseline_experiment_id",
+     "candidate_experiment_id",
+     "metrics",
+     "primary_metric"
+    ],
+    "title": "PairedRequest",
+    "type": "object"
+   },
+   "ParetoRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "experiment_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 2,
+      "title": "Experiment Ids",
+      "type": "array"
+     },
+     "min_coverage": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Min Coverage",
+      "type": "number"
+     },
+     "quality_metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Quality Metric",
+      "type": "string"
+     }
+    },
+    "required": [
+     "experiment_ids",
+     "quality_metric"
+    ],
+    "title": "ParetoRequest",
+    "type": "object"
+   },
+   "PolicyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "daily_limit": {
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Daily Limit",
+      "type": "integer"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Name",
+      "type": "string"
+     },
+     "purpose": {
+      "maxLength": 300,
+      "minLength": 10,
+      "title": "Purpose",
+      "type": "string"
+     },
+     "retention_days": {
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Retention Days",
+      "type": "integer"
+     },
+     "sample_percent": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Sample Percent",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "purpose",
+     "sample_percent",
+     "retention_days",
+     "daily_limit"
+    ],
+    "title": "PolicyRequest",
+    "type": "object"
+   },
    "PreviewRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1475,6 +1860,46 @@
      "template"
     ],
     "title": "PromptRequest",
+    "type": "object"
+   },
+   "ProposalRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "dataset_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Dataset Key",
+      "type": "string"
+     },
+     "item_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "maxItems": 500,
+      "minItems": 1,
+      "title": "Item Ids",
+      "type": "array"
+     },
+     "title": {
+      "maxLength": 250,
+      "minLength": 3,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "item_ids",
+     "dataset_key",
+     "title",
+     "confirm"
+    ],
+    "title": "ProposalRequest",
     "type": "object"
    },
    "ReconcileRequest": {
@@ -1729,6 +2154,119 @@
     "title": "Scenario",
     "type": "object"
    },
+   "StabilityRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     }
+    },
+    "required": [
+     "experiment_id",
+     "metric"
+    ],
+    "title": "StabilityRequest",
+    "type": "object"
+   },
+   "StageBatch": {
+    "additionalProperties": false,
+    "properties": {
+     "records": {
+      "items": {
+       "$ref": "#/components/schemas/StageRecord"
+      },
+      "maxItems": 2000,
+      "minItems": 1,
+      "title": "Records",
+      "type": "array"
+     }
+    },
+    "required": [
+     "records"
+    ],
+    "title": "StageBatch",
+    "type": "object"
+   },
+   "StageRecord": {
+    "additionalProperties": false,
+    "properties": {
+     "app_identity": {
+      "maxLength": 170,
+      "minLength": 3,
+      "title": "App Identity",
+      "type": "string"
+     },
+     "attempt_id": {
+      "format": "uuid",
+      "title": "Attempt Id",
+      "type": "string"
+     },
+     "evidence_pointer": {
+      "maxLength": 160,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_./#:-]+$",
+      "title": "Evidence Pointer",
+      "type": "string"
+     },
+     "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+     },
+     "stage": {
+      "enum": [
+       "retrieval",
+       "context",
+       "generation",
+       "tool",
+       "parser"
+      ],
+      "title": "Stage",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "ok",
+       "empty",
+       "error",
+       "missed_evidence",
+       "dropped_evidence"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "trace_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.-]+$",
+      "title": "Trace Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "attempt_id",
+     "app_identity",
+     "trace_id",
+     "stage",
+     "status",
+     "evidence_pointer",
+     "observed_at"
+    ],
+    "title": "StageRecord",
+    "type": "object"
+   },
    "Step": {
     "additionalProperties": false,
     "properties": {
@@ -1772,6 +2310,42 @@
      "kind"
     ],
     "title": "Step",
+    "type": "object"
+   },
+   "StudyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "held_out_percent": {
+      "default": 30,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Held Out Percent",
+      "type": "integer"
+     },
+     "judge_run_id": {
+      "format": "uuid",
+      "title": "Judge Run Id",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 3,
+      "title": "Name",
+      "type": "string"
+     },
+     "seed": {
+      "default": 20260101,
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "judge_run_id"
+    ],
+    "title": "StudyRequest",
     "type": "object"
    },
    "TargetRequest": {
@@ -1902,6 +2476,612 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/v1/analyses": {
+   "get": {
+    "operationId": "list_reports_v1_analyses_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Reports V1 Analyses Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Reports"
+   }
+  },
+  "/v1/analyses/calibration": {
+   "post": {
+    "operationId": "analyse_calibration_v1_analyses_calibration_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CalibrationReportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Calibration V1 Analyses Calibration Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Calibration"
+   }
+  },
+  "/v1/analyses/diagnosis": {
+   "post": {
+    "operationId": "analyse_diagnosis_v1_analyses_diagnosis_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DiagnosisRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Diagnosis V1 Analyses Diagnosis Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Diagnosis"
+   }
+  },
+  "/v1/analyses/judge-consistency": {
+   "post": {
+    "operationId": "analyse_consistency_v1_analyses_judge_consistency_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConsistencyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Consistency V1 Analyses Judge Consistency Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Consistency"
+   }
+  },
+  "/v1/analyses/paired": {
+   "post": {
+    "operationId": "analyse_paired_v1_analyses_paired_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairedRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Paired V1 Analyses Paired Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Paired"
+   }
+  },
+  "/v1/analyses/pareto": {
+   "post": {
+    "operationId": "analyse_pareto_v1_analyses_pareto_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ParetoRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Pareto V1 Analyses Pareto Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Pareto"
+   }
+  },
+  "/v1/analyses/stability": {
+   "post": {
+    "operationId": "analyse_stability_v1_analyses_stability_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StabilityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Stability V1 Analyses Stability Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Stability"
+   }
+  },
+  "/v1/analyses/{report_id}": {
+   "get": {
+    "operationId": "get_report_v1_analyses__report_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Report V1 Analyses  Report Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Report"
+   }
+  },
+  "/v1/analyses/{report_id}/export": {
+   "get": {
+    "operationId": "export_v1_analyses__report_id__export_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export"
+   }
+  },
+  "/v1/analyses/{report_id}/replay": {
+   "post": {
+    "operationId": "replay_v1_analyses__report_id__replay_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Replay V1 Analyses  Report Id  Replay Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replay"
+   }
+  },
   "/v1/analytics": {
    "get": {
     "operationId": "get_analytics_v1_analytics_get",
@@ -2536,6 +3716,248 @@
      }
     },
     "summary": "Revoke"
+   }
+  },
+  "/v1/calibration-studies": {
+   "get": {
+    "operationId": "list_studies_v1_calibration_studies_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Studies V1 Calibration Studies Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Studies"
+   },
+   "post": {
+    "operationId": "create_study_v1_calibration_studies_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StudyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Study V1 Calibration Studies Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Study"
+   }
+  },
+  "/v1/calibration-studies/{study_id}/assignment": {
+   "get": {
+    "operationId": "assignment_v1_calibration_studies__study_id__assignment_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Assignment V1 Calibration Studies  Study Id  Assignment Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Assignment"
+   }
+  },
+  "/v1/calibration-studies/{study_id}/labels": {
+   "post": {
+    "operationId": "label_v1_calibration_studies__study_id__labels_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LabelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Label V1 Calibration Studies  Study Id  Labels Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Label"
    }
   },
   "/v1/comparisons": {
@@ -4047,6 +5469,74 @@
     "summary": "Experiment Report"
    }
   },
+  "/v1/experiments/{experiment_id}/stage-evidence": {
+   "post": {
+    "operationId": "add_stages_v1_experiments__experiment_id__stage_evidence_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StageBatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Add Stages V1 Experiments  Experiment Id  Stage Evidence Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Stages"
+   }
+  },
   "/v1/experiments/{experiment_id}/telemetry": {
    "get": {
     "description": "Trace availability, local evidence and export status. Business state does not depend on any of it.",
@@ -4263,6 +5753,380 @@
      }
     },
     "summary": "Get Case"
+   }
+  },
+  "/v1/feedback/items": {
+   "get": {
+    "operationId": "list_items_v1_feedback_items_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Items V1 Feedback Items Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Items"
+   },
+   "post": {
+    "operationId": "submit_v1_feedback_items_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeedbackRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Submit V1 Feedback Items Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Submit"
+   }
+  },
+  "/v1/feedback/items/{item_id}/decision": {
+   "post": {
+    "operationId": "decide_v1_feedback_items__item_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DecisionRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decide V1 Feedback Items  Item Id  Decision Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide"
+   }
+  },
+  "/v1/feedback/policies": {
+   "get": {
+    "operationId": "list_policies_v1_feedback_policies_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Policies V1 Feedback Policies Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Policies"
+   },
+   "post": {
+    "operationId": "create_policy_v1_feedback_policies_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Policy V1 Feedback Policies Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Policy"
+   }
+  },
+  "/v1/feedback/proposals": {
+   "post": {
+    "operationId": "propose_v1_feedback_proposals_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProposalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Propose V1 Feedback Proposals Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Propose"
    }
   },
   "/v1/gate-policies": {

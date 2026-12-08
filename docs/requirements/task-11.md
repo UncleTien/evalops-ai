@@ -1,6 +1,6 @@
 # T11 · Báo cáo trade-off và trợ lý tùy chọn
 
-**PROPOSED**. Pending task authorization.
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. Pending task authorization.
 
 - **Objective** — Cohort Pareto report. Optional read-only assistant.
 - **Requirement IDs** — R-09 R-17 R-18.

@@ -33,4 +33,28 @@ Queue wait before a job started was 0.17 to 0.41 s (the worker polls every 0.5 s
 - Analytics is the slowest read: it recomputes aggregates for up to 50 completed runs on each call.
 - Telemetry overhead with real inference, provider latency, larger datasets, multiple workers and resource limits were not measured.
 
+## Session D, after the study modules (build `05fe2c4` plus the measurement script)
+
+Load average before the run was about 3 on 8 cores.
+
+| Workload | Concurrency | Median items/s |
+|---|---|---|
+| mock, 200 cases | 1 / 4 | 28.3 / 37.0 |
+| HTTP stand-in 20 ms, 50 cases | 1 / 4 | 11.8 / 35.3 |
+
+API p50 ms: report 25.1, experiment list 6.7, filtered cases 7.5, analytics 120.2. The database grew from 9.4 MB to 27.6 MB for 2,500 attempts, 12,528 observations and 5,000 ledger events.
+
+Largest allowed dataset (500 cases, mock), client-timed, p50 / p95 ms, 3 to 5 calls each:
+
+| Operation | p50 | p95 |
+|---|---|---|
+| JSON export | 62 | 98 |
+| HTML export | 49 | 85 |
+| stability report | 53 | 56 |
+| paired report, 2,000 resamples | 241 | 280 |
+| paired report, 20,000 resamples | 1,622 | 1,990 |
+| Pareto, 2 runs | 100 | 181 |
+
+Import and freeze of 500 rows took 0.1 s. Five samples do not support a real percentile claim: read p95 as the slowest observed. Calibration and diagnosis timings, concurrent users and long history were not measured.
+
 To reproduce: `set -a; . ./.env; set +a; .venv/bin/python scripts/measure_performance.py --out artifacts/performance.json`

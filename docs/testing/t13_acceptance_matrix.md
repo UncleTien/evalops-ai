@@ -1,5 +1,7 @@
 # T13 system acceptance matrix
 
+> This matrix records the audit of build `859020d`, before T07 to T11 existed. Current results are in the [final acceptance report](final_acceptance_report.md).
+
 **Disposition: NOT ACCEPTED.** Required P0-B evidence is BLOCKED (no real provider pilot and no permissioned real application). Owner acceptance is not recorded for T06, T12, T13 or T14.
 
 | Field | Value |

@@ -24,7 +24,7 @@ Open <http://127.0.0.1:8000/> and sign in with the value of `EVALOPS_OPERATOR_TO
 
 ## Migrations
 
-`alembic upgrade head` applies them in order. `alembic check` confirms the models match the schema. A downgrade is refused once it would discard evidence (provider cost records, overruns, checkpoints, reviews, approvals). Roll forward, or restore a backup taken before the upgrade:
+`alembic upgrade head` applies them in order. `alembic check` confirms the models match the schema. A downgrade is refused once it would discard evidence (provider cost records, overruns, checkpoints, reviews, approvals, analyses, labels, feedback). Roll forward, or restore a backup taken before the upgrade:
 
 ```sh
 docker compose exec -T postgres pg_dump -U evalops -Fc evalops_dev > backup.dump
@@ -37,3 +37,5 @@ docker compose exec -T postgres pg_dump -U evalops -Fc evalops_dev > backup.dump
 ## Optional integrations
 
 All are off unless configured in the ignored `.env`. See [.env.example](../../.env.example) and the [security guide](security.md). Real-provider spend additionally needs an owner budget approval inside the application.
+
+More: [database](database.md) · [deployment](deployment.md) · [troubleshooting](troubleshooting.md).

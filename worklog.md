@@ -266,3 +266,14 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 
 - **Clean clone** — Fresh clone at `7aee37c`: setup steps, migration, both sign-ins, demo, Ruff, 614 tests, docs check and 16 browser tests passed. The existing PostgreSQL container was reused.
 - **Re-review** — A second reviewer agent checked the four fixes: no Critical or Major. Fixed: renewal id not cleared in the interface, case list not refreshing during a run, simulated reconciliations shown as provider-reconciled. Reverified on `859020d`: 614 passed, 90% coverage, 16 browser tests, demo, `alembic check`.
+
+## End-to-end completion · T07 to T11 (2026-12-08)
+
+- **Authorization** — The owner's final completion instruction: implement all official scope including T07 to T11, local commits only, no provider, push, merge, dataset freeze or deployment.
+- **Delivered** — Pure methods with 28 hand-derived oracle tests, migrations `0011_t07_t11` and `0012_t10_receipt`, services and routes, workspace pages for analysis, calibration and feedback, synthetic RAG reference application, label and review export, receipts, judge perturbation, rationale scrubbing.
+- **Defects found and fixed** — Listed with severities in the [project audit](docs/delivery/final_project_audit.md). The review was by the implementing assistant, not independent.
+- **Process note** — A baseline test run started at the beginning of the round overlapped code edits (5 failures) and is not used as evidence.
+- **Verification on code build `b29552b`** — 652 passed, 91% coverage, 23 browser tests, Ruff, `alembic check` at `0012_t10_receipt`, demo PASS/FAIL/INCONCLUSIVE, pip-audit 0 of 66, npm audit 0. Empty-volume and clean-clone verification on `05fe2c4` (650 tests, 23 browser tests) with a separate temporary database, then a backup and restore drill. Performance session D.
+- **Secret scan** — No local secret value in files or history. gitleaks reports two false positives (test identifiers), one in unpushed commit `7cabbf3`. No ignore rule added, no history rewritten.
+- **Statuses** — T07 WAITING_CONFIRMATION, T08 BLOCKED, T09 WAITING_CONFIRMATION, T10 BLOCKED, T11 BLOCKED. Overall PARTIALLY COMPLETE. Nothing marked DONE.
+- **External actions and cost** — No provider request, no push. USD 0. Downloaded the gitleaks container image; pip-audit and npm audit queried advisory databases.

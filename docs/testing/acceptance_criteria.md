@@ -267,3 +267,7 @@ The consolidated evidence, its labels (VERIFIED_LOCAL, VERIFIED_FIXTURE, DOCUMEN
 ## P0 delivery evidence (T12 to T14)
 
 Per-criterion verdicts, environment, build and limitations are in the [T13 acceptance matrix](t13_acceptance_matrix.md). Disposition: **NOT ACCEPTED**. P0-B is BLOCKED because no real provider pilot or permissioned real application has been run.
+
+## T07 to T11 and final verification
+
+Per-criterion method, evidence, result and limitation for A01 to A21 are in the [final acceptance report](final_acceptance_report.md). Disposition: **NOT ACCEPTED**.

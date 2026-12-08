@@ -1,7 +1,7 @@
 # Handoff
 
-- **Checkpoint** — T00 to T03 DONE. **T04 DONE** and **P0-A ACCEPTED**. **T05 DONE**. T06 BLOCKED (PENDING_USER_ACTION). T07–T11 NOT_STARTED. T12 BLOCKED, T13 BLOCKED, T14 BLOCKED: implementation, keyless audit and delivery package are complete on `feat/t12-functional-workspace` (local, not pushed). Overall: **P0 IMPLEMENTATION READY — LIVE PILOT BLOCKED**.
-- **Evidence** — [T13 acceptance matrix](docs/testing/t13_acceptance_matrix.md): 614 tests on PostgreSQL, 16 browser tests, keyless, audited code `859020d`. [T06 summary](docs/testing/t06_acceptance_summary.md). No actual inference. GitHub Actions not run for the new branch.
-- **User action open** — Review the workspace (UAT). Decide on the pilot: dataset approval, price and budget confirmation, account readiness, stage 1. Authorize push if CI evidence is wanted. Keep keys local.
+- **Checkpoint** — T00 to T03 DONE. **T04 DONE** and **P0-A ACCEPTED**. **T05 DONE**. T06 BLOCKED (PENDING_USER_ACTION). T07 WAITING_CONFIRMATION. T08 BLOCKED. T09 WAITING_CONFIRMATION. T10 BLOCKED. T11 BLOCKED. T12 BLOCKED, T13 BLOCKED, T14 BLOCKED. All on `feat/t12-functional-workspace` (local, not pushed). Overall: **PARTIALLY COMPLETE, external verification blocked**.
+- **Evidence** — [Final acceptance report](docs/testing/final_acceptance_report.md): 652 tests, 23 browser tests, keyless, code `b29552b`. [Project audit](docs/delivery/final_project_audit.md). No actual inference. GitHub Actions not run for this branch.
+- **User action open** — Review the workspace (UAT). Decide: pilot approval; ADR-07 methods; rubric, labels and thresholds; feedback data policy; pairwise judge design; the two gitleaks false positives; push permission. Keep keys local.
 - **Rules** — Manual merge gate in AGENTS.md. No GitHub branch protection (Free plan). Repository Private, default branch `main`.
-- **Next action** — Wait for the owner. No live inference, push, merge or T07 without written authorization.
+- **Next action** — Wait for the owner. No live inference, push, merge, dataset freeze or deployment without written authorization.

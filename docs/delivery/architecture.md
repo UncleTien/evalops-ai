@@ -18,6 +18,9 @@ flowchart LR
   Worker --> Eval["Deterministic evaluators"]
   Worker --> Judge["Advisory judge<br/>own ledger"]
   Worker --> Trace["Local trace evidence"]
+  Services --> Study["Studies: statistics, calibration,<br/>diagnosis, trade-offs, feedback"]
+  Study --> DB
+  App["Instrumented application"] -.->|"stage records, sent by the owner"| API
   Trace -.->|"explicit, metadata only"| Langfuse["Langfuse"]
 ```
 
@@ -39,6 +42,19 @@ flowchart TD
   Evidence --> Gate
   Gate --> Verdict["PASS / FAIL / INCONCLUSIVE<br/>replayable digest"]
   Score -.-> Review["Human reviews and judge opinions<br/>beside the results, never changing them"]
+```
+
+## Study flow
+
+```mermaid
+flowchart LR
+  Evidence["Finished evidence"] --> Report["Stored analysis<br/>config, result, digest"]
+  Stages["Stage records"] --> Report
+  Labels["Blind labels"] --> Report
+  Report --> Replay["Replay and owner export"]
+  Report -.->|"never changes"| Gate["Baselines and gates"]
+  Online["Consented submissions"] --> Queue["Redacted quarantine<br/>expires"]
+  Queue -->|"human ground truth"| Draft["Unfrozen dataset draft"]
 ```
 
 ## Local deployment

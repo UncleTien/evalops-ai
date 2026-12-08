@@ -1,6 +1,6 @@
 # T08 · Advanced Judge–Human Calibration
 
-**PROPOSED design** pending review. It covers Extend the T12 review and judge flows with held-out calibration. [Requirements](../requirements/task-08.md)
+**BLOCKED**. Implemented keyless on 2026-12-08 under the owner's completion authorization, not accepted. It covers Extend the T12 review and judge flows with held-out calibration. [Requirements](../requirements/task-08.md)
 
 ## Responsibilities, models and integration
 
@@ -21,3 +21,9 @@ Approve T08, rubric, blinded labels and thresholds. Separate paid judge approval
 ## T00.1 refinement
 
 Reuse T12 rubric and review ledger. Keep advanced calibration results separate from advisory P0-B scores.
+
+## Implementation (2026-12-08)
+
+Implemented: blind assignment, append-only labels, split by source family, agreement measures, verbosity, test-retest and rubric comparisons, label export (`calibration.py`).
+
+**Open** — Blocked: no approved rubric or thresholds and no human labels. Not built: pairwise position swap, self-preference study, adjudication. Evidence: [final acceptance report](../testing/final_acceptance_report.md).
