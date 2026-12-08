@@ -385,7 +385,10 @@ def register(router, db_dependency, actor_of) -> None:
             headers = {"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"}
             if format == "html":
                 return HTMLResponse(experiment_html(report, experiment.manifest), headers=headers)
-            document = {"manifest": experiment.manifest, "report": report}
+            reviews = session.scalars(select(ReviewEvent).where(ReviewEvent.experiment_id == experiment_id)
+                                      .order_by(ReviewEvent.created_at, ReviewEvent.id)).all()
+            document = {"manifest": experiment.manifest, "report": report,
+                        "human_reviews": [review_view(r) for r in reviews]}
             return JSONResponse(json.loads(json.dumps(document, default=str)), headers=headers)
 
     @router.get("/analytics")

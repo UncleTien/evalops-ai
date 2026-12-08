@@ -274,10 +274,16 @@ def calibration_result(session: Session, config: dict) -> dict:
     items = [i for i in study.items if split == "all" or i["split"] == split]
     judged = {str(a.work_item_id): a for a in session.scalars(select(JudgeAttempt).where(JudgeAttempt.judge_run_id == run.id))}
     labels: dict[str, dict[str, int]] = {}
+    events = []
+    case_of = {i["work_item_id"]: i["case_id"] for i in items}
     for row in session.scalars(select(CalibrationLabel).where(CalibrationLabel.study_id == study.id,
                                                               CalibrationLabel.id <= config["label_cutoff"])
                                .order_by(CalibrationLabel.id)):
         labels.setdefault(row.reviewer, {})[str(row.work_item_id)] = row.score
+        if str(row.work_item_id) in case_of:
+            events.append({"reviewer": row.reviewer, "case_id": case_of[str(row.work_item_id)],
+                           "work_item_id": str(row.work_item_id), "score": row.score, "comment": row.comment,
+                           "labelled_at": row.created_at.isoformat()})
     judge_scores = {i: a.score for i, a in judged.items() if a.status == "SCORED"}
     reviewers = {}
     for reviewer, scores in sorted(labels.items()):
@@ -302,7 +308,7 @@ def calibration_result(session: Session, config: dict) -> dict:
         "inputs": {"judge_run_id": str(run.id), "judge_checksum": run.checksum, "rubric_checksum": rubric.checksum,
                    "labels_digest": digest({r: dict(sorted(v.items())) for r, v in labels.items()})},
         "judge_failures": failures, "judge_budget": {"spent_micro": run.spent_micro, "held_micro": run.held_micro},
-        "reviewers": reviewers, "between_reviewers": between,
+        "reviewers": reviewers, "between_reviewers": between, "label_events": events,
         "claim": "No approved threshold exists. The judge stays advisory.",
     }
 

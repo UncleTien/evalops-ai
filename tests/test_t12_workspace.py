@@ -344,6 +344,12 @@ def test_export_is_owner_only_escaped_audited_and_downloadable(env):
     assert "<script>alert(1)</script>" not in page.text and "&lt;script&gt;" in page.text
     document = env.client.get(f"/v1/experiments/{experiment}/export?format=json").json()
     assert document["report"]["experiment_id"] == experiment and document["manifest"]["evidence_class"] == "mock-simulated"
+    assert document["human_reviews"] == []
+    item = items(env, experiment)[0]["work_item_id"]
+    env.client.post("/v1/reviews", json={"experiment_id": experiment, "work_item_id": item, "rubric_id": rubric(env)["id"],
+                                         "verdict": "UNSURE", "rationale": "Needs a second look."})
+    exported = env.client.get(f"/v1/experiments/{experiment}/export?format=json").json()["human_reviews"]
+    assert [(r["verdict"], r["actor"]) for r in exported] == [("UNSURE", "owner")]
     events = env.client.get("/v1/audit-events?limit=100").json()["events"]
     assert any(e["action"] == "export_experiment" and e["subject_id"] == experiment for e in events)
 

@@ -254,6 +254,7 @@ def test_blind_calibration_hides_judge_opinions_until_the_reviewer_has_labelled(
     assert alex["exact_agreement"] == pytest.approx(5 / 6) and alex["disagreements"] == ["qa-a"]
     assert seen["between_reviewers"] is None and "advisory" in seen["claim"]
     assert alex["blinding_enforced"] is True
+    assert len(seen["label_events"]) == 6 and {e["reviewer"] for e in seen["label_events"]} == {"alex"}
     for statement in ("UPDATE calibration_label SET score = 1", "DELETE FROM calibration_study"):
         with pytest.raises(DBAPIError):
             env.sql(statement)
