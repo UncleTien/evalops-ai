@@ -413,7 +413,7 @@ function Judge({ id }: { id: string }) {
   const rubrics = useLoad(() => get("/rubrics"), []);
   const targets = useLoad(() => get("/targets"), []);
   const runs = useLoad(() => get(`/experiments/${id}/judge-runs`), [id], (d: any) => (d.runs.some((r: any) => ["QUEUED", "RUNNING"].includes(r.state)) ? 1500 : null));
-  const [form, setForm] = useState({ rubric: "", judge: "mock", cap: 100000 });
+  const [form, setForm] = useState({ rubric: "", judge: "mock", cap: 100000, perturbation: "none" });
   const [approval, setApproval] = useState("");
   const profile = () => (form.judge === "mock" ? { adapter: "mock-judge", default: "high" } : (targets.data as any).targets.find((t: any) => t.id === form.judge).profile);
   const rubric = form.rubric || (rubrics.data as any)?.rubrics[0]?.id;
@@ -423,7 +423,7 @@ function Judge({ id }: { id: string }) {
         <h2>Advisory judge</h2>
         <p className="muted">Opinions only. They never change a deterministic result, a baseline or a gate.</p>
         {owner && (
-          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, ...(approval ? { approval_id: approval } : {}) });
+          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, perturbation: form.perturbation, ...(approval ? { approval_id: approval } : {}) });
             setApproval(""); runs.reload(); return "Judge run queued for the worker."; }); }}>
             <div className="row">
               <Field label="Rubric"><select value={rubric ?? ""} onChange={(e) => setForm({ ...form, rubric: e.target.value })}>{((rubrics.data as any)?.rubrics ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.rubric_key} v{r.version}</option>)}</select></Field>
@@ -433,6 +433,7 @@ function Judge({ id }: { id: string }) {
                   {((targets.data as any)?.targets ?? []).filter((t: any) => t.mode === "llm").map((t: any) => <option key={t.id} value={t.id}>{t.target_key} v{t.version}</option>)}
                 </select>
               </Field>
+              <Field label="Output shown to judge" hint="Padded output tests verbosity bias."><select value={form.perturbation} onChange={(e) => setForm({ ...form, perturbation: e.target.value })}><option value="none">As produced</option><option value="verbose">Padded with filler</option></select></Field>
               <Field label="Cap (micro-USD)"><input type="number" min={1} value={form.cap} onChange={(e) => setForm({ ...form, cap: Number(e.target.value) })} /></Field>
               <Field label="Approval id" hint="Needed for a real-provider judge."><input value={approval} onChange={(e) => setApproval(e.target.value.trim())} /></Field>
               <button type="button" disabled={action.busy || !rubric || form.judge === "mock"}
@@ -447,7 +448,8 @@ function Judge({ id }: { id: string }) {
       <Async load={runs}>
         {(data: any) => (
           <>
-            {!data.runs.length && <p className="empty">No judge run for this experiment.</p>}
+            {data.hidden_until_labelled > 0 && <p className="stale">{data.hidden_until_labelled} judge run(s) hidden until you finish your <a href="#/calibration">blind labels</a>.</p>}
+            {!data.runs.length && !data.hidden_until_labelled && <p className="empty">No judge run for this experiment.</p>}
             {data.runs.map((r: any) => (
               <section key={r.id}>
                 <h3>{r.rubric.key} v{r.rubric.version} · {r.model ?? r.adapter} <Badge value={r.state} /></h3>

@@ -1,0 +1,220 @@
+// Analysis journeys (T07 to T11) in a real browser. Setup uses the API, every judgement is made through the interface.
+// Targets are the scripted mock and the synthetic RAG reference application: no evidence about any real system.
+import { APIRequestContext, expect, Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const OWNER = "e2e-owner-token-local-only-0000000000";
+const REVIEWER = "e2e-reviewer-token-local-only-00000000";
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const RAG = path.join(ROOT, "examples", "rag_reference");
+const STAGE_LOG = path.join(ROOT, "web", "test-results", "rag-stages.jsonl");
+const auth = { Authorization: `Bearer ${OWNER}` };
+
+test.describe.configure({ mode: "serial" });
+const ids: Record<string, string> = {};
+const problems: string[] = [];
+
+async function api(request: APIRequestContext, url: string, data: unknown, headers: Record<string, string> = {}) {
+  const response = await request.post(url, { headers: { ...auth, ...headers }, data: data as object });
+  expect(response.ok(), `${url}: ${await response.text()}`).toBeTruthy();
+  return response.json();
+}
+
+async function frozenDataset(request: APIRequestContext, key: string, content: string) {
+  const imported = await api(request, "/v1/datasets/imports", { dataset_key: key, title: key, format: "json", content, mode: "commit" });
+  await api(request, `/v1/dataset-versions/${imported.version.id}/freeze`, { expected_checksum: imported.version.checksum });
+  return imported.version.id as string;
+}
+
+async function finished(request: APIRequestContext, body: unknown) {
+  const created = await api(request, "/v1/experiments", body, { "Idempotency-Key": `e2e-${Math.random().toString(36).slice(2)}` });
+  await expect.poll(async () => (await (await request.get(`/v1/experiments/${created.id}`, { headers: auth })).json()).job.state, { timeout: 30_000 }).toBe("COMPLETED");
+  return created.id as string;
+}
+
+async function signIn(page: Page, token = OWNER) {
+  page.on("console", (m) => { if (m.type() === "error" && /Content Security Policy|Uncaught/.test(m.text())) problems.push(m.text()); });
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await page.goto("/");
+  await page.getByLabel("Access token").fill(token);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+async function open(page: Page, hash: string, heading: string) {
+  await page.goto(`/#/${hash}`);
+  await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
+}
+
+const chooseRun = (page: Page, label: string, id: string) => page.getByLabel(label, { exact: true }).selectOption({ value: id });
+
+test("setup: two repeated mock runs and one application run with stage records", async ({ request }) => {
+  const cases = readFileSync(path.join(ROOT, "tests", "fixtures", "t02_cases.json"), "utf8");
+  const dataset = await frozenDataset(request, "analysis-set", cases);
+  const run = (name: string, scripts: object) => finished(request, {
+    name, dataset_version_id: dataset, metrics: ["exact-match"],
+    target: { adapter: "scripted-mock", adapter_version: "1", scenario: { default: [{ kind: "correct" }], cases: scripts } },
+    execution: { repeats: 3 }, budget: { cap_micro_usd: 1_000_000 },
+  });
+  const wrong = [{ kind: "incorrect" }];
+  const right = [{ kind: "correct" }];
+  ids.base = await run("analysis baseline", {});
+  ids.cand = await run("analysis candidate", { "qa-a": [wrong, wrong, wrong], "qa-b": [wrong, right, right] });
+  const rag = await frozenDataset(request, "analysis-rag", readFileSync(path.join(RAG, "cases.json"), "utf8"));
+  const application = {
+    name: "analysis rag", dataset_version_id: rag, metrics: ["exact-match"],
+    target: { adapter: "external-http", adapter_version: "1", target_id: "rag-reference", revision: "1", endpoint: "http://127.0.0.1:8767/answer", idempotency_header: true, budget_mode: "fixture-accounted" },
+    budget: { cap_micro_usd: 1_000_000 },
+  };
+  // This server requires an owner budget approval for every external target.
+  const approval = await api(request, "/v1/budget-approvals", { request: application, reason: "loopback reference application", confirm: "approve-budget" });
+  ids.rag = await finished(request, { ...application, budget: { ...application.budget, approval_id: approval.id } });
+});
+
+test("stability and paired reports are readable, replayable and exportable", async ({ page }) => {
+  await signIn(page);
+  await open(page, "analysis", "Analysis");
+  await chooseRun(page, "Run", ids.cand);
+  await page.getByRole("button", { name: "Create report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Stability over repeats" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /qa-b/ })).toContainText("quality flaky");
+  await expect(page.getByText("Mock evidence")).toBeVisible();
+  await page.getByRole("button", { name: "Replay" }).click();
+  await expect(page.getByRole("status")).toContainText("identical");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export JSON" }).click();
+  expect((await downloading).suggestedFilename()).toContain("evalops-stability");
+
+  await open(page, "analysis", "Analysis");
+  await page.getByLabel("Analysis", { exact: true }).selectOption("paired");
+  await chooseRun(page, "Baseline run", ids.base);
+  await chooseRun(page, "Candidate run", ids.cand);
+  await page.getByRole("button", { name: "Create report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paired comparison" })).toBeVisible();
+  await expect(page.getByText("Pass to fail")).toBeVisible();
+});
+
+test("trade-offs show the frontier and why a run is excluded", async ({ page }) => {
+  await signIn(page);
+  await open(page, "analysis", "Analysis");
+  await page.getByLabel("Analysis", { exact: true }).selectOption("pareto");
+  for (const name of ["analysis baseline", "analysis candidate", "analysis rag"]) await page.getByRole("checkbox", { name: new RegExp(name) }).check();
+  await page.getByRole("button", { name: "Create report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Trade-offs (Pareto)" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Excluded runs" })).toContainText("incompatible cohort");
+  await expect(page.getByRole("table", { name: "Compared runs" })).toContainText("analysis baseline");
+});
+
+test("stage records from the reference application give attributions and abstentions", async ({ page }) => {
+  await signIn(page);
+  await open(page, "analysis", "Analysis");
+  await page.getByLabel("Analysis", { exact: true }).selectOption("diagnosis");
+  await chooseRun(page, "Run", ids.rag);
+  await page.getByLabel("Stage records (JSON lines)").fill(readFileSync(STAGE_LOG, "utf8"));
+  await page.getByRole("button", { name: "Add stage records" }).click();
+  await expect(page.getByRole("status")).toContainText("records stored");
+  await page.getByLabel("Known fault labels (JSON)").fill(readFileSync(path.join(RAG, "labels.json"), "utf8"));
+  await page.getByRole("button", { name: "Create report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Stage diagnosis" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /rag-02/ })).toContainText("retrieval");
+  await expect(page.getByRole("row", { name: /rag-07/ })).toContainText("partial trace");
+  await expect(page.getByText("5 of 5")).toBeVisible();
+});
+
+test("a reviewer labels blind and only then sees the judge", async ({ page, request }) => {
+  const rubric = await api(request, "/v1/rubrics", { rubric_key: "e2e-calibration", criteria: "States the fact.", scale_min: 1, scale_max: 5, pass_score: 4 });
+  const run = await api(request, "/v1/judge-runs", { experiment_id: ids.rag, rubric_id: rubric.id, profile: { adapter: "mock-judge", default: "high" }, cap_micro_usd: 100_000 });
+  await expect.poll(async () => (await (await request.get(`/v1/experiments/${ids.rag}/judge-runs`, { headers: auth })).json()).runs[0].state, { timeout: 30_000 }).toBe("COMPLETED");
+
+  await signIn(page);
+  await open(page, "calibration", "Calibration");
+  await page.getByLabel("Study name").fill("e2e blind study");
+  await chooseRun(page, "Run", ids.rag);
+  await chooseRun(page, "Judge run", run.id);
+  await page.getByRole("button", { name: "Create study" }).click();
+  await expect(page.getByRole("link", { name: "e2e blind study" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, REVIEWER);
+  await page.goto(`/#/experiments/${ids.rag}/judge`);
+  await expect(page.getByText("hidden until you finish")).toBeVisible();
+  await open(page, "calibration", "Calibration");
+  await expect(page.getByRole("button", { name: "Create study" })).toHaveCount(0);
+  await page.getByRole("link", { name: "e2e blind study" }).click();
+  for (let done = 0; done < 10; done++) {
+    await expect(page.getByText(`${done} of 10 labelled by you.`)).toBeVisible();
+    await page.getByLabel("Score").fill("4");
+    await page.getByRole("button", { name: "Save label" }).click();
+  }
+  await expect(page.getByText("Nothing left for you to label")).toBeVisible();
+  await page.goto(`/#/experiments/${ids.rag}/judge`);
+  await expect(page.getByRole("table", { name: "Judge results" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page);
+  await open(page, "calibration", "Calibration");
+  await page.getByRole("link", { name: "e2e blind study" }).click();
+  await page.getByLabel("Split").selectOption("all");
+  await page.getByRole("button", { name: "Create agreement report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Judge agreement" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Judge and reviewer agreement" })).toContainText("alex");
+});
+
+test("feedback is submitted by the owner, decided by the reviewer and proposed as a draft", async ({ page }) => {
+  await signIn(page);
+  await open(page, "feedback", "Feedback");
+  await expect(page.getByText("nothing can be collected")).toBeVisible();
+  await page.getByLabel("Policy name").fill("e2e-policy");
+  await page.getByLabel("Purpose").fill("Review consented answers in tests.");
+  await page.getByLabel("Sample percent").fill("100");
+  await page.getByRole("button", { name: "Save policy" }).click();
+  await page.getByLabel("Policy", { exact: true }).selectOption({ label: "e2e-policy v1" });
+  await page.getByLabel("Source reference").fill("ticket-1");
+  await page.getByLabel("Consent reference").fill("consent-1");
+  await page.getByLabel("User input").fill("Write to sam@example.org about the room");
+  await page.getByLabel("Application output").fill("Room four");
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("alert")).toContainText("consent_and_rights_required");
+  await page.getByRole("checkbox", { name: /I confirm/ }).check();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "quarantine" })).toContainText("1 redactions");
+  await expect(page.getByRole("table", { name: "Feedback items" })).toContainText("[email]");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, REVIEWER);
+  await open(page, "feedback", "Feedback");
+  await expect(page.getByRole("button", { name: "Save policy" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
+  await page.getByLabel(/Correct answer for/).fill("Room 4");
+  await page.getByLabel(/Reason for/).fill("checked against the plan");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("table", { name: "Feedback items" })).toContainText("APPROVED");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page);
+  await open(page, "feedback", "Feedback");
+  await page.getByRole("table", { name: "Feedback items" }).getByRole("checkbox").check();
+  await page.getByLabel("Draft dataset key").fill("e2e-feedback-draft");
+  await page.getByLabel("Draft title").fill("Reviewed feedback");
+  await page.getByRole("button", { name: "Create draft…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "not frozen" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Feedback items" })).toContainText("PROMOTED");
+});
+
+test("the study pages fit a narrow screen without errors", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, "analysis", "Analysis");
+  const first = await page.getByRole("table", { name: "Saved reports" }).getByRole("link").first().getAttribute("href");
+  for (const hash of ["#/analysis", first!, "#/calibration", "#/feedback"]) {
+    await page.goto(`/${hash}`);
+    await expect(page.locator("main h1")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, hash).toBeLessThanOrEqual(1);
+  }
+  expect(problems).toEqual([]);
+});

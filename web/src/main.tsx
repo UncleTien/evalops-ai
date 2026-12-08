@@ -1,6 +1,7 @@
 import { createContext, FormEvent, StrictMode, useContext, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { get, token } from "./api";
+import { Analysis, Calibration, Feedback } from "./pages/analysis";
 import { Analytics, Overview, Settings } from "./pages/insight";
 import { Datasets, Prompts, Targets } from "./pages/assets";
 import { ExperimentDetail, Experiments, NewExperiment } from "./pages/experiments";
@@ -17,6 +18,7 @@ const NAV: [string, [string, string][]][] = [
   ["Assets", [["datasets", "Datasets"], ["targets", "Targets"], ["prompts", "Prompts"]]],
   ["Run", [["experiments", "Experiments"]]],
   ["Release", [["baselines", "Baselines"], ["comparisons", "Comparisons"], ["gates", "Quality gates"]]],
+  ["Study", [["analysis", "Analysis"], ["calibration", "Calibration"], ["feedback", "Feedback"]]],
   ["", [["settings", "Settings"]]],
 ];
 
@@ -73,6 +75,9 @@ function Page({ parts }: { parts: string[] }) {
     case "baselines": return <Baselines />;
     case "comparisons": return <Comparisons />;
     case "gates": return <Gates reportId={id} />;
+    case "analysis": return <Analysis key={id} id={id} />;
+    case "calibration": return <Calibration key={id} id={id} />;
+    case "feedback": return <Feedback />;
     case "settings": return <Settings />;
     default: return <p className="empty">Unknown page.</p>;
   }

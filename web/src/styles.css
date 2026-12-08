@@ -49,3 +49,6 @@ code { overflow-wrap:anywhere; }
 main, section, .card { min-width:0; }
 input, select { max-width:100%; }
 @media (max-width: 760px) { dl { grid-template-columns:1fr; } dt { margin-top:4px; } .shell > * { min-width:0; } }
+.check { display:flex; gap:6px; align-items:flex-start; margin-bottom:6px; overflow-wrap:anywhere; }
+fieldset { border:1px solid var(--line); border-radius:6px; margin:0 0 10px; max-height:240px; overflow:auto; min-width:0; }
+.decide { min-width:220px; }
