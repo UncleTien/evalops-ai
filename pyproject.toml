@@ -45,6 +45,7 @@ ignore = ["B008", "S101"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "B", "E501", "E731", "E741", "BLE"]
 "scripts/*" = ["S603", "S607"]
+"web/e2e/*" = ["S", "E501"]  # browser-test support, local processes only
 "evalops/cli.py" = ["S603", "S607"]
 
 [tool.coverage.run]
