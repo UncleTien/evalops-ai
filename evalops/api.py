@@ -238,6 +238,11 @@ class CancelRequest(Contract):
     pass
 
 
+class AcknowledgeRequest(Contract):
+    reason: str = Field(min_length=3, max_length=200)
+    confirm: str
+
+
 class ResumeRequest(Contract):
     actor: str = Field(min_length=1, max_length=120, pattern=r"^\S.*\S$|^\S$")
     reason: str = Field(min_length=3, max_length=200)
@@ -373,6 +378,17 @@ def cancel_experiment(experiment_id: UUID, body: CancelRequest, session: Db) -> 
         _experiment(session, experiment_id)
         job = xp.cancel_experiment(session, experiment_id)
         return {"experiment_id": experiment_id, "job": xp.job_view(job)}
+
+
+@router.post("/experiments/{experiment_id}/attempts/{attempt_id}/acknowledge")
+def acknowledge(experiment_id: UUID, attempt_id: UUID, body: AcknowledgeRequest, request: Request, session: Db) -> dict:
+    if body.confirm != xp.ACKNOWLEDGE_CONFIRMATION:
+        raise ApiError(422, "confirmation_required")
+    with session.begin():
+        experiment = _experiment(session, experiment_id)
+        attempt = xp.acknowledge_attempt(session, experiment_id, attempt_id, actor=getattr(request.state, "actor", "owner"),
+                                         reason=body.reason)
+        return {"attempt": xp.attempt_view(attempt, http=experiment.manifest["target"]["mode"] in ("http", "llm"))}
 
 
 @router.get("/experiments/{experiment_id}/checkpoint")

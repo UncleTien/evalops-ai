@@ -531,7 +531,8 @@ def checkpoint_blockers(session: Session, experiment: Experiment) -> list[str]:
         meta = [a.response_meta or {} for a in ok]
         if any(m.get("returned_model") and not _model_ok(requested, m["returned_model"]) for m in meta):
             blockers.append("model_mismatch")
-        if any(not m.get("returned_model") or a.usage is None for m, a in zip(meta, ok, strict=True)):
+        if any(a.reconciliation is None and (not m.get("returned_model") or a.usage is None)
+               for m, a in zip(meta, ok, strict=True)):
             blockers.append("response_evidence_missing")
     return blockers
 
@@ -606,3 +607,37 @@ def resume_checkpoint(session: Session, experiment_id: UUID, *, actor: str, reas
     Trace().event(session, experiment_id, "checkpoint.resumed", checkpoint.resumes, level="WARNING",
                   status="resumed")
     return record, True
+
+
+ACKNOWLEDGE_CONFIRMATION = "acknowledge-attempt"
+
+
+def acknowledge_attempt(session: Session, experiment_id: UUID, attempt_id: UUID, *, actor: str, reason: str) -> Attempt:
+    """Record that the owner reviewed a failed or evidence-poor attempt whose money is already final.
+
+    A held attempt is not handled here: its cost is open and goes through reconciliation. This writes no ledger event,
+    changes no outcome and never resends. It only closes the review, so a paused experiment can be resumed.
+    """
+    attempt = session.execute(select(Attempt).where(Attempt.id == attempt_id, Attempt.experiment_id == experiment_id)
+                              .with_for_update().execution_options(populate_existing=True)).scalar_one_or_none()
+    if attempt is None:
+        raise DomainError(404, "attempt_not_found")
+    record = {"resolution": "ACKNOWLEDGED", "actual_micro": None, "actor": actor, "reason": reason,
+              "provenance": "operator-declared"}
+    if attempt.reconciliation is not None:
+        if attempt.reconciliation == record:
+            return attempt
+        raise DomainError(409, "already_reconciled")
+    if attempt.state == "INTENT":
+        raise DomainError(409, "attempt_in_flight")
+    if attempt.state == "AMBIGUOUS" or attempt.cost_provenance == "UNKNOWN":
+        raise DomainError(409, "attempt_is_held_use_reconcile")
+    meta = attempt.response_meta or {}
+    experiment = session.get(Experiment, experiment_id)
+    evidence_missing = (experiment.manifest["target"]["mode"] == "llm" and attempt.target_status == "OK"
+                        and (not meta.get("returned_model") or attempt.usage is None))
+    if attempt.target_status not in ("ERROR", "TIMEOUT") and not evidence_missing:
+        raise DomainError(409, "nothing_to_acknowledge")
+    attempt.reconciliation = record
+    session.flush()
+    return attempt

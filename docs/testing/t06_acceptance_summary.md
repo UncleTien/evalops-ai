@@ -63,3 +63,7 @@ Smaller recorded limits: a halted experiment after an overrun has no unhalt path
 3. Owner's confirmation of the price snapshot, budget and account readiness, and written approval of stage 1.
 4. Live verification: stage 1, review, separately approved stage 2, with the [checklist](t06_live_verification_checklist.md) filled from real observations.
 5. The owner's acceptance decision. `main` does not contain T06.
+
+## Correction after the P0 audit
+
+A defect was found after this summary: a paused experiment could become permanently stuck (see the [worklog](../../worklog.md#p0-delivery--phase-a-t06-audit)). It is fixed and covered by `tests/test_t06_blocker_audit.py` (VERIFIED_FIXTURE). The earlier statement that there was no open Major finding was incorrect at the time it was written.

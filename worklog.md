@@ -240,3 +240,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Evidence** — Added the [acceptance summary](docs/testing/t06_acceptance_summary.md) with evidence labels. Reran on `545afc3`: 576 passed, 0 failed, 0 skipped, 90% coverage, Ruff and `alembic check` clean, head `0008_t06_checkpoint`. Workflows on `545afc3`: CI 47975577693, Security 47975577665, Evaluation gate 47975577632.
 - **Sync** — ADR rows record the owner's technical acceptance of ADR-13 to ADR-15. Removed stale T04 and T05 lines from the handoff. README and task plan wording updated. `.gitleaksignore` unchanged.
 - **Cost** — USD 0. No external inference, no account, credential or billing change.
+
+## P0 delivery · Phase A: T06 audit
+
+- **Branch** — `feat/t12-functional-workspace` from `09b42ed` (T12 depends on the unmerged T06). Nothing pushed.
+- **Reproduced defect (Major)** — A truncated provider response is settled from its usage. The checkpoint then blocks on `operational_failure`, reconciliation answers `409 not_held`, so no audited action could resume the paused run. Reproduced by test before any change. The same dead end existed for content filter, tool call, empty output, a failure before dispatch (reservation released) and a settled response without a returned model. Earlier reviews had not found it.
+- **Fix** — Owner-only `acknowledge` of an attempt whose money is final: actor and reason recorded in the append-once review field, no ledger event, no resend, held attempts refused. `response_evidence_missing` now ignores reviewed attempts. Overrun and model mismatch stay unclearable. `tests/test_t06_blocker_audit.py`, 9 tests.
+- **Cost** — USD 0, no provider traffic.

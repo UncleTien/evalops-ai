@@ -37,7 +37,7 @@ FIXTURE_CREDENTIAL = "fixture-llm-credential-0001"
 MODELS = "fixture/model-a,fixture/model-b"
 METRICS = ["exact-match", "schema-validity", "field-accuracy"]
 PATHS = ("ok", "ok2", "no-cost", "no-usage", "truncated", "auth", "rate", "bad-gateway", "body-error", "malformed",
-         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow", "wrong-model", "wrong-first", "no-provider")
+         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow", "wrong-model", "wrong-first", "no-provider", "filtered", "toolcall", "no-model", "empty")
 # Prices: 0.5 and 1.5 USD per million tokens. Reservation = ceil(200*0.5) + ceil(40*1.5) = 100 + 60 = 160 micro-USD.
 # Usage (10, 3) computes to ceil(5.0) + ceil(4.5) = 10. A reported cost of 0.000012 USD is 12 micro-USD.
 RESERVATION = 160
@@ -86,6 +86,10 @@ class ProviderFixture:
                                                         cost=0.0002 if user == "Q: Largest ocean?" else 0.000012),
                     "over-slow": lambda: completion(answer, cost=1.0),
                     "no-provider": lambda: completion(answer, cost=0.000012, host=None),
+                    "filtered": lambda: completion("", usage=(10, 0), finish="content_filter"),
+                    "toolcall": lambda: completion("", usage=(10, 3), finish="tool_calls"),
+                    "empty": lambda: completion("", usage=(10, 0)),
+                    "no-model": lambda: completion(answer, cost=0.000012, model=None),
                     "wrong-model": lambda: completion(answer, cost=0.000012, model="other/model-z"),
                     "wrong-first": lambda: completion('{"item": "lamp", "qty": 5}' if user == "Q: Item: lamp, qty 3." else answer,
                                                       cost=0.000012),
