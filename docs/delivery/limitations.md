@@ -21,6 +21,7 @@
 - The web workspace polls, has no live push, and the interface was tested in Google Chrome only.
 - Analytics recomputes on every request and grows slower with history.
 - No packaged production deployment, TLS, backups or retention policy.
+- Upgrading to `0010_t12_review` fails on a database in which one judge approval was already used twice by the earlier development build. No released version had that build.
 
 ## Deferred by priority
 

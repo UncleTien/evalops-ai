@@ -205,8 +205,9 @@ def _run_summary(session: Session, experiment: Experiment, job: Job, account: Bu
         if attempt.cost_micro is not None:
             by_provenance[attempt.cost_provenance] = by_provenance.get(attempt.cost_provenance, 0) + attempt.cost_micro
         reconciled = (attempt.reconciliation or {}).get("actual_micro")
-        if reconciled is not None:  # a reconciled hold is real recorded money
-            by_provenance["RECONCILED"] = by_provenance.get("RECONCILED", 0) + reconciled
+        if reconciled is not None:  # recorded money, in the same class the ledger uses
+            kind = "RECONCILED" if experiment.manifest["target"]["mode"] == "llm" else "SIMULATED"
+            by_provenance[kind] = by_provenance.get(kind, 0) + reconciled
     from evalops import budget
     invoiced = budget.ledger_view(session, experiment.id)["actual_billed_micro"]  # None means unknown, never zero
     return {

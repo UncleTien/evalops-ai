@@ -178,8 +178,8 @@ function Checkpoint({ id, view, reload }: { id: string; view: any; reload: () =>
         <p className="actions">
           <Confirm trigger="Resume…" title="Dispatch more cases?" confirmLabel="Resume" disabled={stuck}
             onConfirm={() => void action.run(async () => {
-              await post(`/experiments/${id}/checkpoint/resume`, { actor: "owner", reason, additional_dispatches: Number(more), expected_dispatched: view.dispatched, confirm: "resume-checkpoint", ...(renewal ? { approval_id: renewal } : {}) }, { "Idempotency-Key": key.current });
-              key.current = newKey(); reload(); return "Resumed.";
+              await post(`/experiments/${id}/checkpoint/resume`, { actor: "owner", reason, additional_dispatches: Number(more), expected_dispatched: view.dispatched, confirm: "resume-checkpoint", ...(expired && renewal ? { approval_id: renewal } : {}) }, { "Idempotency-Key": key.current });
+              key.current = newKey(); setRenewal(""); reload(); return "Resumed.";
             })}>
             <Field label="Additional dispatches"><input type="number" min={1} max={view.pending_cases} value={more} onChange={(e) => setMore(Number(e.target.value))} /></Field>
             <Field label="Reason (recorded)"><input value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
@@ -356,7 +356,8 @@ function Cases({ id }: { id: string }) {
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState("");
   const query = new URLSearchParams({ limit: "15", offset: String(offset), ...(filter ? { status: filter } : {}), ...(search ? { q: search } : {}) });
-  const load = useLoad(() => get(`/experiments/${id}/cases?${query}`), [id, query.toString()]);
+  const load = useLoad(() => get(`/experiments/${id}/cases?${query}`), [id, query.toString()],
+    (d: any) => (d.cases.some((c: any) => ["PENDING", "IN_FLIGHT"].includes(c.state)) ? 2000 : null));
   return (
     <>
       <section>
