@@ -232,3 +232,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Status** — T06 BLOCKED (PENDING_USER_ACTION). Not merged. T07 not started.
 - **Security scan (open)** — Gitleaks run 47974502781 on `5d5db75` flagged one false positive (rule generic-api-key): the dataset name literal `t06-pilot-rehearsal` at `tests/test_t06_pilot_rehearsal.py` line 120. It is a dataset name, not a secret. The literal is renamed in the next commit, but the finding stays in history. The owner earlier said not to widen the ignore rules, so I did **not** add a fingerprint to `.gitleaksignore`. Security stays red on this branch until the owner decides: allow exactly this one fingerprint, or choose another way. No history rewrite.
 - **Security scan (correction)** — The entry above said Security would stay red. That was wrong. The gitleaks action scans only the commits of each push, so after the literal was renamed, run 47975094120 on `2f01486` reported "no leaks found" and Security succeeded without any ignore entry. `.gitleaksignore` is unchanged (still only the two original fingerprints). Run 47974502781 on `5d5db75` remains the one red Security run, caused by a dataset name literal, not a secret. Workflows on `2f01486`: CI 47975094211, Security 47975094120, Evaluation gate 47975094111, all success.
+
+## T06 · Final local closure and acceptance preparation
+
+- **Owner direction** — No new checkpoint or feature. Summarize evidence and limitations, synchronize documents, do not accept or merge. Authorized inference budget USD 0.
+- **Dataset** — No explicit human approval was received, so the six cases stay NOT_REVIEWED and were not imported or frozen.
+- **Evidence** — Added the [acceptance summary](docs/testing/t06_acceptance_summary.md) with evidence labels. Reran on `545afc3`: 576 passed, 0 failed, 0 skipped, 90% coverage, Ruff and `alembic check` clean, head `0008_t06_checkpoint`. Workflows on `545afc3`: CI 47975577693, Security 47975577665, Evaluation gate 47975577632.
+- **Sync** — ADR rows record the owner's technical acceptance of ADR-13 to ADR-15. Removed stale T04 and T05 lines from the handoff. README and task plan wording updated. `.gitleaksignore` unchanged.
+- **Cost** — USD 0. No external inference, no account, credential or billing change.

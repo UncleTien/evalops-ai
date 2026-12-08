@@ -259,3 +259,7 @@ Repository check: branch `feat/t06-real-llm-gateway` at `47b6130`, equal to its 
 | Live provider verification | [Checklist](t06_live_verification_checklist.md) prepared, every box open. | NOT_RUN |
 
 Local regression for this checkpoint is recorded in the [worklog](../../worklog.md#t064--final-preflight-and-acceptance-readiness).
+
+## T06 closure preparation
+
+The consolidated evidence, its labels (VERIFIED_LOCAL, VERIFIED_FIXTURE, DOCUMENTED, NOT_RUN), limitations and blockers are in the [T06 acceptance summary](t06_acceptance_summary.md). T06 stays BLOCKED (PENDING_USER_ACTION) and is not accepted. The pilot dataset stays NOT_REVIEWED.

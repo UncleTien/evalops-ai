@@ -164,7 +164,7 @@ Verified HTTP evidence comes from synthetic localhost applications. The suite ex
 ## Roadmap
 
 - **Observability:** Local traces and the export adapter are verified with keyless tests. Cloud verification covers one metadata-only synthetic run in the dedicated Japan project. Real-inference overhead and provider-metered usage remain unmeasured. See the [controlled integration record](docs/testing/langfuse_integration_plan.md#t042-execution-record).
-- **Model gateway:** implemented and keyless-tested. The live pilot is awaiting owner approval.
+- **Model gateway:** implemented and tested against local fixtures. No actual model inference has run, and the live pilot is awaiting owner approval ([evidence summary](docs/testing/t06_acceptance_summary.md)).
 - **Planned:** a web workspace, human review, and an approved real-inference pilot. See the [project scope](docs/PROJECT_SCOPE.md) and [task plan](docs/TASK_PLAN.md).
 
 Implementation and evidence are documented in the [evaluation protocol](docs/evaluation/evaluation_protocol.md) and [acceptance criteria](docs/testing/acceptance_criteria.md). Technical research and citations are recorded in the [sources index](docs/research/references.md). See [repository workflow](AGENTS.md#git-và-github) for development conventions.
