@@ -263,3 +263,6 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Verification on code build `70e4cc2`** — 614 passed, 0 failed, 0 skipped, 90% coverage, 16 browser tests, Ruff, `alembic check` at `0010_t12_review`, pip-audit 0 vulnerable of 66, npm audit 0, demo reproduced, no local secret values in tracked files or history.
 - **Statuses** — T12, T13 and T14 are BLOCKED (PENDING_USER_ACTION), not DONE. T07 to T11 not started. Branch not pushed, nothing merged.
 - **Cost** — USD 0. No provider, account, credential or billing action. External downloads only for development tooling (npm packages, a stopped Playwright browser download) and the advisory database query of pip-audit and npm audit.
+
+- **Clean clone** — Fresh clone at `7aee37c`: setup steps, migration, both sign-ins, demo, Ruff, 614 tests, docs check and 16 browser tests passed. The existing PostgreSQL container was reused.
+- **Re-review** — A second reviewer agent checked the four fixes: no Critical or Major. Fixed: renewal id not cleared in the interface, case list not refreshing during a run, simulated reconciliations shown as provider-reconciled. Reverified on `859020d`: 614 passed, 90% coverage, 16 browser tests, demo, `alembic check`.

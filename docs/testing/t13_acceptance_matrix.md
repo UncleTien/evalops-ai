@@ -4,7 +4,7 @@
 
 | Field | Value |
 |---|---|
-| Audited code build | `70e4cc241477703df7ec53bb232e50887a18f2e0` (branch `feat/t12-functional-workspace`, not pushed). Later commits change documentation only. |
+| Audited code build | `859020d57d8051024a62b33bb7ff24a2b1215d27` (branch `feat/t12-functional-workspace`, not pushed). Later commits change documentation only. Performance and pip-audit were run on `70e4cc2`, before three small interface and reporting fixes. Clean-clone verification was run on `7aee37c`. |
 | Environment | macOS 15 on Apple M1, Python 3.13, PostgreSQL 16.15 (Docker, loopback), Google Chrome |
 | Modes | scripted mock, loopback HTTP stand-in, loopback model stand-in. No external traffic |
 | Datasets and policy | `tests/fixtures/t03_cases.json` `d21bc165e9d5…`, `ci/gate-policy.fixture.json` `801ea46700e2…` (full hashes in [reproducibility](../delivery/reproducibility.md)). The system audit builds its own cases in code |
@@ -50,8 +50,8 @@ Verdicts: PASS, FAIL, BLOCKED (needs an owner action or real access), NOT_APPLIC
 | Major | Case view silently limited to the first 100 items | Reviewer agent | same |
 | Minor | Form controls with unclear accessible names, narrow-screen overflow, wrong trace count | Browser tests | `web/e2e` |
 
-No Critical or Major finding is known to be open. That statement reflects the checks listed here and nothing more.
+A re-review of the fixes by another reviewer agent found no new Critical or Major defect, and its three actionable minor items were fixed in the audited build. No Critical or Major finding is known to be open. That statement reflects the checks listed here and nothing more.
 
 ## Clean-clone verification
 
-Recorded in the [worklog](../../worklog.md#p0-delivery--phase-d-and-e-system-audit-and-delivery).
+On a fresh clone (`7aee37c`) with an empty environment: `uv sync`, secret generation, web build, migration to `0010_t12_review`, API and worker start, both roles signing in, the demo, Ruff, 614 tests, documentation check and 16 browser tests all succeeded. The running local PostgreSQL container was reused, so starting the container from an empty volume was not re-verified.
