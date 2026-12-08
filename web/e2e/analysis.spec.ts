@@ -124,7 +124,7 @@ test("stage records from the reference application give attributions and abstent
 });
 
 test("a reviewer labels blind and only then sees the judge", async ({ page, request }) => {
-  const rubric = await api(request, "/v1/rubrics", { rubric_key: "e2e-calibration", criteria: "States the fact.", scale_min: 1, scale_max: 5, pass_score: 4 });
+  const rubric = await api(request, "/v1/rubrics", { rubric_key: "e2e-calib", criteria: "States the fact.", scale_min: 1, scale_max: 5, pass_score: 4 });
   const run = await api(request, "/v1/judge-runs", { experiment_id: ids.rag, rubric_id: rubric.id, profile: { adapter: "mock-judge", default: "high" }, cap_micro_usd: 100_000 });
   await expect.poll(async () => (await (await request.get(`/v1/experiments/${ids.rag}/judge-runs`, { headers: auth })).json()).runs[0].state, { timeout: 30_000 }).toBe("COMPLETED");
 
