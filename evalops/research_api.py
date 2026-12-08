@@ -24,6 +24,7 @@ from evalops.research_models import (
     CalibrationStudy,
     FeedbackItem,
     FeedbackPolicy,
+    FeedbackReceipt,
 )
 from evalops.workspace_models import AuditEvent
 
@@ -301,7 +302,12 @@ def register(router, db_dependency, actor_of) -> None:
     def list_policies(session: Db) -> dict:
         rows = session.scalars(select(FeedbackPolicy).order_by(FeedbackPolicy.name, FeedbackPolicy.version.desc())
                                .limit(100))
-        return {"policies": [_policy_view(r) for r in rows]}
+        counts = {(policy_id, chosen): n for policy_id, chosen, n in session.execute(
+            select(FeedbackReceipt.policy_id, FeedbackReceipt.sampled, func.count())
+            .group_by(FeedbackReceipt.policy_id, FeedbackReceipt.sampled))}
+        return {"policies": [_policy_view(r) | {"received": {"sampled": counts.get((r.id, True), 0),
+                                                             "not_sampled": counts.get((r.id, False), 0)}}
+                             for r in rows]}
 
     @router.post("/feedback/items", status_code=201)
     def submit(body: FeedbackRequest, session: Db) -> dict:

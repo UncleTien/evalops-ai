@@ -201,6 +201,16 @@ def _scripted(spec: ScriptedJudge, case_id: str, rubric: RubricVersion, request:
     return TargetResponse(outcome="OK", output=output, usage=Usage(input_tokens=20, output_tokens=8))
 
 
+def safe_rationale(text: str) -> str:
+    """A judge rationale is model text built from case content. It is scrubbed before it is stored."""
+    from evalops.experiments import DomainError  # imported late, as elsewhere here, to avoid an import cycle
+    from evalops.feedback import redact
+    try:
+        return redact(text)[0]
+    except DomainError:
+        return "[withheld: credential-like content]"
+
+
 def interpret(response: TargetResponse, rubric: RubricVersion) -> tuple[str, JudgeVerdict | None]:
     if response.outcome == "TIMEOUT":
         return "TIMEOUT", None
@@ -285,7 +295,7 @@ def _settle(sessions: sessionmaker, run_id: UUID, fence: int, attempt_id: UUID, 
         attempt.usage = response.usage.model_dump(mode="json") if response.usage else None
         attempt.response_meta = response.meta
         if verdict is not None:
-            attempt.score, attempt.rationale, attempt.evidence_refs = verdict.score, verdict.rationale, verdict.evidence
+            attempt.score, attempt.rationale, attempt.evidence_refs = verdict.score, safe_rationale(verdict.rationale), verdict.evidence
         reserved = attempt.reserved_micro
         unsent = response.dispatch_started is False
         resolved = None

@@ -12,12 +12,13 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from evalops.database import add_version
 from evalops.datasets import DatasetImport, prepare_import
 from evalops.experiments import DomainError
-from evalops.research_models import FeedbackItem, FeedbackPolicy
+from evalops.research_models import FeedbackItem, FeedbackPolicy, FeedbackReceipt
 from evalops.telemetry import SECRET_PATTERNS, live_secrets
 
 PII = (
@@ -69,7 +70,11 @@ def ingest(session: Session, *, policy_id: UUID, source_ref: str, consent_ref: s
         raise DomainError(422, "consent_ref_must_be_opaque")  # it outlives the content, so it must not identify anyone
     purge_expired(session)
     source_digest = hashlib.sha256(f"{policy.name}:{source_ref}".encode()).hexdigest()
-    if not sampled(source_digest, policy.sample_percent):
+    chosen = sampled(source_digest, policy.sample_percent)
+    # The receipt holds no content: only that a consented submission arrived and whether it was sampled.
+    session.execute(insert(FeedbackReceipt).values(policy_id=policy_id, source_digest=source_digest, sampled=chosen)
+                    .on_conflict_do_nothing())
+    if not chosen:
         return {"stored": False, "reason": "not_sampled"}
     # One lock per policy so the daily ceiling holds under concurrent submissions.
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 7))"), {"k": f"feedback:{policy.name}"})

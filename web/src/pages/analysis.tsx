@@ -431,8 +431,8 @@ export function Feedback() {
         <h2>Policies</h2>
         <Async load={policies}>
           {() => (
-            <Table caption="Sampling policies" head={["Policy", "Purpose", "Sample", "Retention", "Daily limit"]} empty="No policy: nothing can be collected."
-              rows={current.map((p) => [`${p.name} v${p.version}`, p.purpose, `${p.sample_percent}%`, `${p.retention_days} days`, p.daily_limit])} />
+            <Table caption="Sampling policies" head={["Policy", "Purpose", "Sample", "Retention", "Daily limit", "Received (sampled / not)"]} empty="No policy: nothing can be collected."
+              rows={current.map((p) => [`${p.name} v${p.version}`, p.purpose, `${p.sample_percent}%`, `${p.retention_days} days`, p.daily_limit, `${p.received.sampled} / ${p.received.not_sampled}`])} />
           )}
         </Async>
         {owner && (
@@ -453,7 +453,7 @@ export function Feedback() {
           <h2>Submit an interaction</h2>
           <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => {
             const done: any = await post("/feedback/items", entry);
-            items.reload();
+            items.reload(); policies.reload();
             return done.stored ? `Stored in quarantine, ${done.redactions} redactions.` : `Not stored: ${done.reason.replaceAll("_", " ")}.`;
           }); }}>
             <div className="row">

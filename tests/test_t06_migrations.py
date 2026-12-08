@@ -11,7 +11,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0011_t07_t11"
+HEAD = "0012_t10_receipt"
 
 
 def revision(env):
@@ -108,4 +108,19 @@ def test_0011_rolls_back_when_empty_and_is_refused_while_analysis_evidence_exist
     assert created.status_code == 201, created.text
     with pytest.raises(RuntimeError, match="0011_t07_t11 downgrade refused"):
         command.downgrade(env.config, "0010_t12_review")
+    assert revision(env) == HEAD
+
+
+def test_0012_rolls_back_when_empty_and_is_refused_once_a_receipt_exists(env):
+    command.downgrade(env.config, "0011_t07_t11")
+    assert "feedback_receipt" not in {row[0] for row in env.sql("SELECT tablename FROM pg_tables")}
+    command.upgrade(env.config, "head")
+    policy = env.client.post("/v1/feedback/policies", json={
+        "name": "receipts", "purpose": "A receipt blocks a rollback.", "sample_percent": 0, "retention_days": 1,
+        "daily_limit": 1}).json()
+    env.client.post("/v1/feedback/items", json={
+        "policy_id": policy["id"], "source_ref": "one", "consent_ref": "form-1", "rights_confirmed": True,
+        "input": "q", "output": "a"})
+    with pytest.raises(RuntimeError, match="0012_t10_receipt downgrade refused"):
+        command.downgrade(env.config, "0011_t07_t11")
     assert revision(env) == HEAD

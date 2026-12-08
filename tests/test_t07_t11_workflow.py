@@ -299,6 +299,11 @@ def test_feedback_is_consented_redacted_bounded_and_never_ground_truth_by_itself
     assert post(env.client, items, request) == {"stored": False, "reason": "duplicate"}
     none = policy(env, sample_percent=0)
     assert post(env.client, items, submission(none["id"])) == {"stored": False, "reason": "not_sampled"}
+    received = {p["id"]: p["received"] for p in env.client.get("/v1/feedback/policies").json()["policies"]}
+    assert received[none["id"]] == {"sampled": 0, "not_sampled": 1}
+    assert received[active["id"]] == {"sampled": 1, "not_sampled": 0}  # the duplicate is not counted twice
+    with pytest.raises(DBAPIError):
+        env.sql("DELETE FROM feedback_receipt")
 
     second = post(env.client, items, submission(active["id"], input="Which floor holds the atlas?"))
     post(env.client, items, submission(active["id"], input="Who holds the key?"))
@@ -350,3 +355,8 @@ def test_expired_feedback_loses_its_content_and_cannot_be_used(env):
     assert tuple(row) == ("EXPIRED", None, None, None, None, "consent-form-7")
     assert code(env.client, f"/v1/feedback/items/{stored['id']}/decision",
                 {"decision": "REJECT", "reason": "late"}) == (409, "item_already_decided")
+
+
+def test_a_judge_rationale_is_scrubbed_before_it_is_stored():
+    assert judge.safe_rationale("Ask sam@example.org") == "Ask [email]"
+    assert judge.safe_rationale("api_key: abcdef123456") == "[withheld: credential-like content]"

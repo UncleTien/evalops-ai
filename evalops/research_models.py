@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -101,3 +101,13 @@ class FeedbackItem(Base):
     proposed_version_id: Mapped[UUID | None] = mapped_column(_fk("dataset_version.id"))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(TS)
+
+
+class FeedbackReceipt(Base):
+    __tablename__ = "feedback_receipt"
+    __table_args__ = (UniqueConstraint("policy_id", "source_digest", name="uq_feedback_receipt"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    policy_id: Mapped[UUID] = mapped_column(_fk("feedback_policy.id"))
+    source_digest: Mapped[str] = mapped_column(String(64))
+    sampled: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
