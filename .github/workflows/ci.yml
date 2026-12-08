@@ -60,6 +60,13 @@ jobs:
         run: uv run python scripts/check_docs.py
       - name: Lint (ruff)
         run: uv run ruff check .
+      - name: Web workspace type check, build and dependency audit
+        working-directory: web
+        run: |
+          node --version
+          npm ci --no-fund
+          npm run build
+          npm audit --audit-level=high
       - name: Migrate and check schema consistency
         id: migrate
         run: |

@@ -22,15 +22,23 @@ def main() -> None:
                    if not k.startswith(("EVALOPS_LLM_", "EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_"))}
     environment.update(EVALOPS_DATABASE_URL=url, EVALOPS_OPERATOR_TOKEN=OWNER, EVALOPS_REVIEWER_TOKEN=REVIEWER,
                        EVALOPS_REVIEWER_NAME="alex")
+    # Loopback fixtures for both external target kinds. Budget approval is forced on so the whole path is exercised.
+    fixture = "http://127.0.0.1:8766"
+    environment.update(
+        EVALOPS_HTTP_TARGET_ALLOW_LOOPBACK="1", EVALOPS_HTTP_TARGET_APPROVED_ENDPOINTS=f"{fixture}/app/v1,{fixture}/app/v2",
+        EVALOPS_LLM_ALLOW_LOOPBACK="1", EVALOPS_LLM_APPROVED_ENDPOINTS=f"{fixture}/chat/completions",
+        EVALOPS_LLM_APPROVED_MODELS="fixture/model-a,fixture/model-b",
+        EVALOPS_LLM_API_KEY_FIXTURE="e2e-fixture-credential-not-real", EVALOPS_REQUIRE_BUDGET_APPROVAL="1")
     Path(ROOT / "web" / "test-results").mkdir(exist_ok=True)
     (ROOT / "web" / "test-results" / "database-url").write_text(url)
     subprocess.run([PYTHON, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=environment, check=True, capture_output=True)
+    stand_ins = subprocess.Popen([PYTHON, "web/e2e/fixture.py"], cwd=ROOT, env=environment)
     worker = subprocess.Popen([PYTHON, "-m", "evalops.worker"], cwd=ROOT, env=environment)
     api = subprocess.Popen([PYTHON, "-m", "uvicorn", "evalops.api:create_app", "--factory", "--host", "127.0.0.1",
                             "--port", os.environ.get("E2E_PORT", "8765"), "--log-level", "warning"], cwd=ROOT, env=environment)
 
     def stop(*_) -> None:
-        for process in (api, worker):
+        for process in (api, worker, stand_ins):
             process.terminate()
         sys.exit(0)
 
@@ -38,6 +46,7 @@ def main() -> None:
     signal.signal(signal.SIGINT, stop)
     api.wait()
     worker.terminate()
+    stand_ins.terminate()
 
 
 if __name__ == "__main__":

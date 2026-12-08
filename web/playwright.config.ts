@@ -8,5 +8,10 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "test-results/e2e.json" }]],
   outputDir: "test-results/artifacts",
   use: { baseURL: "http://127.0.0.1:8765", channel: "chrome", trace: "retain-on-failure" },
+  // One shared database per run: the target journeys start after the clean-state journeys.
+  projects: [
+    { name: "workspace", testMatch: "workspace.spec.ts" },
+    { name: "targets", testMatch: "targets.spec.ts", dependencies: ["workspace"] },
+  ],
   webServer: { command: "../.venv/bin/python e2e/serve.py", url: "http://127.0.0.1:8765/", reuseExistingServer: false, timeout: 120_000 },
 });
