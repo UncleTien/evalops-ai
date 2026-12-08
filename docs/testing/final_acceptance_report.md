@@ -53,7 +53,7 @@ A backup and restore drill on the temporary database (`pg_dump -Fc`, `pg_restore
 | npm audit | 0 |
 | Values of local secrets in tracked files or any commit | none of 5 found |
 | Credential patterns in tracked files and added lines of all commits | none |
-| gitleaks 8.30.1, full history, offline | 2 findings, both test identifiers (false positives). See the [audit](../delivery/final_project_audit.md) |
+| gitleaks 8.30.1, full history, offline | 3 findings, all test literals (false positives). See the [audit](../delivery/final_project_audit.md) |
 
 ## Open items
 

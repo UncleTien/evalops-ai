@@ -90,4 +90,4 @@ Pure methods with hand-derived oracles → additive migration → services and A
 5. Push permission, so that GitHub Actions can run.
 6. Owner acceptance testing.
 
-One more item needs a decision before pushing: a local run of gitleaks 8.30.1 reports two false positives, which are dataset and rubric keys in tests. One is in the unpushed commit `7cabbf3` (already renamed in a later commit, but still in history) and may fail the secret scan on the first push. The other is in a commit already on `origin/feat/t06-real-llm-gateway`. History was not rewritten and no ignore rule was added.
+One more item needs a decision before pushing: a local run of gitleaks 8.30.1 reports three false positives in tests: a dataset key, a rubric key and a made-up string used to test redaction. Two are in unpushed commits (`7cabbf3`, `eb6d87a`; both literals are changed in later commits but remain in history) and may fail the secret scan on the first push. The third is in a commit already on `origin/feat/t06-real-llm-gateway`. History was not rewritten and no ignore rule was added.

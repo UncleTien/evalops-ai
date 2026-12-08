@@ -277,4 +277,5 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Secret scan** — No local secret value in files or history. gitleaks reports two false positives (test identifiers), one in unpushed commit `7cabbf3`. No ignore rule added, no history rewritten.
 - **Statuses** — T07 WAITING_CONFIRMATION, T08 BLOCKED, T09 WAITING_CONFIRMATION, T10 BLOCKED, T11 BLOCKED. Overall PARTIALLY COMPLETE. Nothing marked DONE.
 - **External actions and cost** — No provider request, no push. USD 0. Downloaded the gitleaks container image; pip-audit and npm audit queried advisory databases.
+- **Correction** — A scan after the documentation commit found a third gitleaks false positive: a made-up string in a redaction test (unpushed commit `eb6d87a`). The literal is assembled at run time from now on. The earlier line saying two is superseded.
 - **Final clean verification** — Fresh clone of `caa7f1b` with a new empty volume (separate Compose project): migration to `0012_t10_receipt`, `alembic check`, web build, 652 passed, Ruff, docs check, demo, 23 browser tests. Temporary container and volume removed; the development volume was not touched.

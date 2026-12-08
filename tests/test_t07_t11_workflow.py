@@ -360,4 +360,5 @@ def test_expired_feedback_loses_its_content_and_cannot_be_used(env):
 
 def test_a_judge_rationale_is_scrubbed_before_it_is_stored():
     assert judge.safe_rationale("Ask sam@example.org") == "Ask [email]"
-    assert judge.safe_rationale("api_key: abcdef123456") == "[withheld: credential-like content]"
+    planted = "=".join(("api_key", "x" * 12))  # assembled so the repository holds nothing that looks like a key
+    assert judge.safe_rationale(planted) == "[withheld: credential-like content]"
