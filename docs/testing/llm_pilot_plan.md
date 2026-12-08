@@ -138,3 +138,7 @@ Use the [live verification checklist](t06_live_verification_checklist.md). It li
 3. `POST /v1/experiments/estimate` and compare with the approved budget and snapshot.
 4. Create both experiments with `dispatch_limit` 1, run stage 1, review, then resume for stage 2 only after your written approval.
 5. Reconcile every hold by hand and record results and the balance check in the [acceptance evidence](acceptance_criteria.md). Stop on any condition listed above.
+
+## Budget approval (added with the workspace)
+
+The server refuses a real-provider run without a matching budget approval. Before stage 1, create one approval per experiment for the exact request (it binds data, prompt, target, limits, price snapshot and cap, is single use and expires), then put its id in `budget.approval_id`. If it expires while paused, resume with a renewed approval for the same configuration.

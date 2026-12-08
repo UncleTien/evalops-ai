@@ -263,3 +263,7 @@ Local regression for this checkpoint is recorded in the [worklog](../../worklog.
 ## T06 closure preparation
 
 The consolidated evidence, its labels (VERIFIED_LOCAL, VERIFIED_FIXTURE, DOCUMENTED, NOT_RUN), limitations and blockers are in the [T06 acceptance summary](t06_acceptance_summary.md). T06 stays BLOCKED (PENDING_USER_ACTION) and is not accepted. The pilot dataset stays NOT_REVIEWED.
+
+## P0 delivery evidence (T12 to T14)
+
+Per-criterion verdicts, environment, build and limitations are in the [T13 acceptance matrix](t13_acceptance_matrix.md). Disposition: **NOT ACCEPTED**. P0-B is BLOCKED because no real provider pilot or permissioned real application has been run.

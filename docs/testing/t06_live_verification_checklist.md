@@ -23,3 +23,7 @@ Run order: stage 1 for each model (one request each), review this checklist, the
 Items 2 to 8 are the provider behaviors that are only documented today: the credit-to-USD relation, whether failures are billed, the effect of `max_price` and `data_collection: deny`, the token counting basis (native tokenizer) and whether the serving provider is reported. They stay unverified until the boxes above are filled from the live run.
 
 Acceptance still needs the owner's written decision. This checklist does not accept T06.
+
+## Note after the workspace was added
+
+A non-loopback model run now also needs an owner **budget approval** inside the application (`POST /v1/budget-approvals`, or *Approve this budget* in the workspace) for exactly the pilot configuration, including `dispatch_limit`. Create it after the dataset is frozen. The `experiment run` request then carries `budget.approval_id`.

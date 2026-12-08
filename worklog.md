@@ -255,3 +255,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Review** — A separate read-only agent (not an external audit) found no Critical and four Major defects: a judge approval was reusable, resuming with an expired approval destroyed the pending cases, analytics showed unknown external billing as zero and lost reconciled money, and the case tab silently covered only the first 100 items. All four fixed with tests, plus the minor items about held and overrun display, approval status, judge approval from the interface, acknowledgement for missing evidence and the audit insert blocking the event loop.
 - **Own test mistakes** — The first system-audit run failed because three tests shared one database with another server's worker. Corrected, not a product defect.
 - **Result** — 614 passed, 0 failed, 0 skipped (pytest, PostgreSQL). 16 browser tests passed in two consecutive runs before the fixes and once after. No provider traffic.
+
+## P0 delivery · Phase D and E: system audit and delivery
+
+- **System audit** — `tests/system/` (11 black-box tests with real processes and an independent scoring oracle), descriptive performance in three sessions with large variance reported as is, [acceptance matrix](docs/testing/t13_acceptance_matrix.md).
+- **Delivery** — README, delivery documents under `docs/delivery/` (architecture, data flow and deployment diagrams, setup, demo, API with generated OpenAPI, testing, security, limitations, technical and performance reports, reproducibility, portfolio and CV text), `scripts/demo.py`, screenshots of mock data.
+- **Verification on code build `70e4cc2`** — 614 passed, 0 failed, 0 skipped, 90% coverage, 16 browser tests, Ruff, `alembic check` at `0010_t12_review`, pip-audit 0 vulnerable of 66, npm audit 0, demo reproduced, no local secret values in tracked files or history.
+- **Statuses** — T12, T13 and T14 are BLOCKED (PENDING_USER_ACTION), not DONE. T07 to T11 not started. Branch not pushed, nothing merged.
+- **Cost** — USD 0. No provider, account, credential or billing action. External downloads only for development tooling (npm packages, a stopped Playwright browser download) and the advisory database query of pip-audit and npm audit.

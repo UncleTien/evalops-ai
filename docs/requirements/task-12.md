@@ -1,6 +1,6 @@
 # T12 · Functional workspace và pilot
 
-Implementation design **PROPOSED** under confirmed P0-B scope.
+**BLOCKED (PENDING_USER_ACTION)**. Authorized by the owner on 2026-12-08. The workspace is implemented and keyless verified. The real pilot and acceptance are outstanding.
 
 - **Requirement IDs** — R-05 R-09 R-14 R-18 R-21.
 - **Dependencies** — T05 T06. Both build on accepted A. [Task Plan](../TASK_PLAN.md)

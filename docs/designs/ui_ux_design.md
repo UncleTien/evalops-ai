@@ -1,6 +1,6 @@
 # Web workspace UX and API design
 
-**PROPOSED**. Operate mode for an AI/release engineer or reviewer. Primary workflow is import → validate/freeze → target/prompt → estimate → authorize → start and monitor → inspect evidence → review → approve baseline → compare and run gates → export. The UI uses the same authoritative operations and permissions as the CLI, which serves CI/CD and automation.
+**IMPLEMENTED (keyless) with the deviations recorded in the [T12 design](task-12.md#implementation-record-and-deviations)**. Operate mode for an AI/release engineer or reviewer. Primary workflow is import → validate/freeze → target/prompt → estimate → authorize → start and monitor → inspect evidence → review → approve baseline → compare and run gates → export. The UI uses the same authoritative operations and permissions as the CLI, which serves CI/CD and automation.
 
 ## Navigation and screen contracts
 

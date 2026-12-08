@@ -1,5 +1,7 @@
 # T13 · Independent System Evaluation & End-to-End Audit
 
+**BLOCKED (PENDING_USER_ACTION)**. The keyless audit was executed ([matrix](../testing/t13_acceptance_matrix.md)). Rows that need a real pilot or application are open. No human or third-party review has taken place.
+
 - **Requirement IDs** — R-18 R-19 R-21.
 - **Dependencies** — T12. P0-A and P0-B evidence required. P1/P2 have no prerequisite role.
 - **Inputs** — Candidate build/revisions, predeclared workload and environments, approved core policy, independently specified Engine Verification Suite, traces and actual pilot receipts. An official EvalBench run requires its own approvals.

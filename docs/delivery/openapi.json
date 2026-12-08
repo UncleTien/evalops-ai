@@ -1,0 +1,5717 @@
+{
+ "components": {
+  "schemas": {
+   "AcknowledgeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason",
+     "confirm"
+    ],
+    "title": "AcknowledgeRequest",
+    "type": "object"
+   },
+   "ApprovalRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "actor": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^\\S.*$",
+      "title": "Actor",
+      "type": "string"
+     },
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "expected_predecessor_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Predecessor Id"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "purpose": {
+      "pattern": "^(release-baseline|test-fixture-setup)$",
+      "title": "Purpose",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     },
+     "scope_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Scope Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "scope_key",
+     "experiment_id",
+     "actor",
+     "reason",
+     "purpose",
+     "confirm"
+    ],
+    "title": "ApprovalRequest",
+    "type": "object"
+   },
+   "BudgetSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "approval_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approval Id"
+     },
+     "cap_micro_usd": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 10000000000.0,
+      "title": "Cap Micro Usd",
+      "type": "integer"
+     },
+     "price_table_version": {
+      "const": "mock-price-v1",
+      "default": "mock-price-v1",
+      "title": "Price Table Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "cap_micro_usd"
+    ],
+    "title": "BudgetSpec",
+    "type": "object"
+   },
+   "CancelRequest": {
+    "additionalProperties": false,
+    "properties": {},
+    "title": "CancelRequest",
+    "type": "object"
+   },
+   "Compatibility": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed_changed_axes": {
+      "items": {
+       "enum": [
+        "target",
+        "prompt"
+       ],
+       "type": "string"
+      },
+      "maxItems": 2,
+      "title": "Allowed Changed Axes",
+      "type": "array"
+     }
+    },
+    "title": "Compatibility",
+    "type": "object"
+   },
+   "DatasetImport": {
+    "additionalProperties": false,
+    "properties": {
+     "content": {
+      "maxLength": 1000000,
+      "title": "Content",
+      "type": "string"
+     },
+     "dataset_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Dataset Key",
+      "type": "string"
+     },
+     "format": {
+      "enum": [
+       "json",
+       "jsonl",
+       "csv"
+      ],
+      "title": "Format",
+      "type": "string"
+     },
+     "metadata": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/JsonValue"
+      },
+      "title": "Metadata",
+      "type": "object"
+     },
+     "mode": {
+      "default": "preview",
+      "enum": [
+       "preview",
+       "commit"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 250,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "dataset_key",
+     "title",
+     "format",
+     "content"
+    ],
+    "title": "DatasetImport",
+    "type": "object"
+   },
+   "EvaluationRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "dataset_version_id": {
+      "format": "uuid",
+      "title": "Dataset Version Id",
+      "type": "string"
+     },
+     "evidence": {
+      "maxProperties": 500,
+      "patternProperties": {
+       "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+        "$ref": "#/components/schemas/Evidence"
+       }
+      },
+      "propertyNames": {
+       "maxLength": 80,
+       "minLength": 1
+      },
+      "title": "Evidence",
+      "type": "object"
+     },
+     "metrics": {
+      "items": {
+       "enum": [
+        "exact-match",
+        "normalized-exact-match",
+        "schema-validity",
+        "field-accuracy"
+       ],
+       "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Metrics",
+      "type": "array"
+     }
+    },
+    "required": [
+     "dataset_version_id",
+     "metrics"
+    ],
+    "title": "EvaluationRequest",
+    "type": "object"
+   },
+   "Evidence": {
+    "additionalProperties": false,
+    "properties": {
+     "output": {
+      "anyOf": [
+       {
+        "maxLength": 1000000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output"
+     },
+     "status": {
+      "default": "OBSERVED",
+      "enum": [
+       "OBSERVED",
+       "MISSING",
+       "TARGET_ERROR",
+       "EVALUATOR_ERROR"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "title": "Evidence",
+    "type": "object"
+   },
+   "ExecutionSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "attempt_timeout_ms": {
+      "default": 1000,
+      "maximum": 60000.0,
+      "minimum": 10.0,
+      "title": "Attempt Timeout Ms",
+      "type": "integer"
+     },
+     "concurrency": {
+      "default": 1,
+      "maximum": 4.0,
+      "minimum": 1.0,
+      "title": "Concurrency",
+      "type": "integer"
+     },
+     "dispatch_limit": {
+      "anyOf": [
+       {
+        "maximum": 1500.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dispatch Limit"
+     },
+     "lease_ttl_seconds": {
+      "default": 30,
+      "maximum": 600.0,
+      "minimum": 5.0,
+      "title": "Lease Ttl Seconds",
+      "type": "integer"
+     },
+     "max_attempts": {
+      "default": 2,
+      "maximum": 4.0,
+      "minimum": 1.0,
+      "title": "Max Attempts",
+      "type": "integer"
+     },
+     "max_input_tokens": {
+      "default": 512,
+      "maximum": 32000.0,
+      "minimum": 1.0,
+      "title": "Max Input Tokens",
+      "type": "integer"
+     },
+     "max_output_tokens": {
+      "default": 256,
+      "maximum": 8000.0,
+      "minimum": 1.0,
+      "title": "Max Output Tokens",
+      "type": "integer"
+     },
+     "repeats": {
+      "default": 1,
+      "maximum": 3.0,
+      "minimum": 1.0,
+      "title": "Repeats",
+      "type": "integer"
+     }
+    },
+    "title": "ExecutionSpec",
+    "type": "object"
+   },
+   "ExperimentApprovalRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     },
+     "request": {
+      "$ref": "#/components/schemas/ExperimentRequest"
+     },
+     "scope": {
+      "const": "experiment",
+      "default": "experiment",
+      "title": "Scope",
+      "type": "string"
+     },
+     "valid_hours": {
+      "default": 24,
+      "maximum": 168.0,
+      "minimum": 1.0,
+      "title": "Valid Hours",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "request",
+     "reason",
+     "confirm"
+    ],
+    "title": "ExperimentApprovalRequest",
+    "type": "object"
+   },
+   "ExperimentRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "budget": {
+      "$ref": "#/components/schemas/BudgetSpec"
+     },
+     "dataset_version_id": {
+      "format": "uuid",
+      "title": "Dataset Version Id",
+      "type": "string"
+     },
+     "execution": {
+      "$ref": "#/components/schemas/ExecutionSpec"
+     },
+     "metrics": {
+      "items": {
+       "enum": [
+        "exact-match",
+        "normalized-exact-match",
+        "schema-validity",
+        "field-accuracy"
+       ],
+       "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Metrics",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^\\S.*\\S$|^\\S$",
+      "title": "Name",
+      "type": "string"
+     },
+     "prompt": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PromptAsset"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "prompt_template": {
+      "default": "{input}",
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Prompt Template",
+      "type": "string"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TargetSpec"
+       },
+       {
+        "$ref": "#/components/schemas/HttpTargetSpec"
+       },
+       {
+        "$ref": "#/components/schemas/LlmTargetSpec"
+       }
+      ],
+      "title": "Target"
+     }
+    },
+    "required": [
+     "name",
+     "dataset_version_id",
+     "metrics",
+     "target",
+     "budget"
+    ],
+    "title": "ExperimentRequest",
+    "type": "object"
+   },
+   "FreezeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "expected_checksum": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Expected Checksum",
+      "type": "string"
+     }
+    },
+    "required": [
+     "expected_checksum"
+    ],
+    "title": "FreezeRequest",
+    "type": "object"
+   },
+   "GatePolicy": {
+    "additionalProperties": false,
+    "properties": {
+     "approved_by": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved By"
+     },
+     "compatibility": {
+      "$ref": "#/components/schemas/Compatibility"
+     },
+     "description": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "fixture",
+       "release"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "policy_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Policy Key",
+      "type": "string"
+     },
+     "required_metrics": {
+      "items": {
+       "enum": [
+        "exact-match",
+        "normalized-exact-match",
+        "schema-validity",
+        "field-accuracy"
+       ],
+       "type": "string"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Required Metrics",
+      "type": "array"
+     },
+     "rules": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "max_coverage_drop": "#/components/schemas/MaxCoverageDrop",
+         "max_error_rate": "#/components/schemas/MaxErrorRate",
+         "max_regressed_cases": "#/components/schemas/MaxRegressedCases",
+         "max_regression_rate": "#/components/schemas/MaxRegressionRate",
+         "max_score_drop": "#/components/schemas/MaxScoreDrop",
+         "max_simulated_cost_micro": "#/components/schemas/MaxSimulatedCost",
+         "min_coverage": "#/components/schemas/MinCoverage",
+         "min_quality_pass_rate": "#/components/schemas/MinQualityPassRate",
+         "no_critical_regression": "#/components/schemas/NoCriticalRegression"
+        },
+        "propertyName": "type"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/MinQualityPassRate"
+        },
+        {
+         "$ref": "#/components/schemas/MaxRegressedCases"
+        },
+        {
+         "$ref": "#/components/schemas/MaxRegressionRate"
+        },
+        {
+         "$ref": "#/components/schemas/MaxScoreDrop"
+        },
+        {
+         "$ref": "#/components/schemas/MinCoverage"
+        },
+        {
+         "$ref": "#/components/schemas/MaxCoverageDrop"
+        },
+        {
+         "$ref": "#/components/schemas/NoCriticalRegression"
+        },
+        {
+         "$ref": "#/components/schemas/MaxErrorRate"
+        },
+        {
+         "$ref": "#/components/schemas/MaxSimulatedCost"
+        }
+       ]
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Rules",
+      "type": "array"
+     },
+     "schema_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Schema Version",
+      "type": "string"
+     },
+     "version": {
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "policy_key",
+     "version",
+     "kind",
+     "description",
+     "required_metrics",
+     "rules"
+    ],
+    "title": "GatePolicy",
+    "type": "object"
+   },
+   "GateRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "baseline_approval_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Baseline Approval Id"
+     },
+     "candidate_experiment_id": {
+      "format": "uuid",
+      "title": "Candidate Experiment Id",
+      "type": "string"
+     },
+     "policy_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Policy Key",
+      "type": "string"
+     },
+     "policy_version": {
+      "minimum": 1.0,
+      "title": "Policy Version",
+      "type": "integer"
+     },
+     "scope_key": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "minLength": 1,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Scope Key"
+     }
+    },
+    "required": [
+     "candidate_experiment_id",
+     "policy_key",
+     "policy_version"
+    ],
+    "title": "GateRequest",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HttpTargetSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "adapter": {
+      "const": "external-http",
+      "default": "external-http",
+      "title": "Adapter",
+      "type": "string"
+     },
+     "adapter_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Adapter Version",
+      "type": "string"
+     },
+     "budget_mode": {
+      "default": "evaluation-only",
+      "enum": [
+       "evaluation-only",
+       "fixture-accounted"
+      ],
+      "title": "Budget Mode",
+      "type": "string"
+     },
+     "credential_alias": {
+      "anyOf": [
+       {
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credential Alias"
+     },
+     "endpoint": {
+      "maxLength": 2048,
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "idempotency_header": {
+      "default": false,
+      "title": "Idempotency Header",
+      "type": "boolean"
+     },
+     "output_field": {
+      "default": "output",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "title": "Output Field",
+      "type": "string"
+     },
+     "request_field": {
+      "default": "input",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "title": "Request Field",
+      "type": "string"
+     },
+     "revision": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Revision",
+      "type": "string"
+     },
+     "target_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Target Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target_id",
+     "revision",
+     "endpoint"
+    ],
+    "title": "HttpTargetSpec",
+    "type": "object"
+   },
+   "JsonValue": {},
+   "JudgeApprovalRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "cap_micro_usd": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 10000000000.0,
+      "title": "Cap Micro Usd",
+      "type": "integer"
+     },
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     },
+     "rubric_id": {
+      "format": "uuid",
+      "title": "Rubric Id",
+      "type": "string"
+     },
+     "valid_hours": {
+      "default": 24,
+      "maximum": 168.0,
+      "minimum": 1.0,
+      "title": "Valid Hours",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "experiment_id",
+     "rubric_id",
+     "profile",
+     "cap_micro_usd",
+     "reason",
+     "confirm"
+    ],
+    "title": "JudgeApprovalRequest",
+    "type": "object"
+   },
+   "JudgeRunRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "approval_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approval Id"
+     },
+     "cap_micro_usd": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 10000000000.0,
+      "title": "Cap Micro Usd",
+      "type": "integer"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "rubric_id": {
+      "format": "uuid",
+      "title": "Rubric Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "experiment_id",
+     "rubric_id",
+     "profile",
+     "cap_micro_usd"
+    ],
+    "title": "JudgeRunRequest",
+    "type": "object"
+   },
+   "LlmTargetSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "adapter": {
+      "const": "llm-gateway",
+      "default": "llm-gateway",
+      "title": "Adapter",
+      "type": "string"
+     },
+     "adapter_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Adapter Version",
+      "type": "string"
+     },
+     "credential_alias": {
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+      "title": "Credential Alias",
+      "type": "string"
+     },
+     "endpoint": {
+      "default": "https://openrouter.ai/api/v1/chat/completions",
+      "maxLength": 2048,
+      "title": "Endpoint",
+      "type": "string"
+     },
+     "model": {
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,40}/[A-Za-z0-9][A-Za-z0-9._:-]{0,80}$",
+      "title": "Model",
+      "type": "string"
+     },
+     "pricing": {
+      "$ref": "#/components/schemas/Pricing"
+     },
+     "provider": {
+      "const": "openrouter",
+      "default": "openrouter",
+      "title": "Provider",
+      "type": "string"
+     },
+     "response_format": {
+      "default": "text",
+      "enum": [
+       "text",
+       "json_object"
+      ],
+      "title": "Response Format",
+      "type": "string"
+     },
+     "seed": {
+      "anyOf": [
+       {
+        "maximum": 2147483647.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
+     },
+     "temperature": {
+      "anyOf": [
+       {
+        "maximum": 2.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Temperature"
+     },
+     "zdr": {
+      "default": false,
+      "title": "Zdr",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "model",
+     "credential_alias",
+     "pricing"
+    ],
+    "title": "LlmTargetSpec",
+    "type": "object"
+   },
+   "MaxCoverageDrop": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "max_drop": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Max Drop",
+      "type": "number"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "type": {
+      "const": "max_coverage_drop",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "max_drop"
+    ],
+    "title": "MaxCoverageDrop",
+    "type": "object"
+   },
+   "MaxErrorRate": {
+    "additionalProperties": false,
+    "properties": {
+     "error": {
+      "enum": [
+       "target",
+       "evaluator",
+       "missing",
+       "any"
+      ],
+      "title": "Error",
+      "type": "string"
+     },
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "threshold": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Threshold",
+      "type": "number"
+     },
+     "type": {
+      "const": "max_error_rate",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "error",
+     "threshold"
+    ],
+    "title": "MaxErrorRate",
+    "type": "object"
+   },
+   "MaxRegressedCases": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "max": {
+      "maximum": 100000.0,
+      "minimum": 0.0,
+      "title": "Max",
+      "type": "integer"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "type": {
+      "const": "max_regressed_cases",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "max"
+    ],
+    "title": "MaxRegressedCases",
+    "type": "object"
+   },
+   "MaxRegressionRate": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "max": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Max",
+      "type": "number"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "type": {
+      "const": "max_regression_rate",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "max"
+    ],
+    "title": "MaxRegressionRate",
+    "type": "object"
+   },
+   "MaxScoreDrop": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "max_drop": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Max Drop",
+      "type": "number"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "type": {
+      "const": "max_score_drop",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "max_drop"
+    ],
+    "title": "MaxScoreDrop",
+    "type": "object"
+   },
+   "MaxSimulatedCost": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "max": {
+      "maximum": 10000000000.0,
+      "minimum": 0.0,
+      "title": "Max",
+      "type": "integer"
+     },
+     "type": {
+      "const": "max_simulated_cost_micro",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "max"
+    ],
+    "title": "MaxSimulatedCost",
+    "type": "object"
+   },
+   "MinCoverage": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "threshold": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Threshold",
+      "type": "number"
+     },
+     "type": {
+      "const": "min_coverage",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "threshold"
+    ],
+    "title": "MinCoverage",
+    "type": "object"
+   },
+   "MinQualityPassRate": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "metric": {
+      "enum": [
+       "exact-match",
+       "normalized-exact-match",
+       "schema-validity",
+       "field-accuracy"
+      ],
+      "title": "Metric",
+      "type": "string"
+     },
+     "threshold": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Threshold",
+      "type": "number"
+     },
+     "type": {
+      "const": "min_quality_pass_rate",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type",
+     "metric",
+     "threshold"
+    ],
+    "title": "MinQualityPassRate",
+    "type": "object"
+   },
+   "NoCriticalRegression": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Id",
+      "type": "string"
+     },
+     "include_operational": {
+      "default": true,
+      "title": "Include Operational",
+      "type": "boolean"
+     },
+     "metric": {
+      "anyOf": [
+       {
+        "enum": [
+         "exact-match",
+         "normalized-exact-match",
+         "schema-validity",
+         "field-accuracy"
+        ],
+        "type": "string"
+       },
+       {
+        "const": "*",
+        "type": "string"
+       }
+      ],
+      "default": "*",
+      "title": "Metric"
+     },
+     "type": {
+      "const": "no_critical_regression",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "type"
+    ],
+    "title": "NoCriticalRegression",
+    "type": "object"
+   },
+   "PreviewRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "context": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Context"
+     },
+     "input": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Input",
+      "type": "string"
+     }
+    },
+    "required": [
+     "input"
+    ],
+    "title": "PreviewRequest",
+    "type": "object"
+   },
+   "Pricing": {
+    "additionalProperties": false,
+    "description": "Operator-supplied price snapshot. The adapter never looks prices up, so a price change cannot alter a run.",
+    "properties": {
+     "input_usd_per_million_tokens": {
+      "pattern": "^\\d{1,6}(\\.\\d{1,6})?$",
+      "title": "Input Usd Per Million Tokens",
+      "type": "string"
+     },
+     "output_usd_per_million_tokens": {
+      "pattern": "^\\d{1,6}(\\.\\d{1,6})?$",
+      "title": "Output Usd Per Million Tokens",
+      "type": "string"
+     },
+     "source": {
+      "pattern": "^https://[a-z0-9.\\-]+/[A-Za-z0-9._~/\\-?=&%]{0,200}$",
+      "title": "Source",
+      "type": "string"
+     },
+     "verified_on": {
+      "pattern": "^20\\d\\d-\\d\\d-\\d\\d$",
+      "title": "Verified On",
+      "type": "string"
+     },
+     "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "source",
+     "verified_on",
+     "input_usd_per_million_tokens",
+     "output_usd_per_million_tokens"
+    ],
+    "title": "Pricing",
+    "type": "object"
+   },
+   "PromptAsset": {
+    "additionalProperties": false,
+    "description": "An exact, immutable prompt version. The manifest snapshots it, so later edits cannot change a run.",
+    "properties": {
+     "prompt_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Prompt Id",
+      "type": "string"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System"
+     },
+     "template": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Template",
+      "type": "string"
+     },
+     "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id",
+     "version",
+     "template"
+    ],
+    "title": "PromptAsset",
+    "type": "object"
+   },
+   "PromptRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "prompt_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Prompt Id",
+      "type": "string"
+     },
+     "system": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "System"
+     },
+     "template": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Template",
+      "type": "string"
+     },
+     "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "prompt_id",
+     "version",
+     "template"
+    ],
+    "title": "PromptRequest",
+    "type": "object"
+   },
+   "ReconcileRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "actual_micro_usd": {
+      "anyOf": [
+       {
+        "maximum": 10000000000.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actual Micro Usd"
+     },
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReconcileRequest",
+    "type": "object"
+   },
+   "ResumeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "actor": {
+      "maxLength": 120,
+      "minLength": 1,
+      "pattern": "^\\S.*\\S$|^\\S$",
+      "title": "Actor",
+      "type": "string"
+     },
+     "additional_dispatches": {
+      "maximum": 1500.0,
+      "minimum": 1.0,
+      "title": "Additional Dispatches",
+      "type": "integer"
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approval Id"
+     },
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "expected_dispatched": {
+      "maximum": 1500.0,
+      "minimum": 0.0,
+      "title": "Expected Dispatched",
+      "type": "integer"
+     },
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "actor",
+     "reason",
+     "additional_dispatches",
+     "expected_dispatched",
+     "confirm"
+    ],
+    "title": "ResumeRequest",
+    "type": "object"
+   },
+   "ReviewRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "expected_predecessor_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Predecessor Id"
+     },
+     "experiment_id": {
+      "format": "uuid",
+      "title": "Experiment Id",
+      "type": "string"
+     },
+     "rationale": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Rationale",
+      "type": "string"
+     },
+     "rubric_id": {
+      "format": "uuid",
+      "title": "Rubric Id",
+      "type": "string"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "verdict": {
+      "enum": [
+       "PASS",
+       "FAIL",
+       "UNSURE"
+      ],
+      "title": "Verdict",
+      "type": "string"
+     },
+     "work_item_id": {
+      "format": "uuid",
+      "title": "Work Item Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "experiment_id",
+     "work_item_id",
+     "rubric_id",
+     "verdict",
+     "rationale"
+    ],
+    "title": "ReviewRequest",
+    "type": "object"
+   },
+   "RevokeRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "maxLength": 200,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "RevokeRequest",
+    "type": "object"
+   },
+   "RubricRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "criteria": {
+      "maxLength": 2000,
+      "minLength": 3,
+      "title": "Criteria",
+      "type": "string"
+     },
+     "pass_score": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Pass Score",
+      "type": "integer"
+     },
+     "rubric_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Rubric Key",
+      "type": "string"
+     },
+     "scale_max": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Scale Max",
+      "type": "integer"
+     },
+     "scale_min": {
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Scale Min",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rubric_key",
+     "criteria",
+     "scale_min",
+     "scale_max",
+     "pass_score"
+    ],
+    "title": "RubricRequest",
+    "type": "object"
+   },
+   "Scenario": {
+    "additionalProperties": false,
+    "description": "default and per-case scripts. A script is an attempt sequence. Cases list one script per repeat index.",
+    "properties": {
+     "cases": {
+      "maxProperties": 500,
+      "patternProperties": {
+       "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$": {
+        "items": {
+         "items": {
+          "$ref": "#/components/schemas/Step"
+         },
+         "type": "array"
+        },
+        "type": "array"
+       }
+      },
+      "propertyNames": {
+       "maxLength": 80,
+       "minLength": 1
+      },
+      "title": "Cases",
+      "type": "object"
+     },
+     "default": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Default",
+      "type": "array"
+     }
+    },
+    "required": [
+     "default"
+    ],
+    "title": "Scenario",
+    "type": "object"
+   },
+   "Step": {
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "enum": [
+       "correct",
+       "incorrect",
+       "fixed",
+       "invalid_json",
+       "schema_violation",
+       "missing_usage",
+       "timeout",
+       "execution_error",
+       "provider_error",
+       "rate_limit"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "latency_ms": {
+      "default": 20,
+      "maximum": 600000.0,
+      "minimum": 0.0,
+      "title": "Latency Ms",
+      "type": "integer"
+     },
+     "output": {
+      "anyOf": [
+       {
+        "maxLength": 16000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "Step",
+    "type": "object"
+   },
+   "TargetRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "mode": {
+      "enum": [
+       "mock",
+       "http",
+       "llm"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "target_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Target Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target_key",
+     "mode",
+     "profile"
+    ],
+    "title": "TargetRequest",
+    "type": "object"
+   },
+   "TargetSpec": {
+    "additionalProperties": false,
+    "properties": {
+     "adapter": {
+      "const": "scripted-mock",
+      "default": "scripted-mock",
+      "title": "Adapter",
+      "type": "string"
+     },
+     "adapter_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Adapter Version",
+      "type": "string"
+     },
+     "receipt_lookup": {
+      "default": true,
+      "title": "Receipt Lookup",
+      "type": "boolean"
+     },
+     "scenario": {
+      "$ref": "#/components/schemas/Scenario"
+     }
+    },
+    "required": [
+     "scenario"
+    ],
+    "title": "TargetSpec",
+    "type": "object"
+   },
+   "TelemetryExportRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_read_back": {
+      "default": false,
+      "title": "Confirm Read Back",
+      "type": "boolean"
+     },
+     "requeue_failed": {
+      "default": false,
+      "title": "Requeue Failed",
+      "type": "boolean"
+     }
+    },
+    "title": "TelemetryExportRequest",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "EvalOps AI",
+  "version": "0.2.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/v1/analytics": {
+   "get": {
+    "operationId": "get_analytics_v1_analytics_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Analytics V1 Analytics Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Analytics"
+   }
+  },
+  "/v1/audit-events": {
+   "get": {
+    "operationId": "audit_events_v1_audit_events_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Audit Events V1 Audit Events Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Audit Events"
+   }
+  },
+  "/v1/baseline-approvals/{approval_id}": {
+   "get": {
+    "operationId": "get_approval_v1_baseline_approvals__approval_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "approval_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Approval Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Approval V1 Baseline Approvals  Approval Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Approval"
+   }
+  },
+  "/v1/baselines": {
+   "get": {
+    "operationId": "list_baselines_v1_baselines_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Baselines V1 Baselines Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Baselines"
+   },
+   "post": {
+    "operationId": "approve_baseline_v1_baselines_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApprovalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Approve Baseline V1 Baselines Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "201": {
+      "description": "Approved"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve Baseline"
+   }
+  },
+  "/v1/baselines/{scope_key}": {
+   "get": {
+    "operationId": "baseline_history_v1_baselines__scope_key__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope_key",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 1,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+       "title": "Scope Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Baseline History V1 Baselines  Scope Key  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Baseline History"
+   }
+  },
+  "/v1/budget-approvals": {
+   "get": {
+    "operationId": "list_approvals_v1_budget_approvals_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Approvals V1 Budget Approvals Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Approvals"
+   },
+   "post": {
+    "description": "Authorizes exactly this configuration at exactly this estimate. Nothing is run or sent.",
+    "operationId": "approve_experiment_budget_v1_budget_approvals_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExperimentApprovalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Approve Experiment Budget V1 Budget Approvals Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve Experiment Budget"
+   }
+  },
+  "/v1/budget-approvals/judge": {
+   "post": {
+    "operationId": "approve_judge_budget_v1_budget_approvals_judge_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeApprovalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Approve Judge Budget V1 Budget Approvals Judge Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve Judge Budget"
+   }
+  },
+  "/v1/budget-approvals/{approval_id}/revoke": {
+   "post": {
+    "operationId": "revoke_v1_budget_approvals__approval_id__revoke_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "approval_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Approval Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RevokeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Revoke V1 Budget Approvals  Approval Id  Revoke Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke"
+   }
+  },
+  "/v1/comparisons": {
+   "post": {
+    "description": "Read-only comparison and compatibility check. Persists nothing and carries no release verdict authority.",
+    "operationId": "compare_experiments_v1_comparisons_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Compare Experiments V1 Comparisons Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Compare Experiments"
+   }
+  },
+  "/v1/dataset-versions/{version_id}": {
+   "get": {
+    "operationId": "get_version_v1_dataset_versions__version_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "version_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Version Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Version V1 Dataset Versions  Version Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Version"
+   }
+  },
+  "/v1/dataset-versions/{version_id}/freeze": {
+   "post": {
+    "operationId": "freeze_version_v1_dataset_versions__version_id__freeze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "version_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Version Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FreezeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Freeze Version V1 Dataset Versions  Version Id  Freeze Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Freeze Version"
+   }
+  },
+  "/v1/datasets": {
+   "get": {
+    "operationId": "list_datasets_v1_datasets_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Datasets V1 Datasets Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Datasets"
+   }
+  },
+  "/v1/datasets/imports": {
+   "post": {
+    "operationId": "import_dataset_v1_datasets_imports_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DatasetImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Import Dataset V1 Datasets Imports Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "201": {
+      "description": "Draft created"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Dataset"
+   }
+  },
+  "/v1/datasets/{dataset_key}": {
+   "get": {
+    "operationId": "get_dataset_v1_datasets__dataset_key__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_key",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 1,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+       "title": "Dataset Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Dataset V1 Datasets  Dataset Key  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Dataset"
+   }
+  },
+  "/v1/evaluations/deterministic": {
+   "post": {
+    "operationId": "evaluate_dataset_v1_evaluations_deterministic_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EvaluationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Evaluate Dataset V1 Evaluations Deterministic Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Evaluate Dataset"
+   }
+  },
+  "/v1/experiments": {
+   "get": {
+    "operationId": "list_experiments_v1_experiments_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "in": "query",
+      "name": "mode",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Mode"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 80,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Experiments V1 Experiments Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Experiments"
+   },
+   "post": {
+    "operationId": "create_experiment_v1_experiments_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "maxLength": 128,
+       "minLength": 8,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+       "title": "Idempotency-Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExperimentRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Experiment V1 Experiments Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "202": {
+      "description": "Queued"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Experiment"
+   }
+  },
+  "/v1/experiments/estimate": {
+   "post": {
+    "operationId": "estimate_experiment_v1_experiments_estimate_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExperimentRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Estimate Experiment V1 Experiments Estimate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Estimate Experiment"
+   }
+  },
+  "/v1/experiments/{experiment_id}": {
+   "get": {
+    "operationId": "get_experiment_v1_experiments__experiment_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Experiment V1 Experiments  Experiment Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Experiment"
+   }
+  },
+  "/v1/experiments/{experiment_id}/attempts/{attempt_id}/acknowledge": {
+   "post": {
+    "operationId": "acknowledge_v1_experiments__experiment_id__attempts__attempt_id__acknowledge_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcknowledgeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Acknowledge V1 Experiments  Experiment Id  Attempts  Attempt Id  Acknowledge Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Acknowledge"
+   }
+  },
+  "/v1/experiments/{experiment_id}/attempts/{attempt_id}/reconcile": {
+   "post": {
+    "operationId": "reconcile_attempt_v1_experiments__experiment_id__attempts__attempt_id__reconcile_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "attempt_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Attempt Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReconcileRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Reconcile Attempt V1 Experiments  Experiment Id  Attempts  Attempt Id  Reconcile Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reconcile Attempt"
+   }
+  },
+  "/v1/experiments/{experiment_id}/budget": {
+   "get": {
+    "operationId": "experiment_budget_v1_experiments__experiment_id__budget_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Experiment Budget V1 Experiments  Experiment Id  Budget Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Experiment Budget"
+   }
+  },
+  "/v1/experiments/{experiment_id}/cancel": {
+   "post": {
+    "operationId": "cancel_experiment_v1_experiments__experiment_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel Experiment V1 Experiments  Experiment Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Experiment"
+   }
+  },
+  "/v1/experiments/{experiment_id}/cases": {
+   "get": {
+    "operationId": "experiment_cases_v1_experiments__experiment_id__cases_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Z/_]{1,20}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 80,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Experiment Cases V1 Experiments  Experiment Id  Cases Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Experiment Cases"
+   }
+  },
+  "/v1/experiments/{experiment_id}/checkpoint": {
+   "get": {
+    "operationId": "get_checkpoint_v1_experiments__experiment_id__checkpoint_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Checkpoint V1 Experiments  Experiment Id  Checkpoint Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Checkpoint"
+   }
+  },
+  "/v1/experiments/{experiment_id}/checkpoint/resume": {
+   "post": {
+    "description": "Explicit, audited authorization to dispatch more cases of a paused experiment.",
+    "operationId": "resume_checkpoint_v1_experiments__experiment_id__checkpoint_resume_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "Idempotency-Key",
+      "required": true,
+      "schema": {
+       "maxLength": 128,
+       "minLength": 8,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+       "title": "Idempotency-Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResumeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Resume Checkpoint V1 Experiments  Experiment Id  Checkpoint Resume Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resume Checkpoint"
+   }
+  },
+  "/v1/experiments/{experiment_id}/export": {
+   "get": {
+    "operationId": "export_report_v1_experiments__experiment_id__export_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "format",
+      "required": false,
+      "schema": {
+       "default": "json",
+       "enum": [
+        "json",
+        "html"
+       ],
+       "title": "Format",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Report"
+   }
+  },
+  "/v1/experiments/{experiment_id}/judge-runs": {
+   "get": {
+    "operationId": "judge_runs_v1_experiments__experiment_id__judge_runs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Judge Runs V1 Experiments  Experiment Id  Judge Runs Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Judge Runs"
+   }
+  },
+  "/v1/experiments/{experiment_id}/report": {
+   "get": {
+    "operationId": "experiment_report_v1_experiments__experiment_id__report_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Experiment Report V1 Experiments  Experiment Id  Report Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Experiment Report"
+   }
+  },
+  "/v1/experiments/{experiment_id}/telemetry": {
+   "get": {
+    "description": "Trace availability, local evidence and export status. Business state does not depend on any of it.",
+    "operationId": "experiment_telemetry_v1_experiments__experiment_id__telemetry_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Experiment Telemetry V1 Experiments  Experiment Id  Telemetry Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Experiment Telemetry"
+   }
+  },
+  "/v1/experiments/{experiment_id}/telemetry/export": {
+   "post": {
+    "operationId": "export_experiment_telemetry_v1_experiments__experiment_id__telemetry_export_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TelemetryExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Export Experiment Telemetry V1 Experiments  Experiment Id  Telemetry Export Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Experiment Telemetry"
+   }
+  },
+  "/v1/experiments/{experiment_id}/work-items/{work_item_id}": {
+   "get": {
+    "operationId": "get_case_v1_experiments__experiment_id__work_items__work_item_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "experiment_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Experiment Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "work_item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Work Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Case V1 Experiments  Experiment Id  Work Items  Work Item Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Case"
+   }
+  },
+  "/v1/gate-policies": {
+   "get": {
+    "operationId": "list_policies_v1_gate_policies_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Policies V1 Gate Policies Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Policies"
+   },
+   "post": {
+    "operationId": "register_gate_policy_v1_gate_policies_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GatePolicy"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Register Gate Policy V1 Gate Policies Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "201": {
+      "description": "Registered"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Register Gate Policy"
+   }
+  },
+  "/v1/gate-policies/{policy_key}/{version}": {
+   "get": {
+    "operationId": "get_gate_policy_v1_gate_policies__policy_key___version__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "policy_key",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 1,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+       "title": "Policy Key",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "version",
+      "required": true,
+      "schema": {
+       "title": "Version",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Gate Policy V1 Gate Policies  Policy Key   Version  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Gate Policy"
+   }
+  },
+  "/v1/gate-reports": {
+   "get": {
+    "operationId": "list_gate_reports_v1_gate_reports_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Gate Reports V1 Gate Reports Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Gate Reports"
+   }
+  },
+  "/v1/gate-reports/{report_id}": {
+   "get": {
+    "operationId": "get_gate_report_v1_gate_reports__report_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Gate Report V1 Gate Reports  Report Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Gate Report"
+   }
+  },
+  "/v1/gate-reports/{report_id}/replay": {
+   "post": {
+    "operationId": "replay_gate_report_v1_gate_reports__report_id__replay_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CancelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Replay Gate Report V1 Gate Reports  Report Id  Replay Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replay Gate Report"
+   }
+  },
+  "/v1/gate-reports/{report_id}/view": {
+   "get": {
+    "operationId": "view_gate_report_v1_gate_reports__report_id__view_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "report_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Report Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/html": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "View Gate Report"
+   }
+  },
+  "/v1/gates/evaluate": {
+   "post": {
+    "operationId": "evaluate_gate_route_v1_gates_evaluate_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Evaluate Gate Route V1 Gates Evaluate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "201": {
+      "description": "Report created"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Evaluate Gate Route"
+   }
+  },
+  "/v1/judge-runs": {
+   "post": {
+    "operationId": "create_judge_run_v1_judge_runs_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeRunRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Judge Run V1 Judge Runs Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Judge Run"
+   }
+  },
+  "/v1/judge-runs/estimate": {
+   "post": {
+    "operationId": "judge_estimate_v1_judge_runs_estimate_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeRunRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Judge Estimate V1 Judge Runs Estimate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Judge Estimate"
+   }
+  },
+  "/v1/judge-runs/{run_id}/cancel": {
+   "post": {
+    "operationId": "cancel_judge_v1_judge_runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel Judge V1 Judge Runs  Run Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Judge"
+   }
+  },
+  "/v1/llm-targets/validate": {
+   "post": {
+    "description": "Same authorization, model approval, credential and DNS policy as dispatch. No request reaches the provider.",
+    "operationId": "validate_llm_target_v1_llm_targets_validate_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LlmTargetSpec"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Validate Llm Target V1 Llm Targets Validate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Validate Llm Target"
+   }
+  },
+  "/v1/me": {
+   "get": {
+    "operationId": "me_v1_me_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Me V1 Me Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Me"
+   }
+  },
+  "/v1/overview": {
+   "get": {
+    "operationId": "overview_v1_overview_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Overview V1 Overview Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Overview"
+   }
+  },
+  "/v1/prompt-versions/{version_id}/preview": {
+   "post": {
+    "operationId": "preview_prompt_v1_prompt_versions__version_id__preview_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "version_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Version Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PreviewRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Preview Prompt V1 Prompt Versions  Version Id  Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview Prompt"
+   }
+  },
+  "/v1/prompts": {
+   "get": {
+    "operationId": "list_prompts_v1_prompts_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Prompts V1 Prompts Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Prompts"
+   },
+   "post": {
+    "operationId": "create_prompt_v1_prompts_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PromptRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Prompt V1 Prompts Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Prompt"
+   }
+  },
+  "/v1/reviews": {
+   "post": {
+    "operationId": "post_review_v1_reviews_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReviewRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Post Review V1 Reviews Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Review"
+   }
+  },
+  "/v1/rubrics": {
+   "get": {
+    "operationId": "list_rubrics_v1_rubrics_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Rubrics V1 Rubrics Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Rubrics"
+   },
+   "post": {
+    "operationId": "create_rubric_v1_rubrics_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RubricRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Rubric V1 Rubrics Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Rubric"
+   }
+  },
+  "/v1/settings": {
+   "get": {
+    "operationId": "settings_v1_settings_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Settings V1 Settings Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settings"
+   }
+  },
+  "/v1/targets": {
+   "get": {
+    "operationId": "list_targets_v1_targets_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Targets V1 Targets Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Targets"
+   },
+   "post": {
+    "operationId": "create_target_v1_targets_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TargetRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Target V1 Targets Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Target"
+   }
+  },
+  "/v1/targets/{target_id}/validate": {
+   "post": {
+    "operationId": "validate_http_target_v1_targets__target_id__validate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "target_id",
+      "required": true,
+      "schema": {
+       "maxLength": 80,
+       "minLength": 1,
+       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+       "title": "Target Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HttpTargetSpec"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Validate Http Target V1 Targets  Target Id  Validate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Validate Http Target"
+   }
+  }
+ }
+}
