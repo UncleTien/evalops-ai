@@ -45,7 +45,8 @@ def redact(value: str | None) -> tuple[str | None, int]:
 def purge_expired(session: Session) -> int:
     """Retention: expired content is removed, a tombstone with provenance stays."""
     done = session.execute(text(
-        "UPDATE feedback_item SET status = 'EXPIRED', input = NULL, output = NULL, context = NULL "
+        "UPDATE feedback_item SET status = 'EXPIRED', input = NULL, output = NULL, context = NULL, "
+        "expected_answer = NULL "
         "WHERE expires_at <= now() AND status <> 'EXPIRED'"))
     return done.rowcount
 
@@ -64,6 +65,8 @@ def ingest(session: Session, *, policy_id: UUID, source_ref: str, consent_ref: s
         raise DomainError(409, "policy_superseded")
     if not consent_ref.strip() or not rights_confirmed:
         raise DomainError(403, "consent_and_rights_required")
+    if PII[0][1].search(consent_ref):
+        raise DomainError(422, "consent_ref_must_be_opaque")  # it outlives the content, so it must not identify anyone
     purge_expired(session)
     source_digest = hashlib.sha256(f"{policy.name}:{source_ref}".encode()).hexdigest()
     if not sampled(source_digest, policy.sample_percent):
@@ -99,8 +102,8 @@ def decide(session: Session, item_id: UUID, *, decision: str, expected_answer: s
     if decision == "APPROVE" and not (expected_answer or "").strip():
         raise DomainError(422, "ground_truth_required")  # a person states the truth, the output never becomes it
     item.status = "APPROVED" if decision == "APPROVE" else "REJECTED"
-    item.expected_answer = expected_answer if decision == "APPROVE" else None
-    item.decided_by, item.decision_reason, item.decided_at = actor, reason, func.now()
+    item.expected_answer = redact(expected_answer)[0] if decision == "APPROVE" else None
+    item.decided_by, item.decision_reason, item.decided_at = actor, redact(reason)[0], func.now()
     session.flush()
     return item
 

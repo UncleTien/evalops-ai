@@ -177,6 +177,7 @@ def test_diagnosis_matches_injected_faults_and_abstains_when_the_trace_is_inadeq
     assert post(env.client, path, {"records": records}) == {"stored": 0, "duplicates": len(records)}
 
     report = post(env.client, "/v1/analyses/diagnosis", {"experiment_id": experiment, "labels": labels})
+    assert code(env.client, path, {"records": [records[0] | {"observed_at": "2026-01-01T00:00:00"}]})[0] == 422
     result = report["result"]
     stages = {c["case_id"]: (c["trace_aware"]["status"], c["trace_aware"]["stage"] or c["trace_aware"]["reason"])
               for c in result["cases"]}
@@ -215,9 +216,11 @@ def test_blind_calibration_hides_judge_opinions_until_the_reviewer_has_labelled(
     study = post(env.client, "/v1/calibration-studies", {"name": "first study", "judge_run_id": run,
                                                          "held_out_percent": 0})
     assert study["items"] == 6 and study["splits"] == {"calibration": 6, "held_out": 0}  # 4 QA and 2 extraction
+    other = judge_run(env, experiment, rubric["id"], {"qa-a": "low"})  # same outputs, so hidden as well
     visible = reviewer.get(f"/v1/experiments/{experiment}/judge-runs").json()
-    assert visible == {"runs": [], "hidden_until_labelled": 1}
-    assert len(env.client.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"]) == 1
+    assert visible == {"runs": [], "hidden_until_labelled": 2}
+    assert len(env.client.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"]) == 2
+    assert other != run
     report_body = {"study_id": study["id"], "split": "all"}
     early = post(env.client, "/v1/analyses/calibration", report_body)
     assert reviewer.get(f"/v1/analyses/{early['id']}").json()["error"]["code"] == "label_before_reading_judge_results"
@@ -233,20 +236,24 @@ def test_blind_calibration_hides_judge_opinions_until_the_reviewer_has_labelled(
     assert code(reviewer, labels, {"work_item_id": first, "score": 9}) == (422, "score_outside_scale")
     assert code(reviewer, labels, {"work_item_id": first, "score": 3, "reviewer": "owner"})[0] == 422
     judge_scores = {r["work_item_id"]: r["score"]
-                    for r in env.client.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"][0]["results"]}
+                    for r in next(x for x in env.client.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"]
+                                  if x["id"] == run)["results"]}
     # The reviewer agrees on the five other answers and gives the wrong one a score the judge did not give.
     for item in assignment["items"]:
         item_id = item["work_item_id"]
         score = judge_scores[item_id] if cases[item_id] != "qa-a" else judge_scores[item_id] + 1
         post(reviewer, labels, {"work_item_id": item_id, "score": score})
     assert code(reviewer, labels, {"work_item_id": first, "score": 3}) == (409, "already_labelled")
-    assert len(reviewer.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"]) == 1
+    assert len(reviewer.get(f"/v1/experiments/{experiment}/judge-runs").json()["runs"]) == 2
+    # The report made before any label still replays: it is pinned to the labels that existed then.
+    assert post(env.client, f"/v1/analyses/{early['id']}/replay", {}, 200)["identical"] is True
 
     final = post(env.client, "/v1/analyses/calibration", report_body)
     seen = reviewer.get(f"/v1/analyses/{final['id']}").json()["result"]
     alex = seen["reviewers"]["alex"]
     assert alex["exact_agreement"] == pytest.approx(5 / 6) and alex["disagreements"] == ["qa-a"]
     assert seen["between_reviewers"] is None and "advisory" in seen["claim"]
+    assert alex["blinding_enforced"] is True
     for statement in ("UPDATE calibration_label SET score = 1", "DELETE FROM calibration_study"):
         with pytest.raises(DBAPIError):
             env.sql(statement)
@@ -330,12 +337,16 @@ def test_feedback_is_consented_redacted_bounded_and_never_ground_truth_by_itself
 def test_expired_feedback_loses_its_content_and_cannot_be_used(env):
     active = policy(env, retention_days=1)
     stored = post(env.client, "/v1/feedback/items", submission(active["id"]))
+    assert code(env.client, "/v1/feedback/items",
+                submission(active["id"], consent_ref="jo@example.org")) == (422, "consent_ref_must_be_opaque")
+    post(env.client, f"/v1/feedback/items/{stored['id']}/decision",
+         {"decision": "APPROVE", "expected_answer": "Room 4", "reason": "checked"}, 200)
     env.sql("ALTER TABLE feedback_item DISABLE TRIGGER feedback_item_guard_rows")
     env.sql("UPDATE feedback_item SET expires_at = :t WHERE id = :i", t=datetime(2020, 1, 1, tzinfo=UTC), i=stored["id"])
     env.sql("ALTER TABLE feedback_item ENABLE TRIGGER feedback_item_guard_rows")
     env.worker().purge_feedback()  # the worker enforces retention without anyone reading the queue
-    row = env.sql("SELECT status, input, output, context, consent_ref FROM feedback_item WHERE id = :i",
-                  i=stored["id"])[0]
-    assert tuple(row) == ("EXPIRED", None, None, None, "consent-form-7")
+    row = env.sql("SELECT status, input, output, context, expected_answer, consent_ref FROM feedback_item "
+                  "WHERE id = :i", i=stored["id"])[0]
+    assert tuple(row) == ("EXPIRED", None, None, None, None, "consent-form-7")
     assert code(env.client, f"/v1/feedback/items/{stored['id']}/decision",
                 {"decision": "REJECT", "reason": "late"}) == (409, "item_already_decided")

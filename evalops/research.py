@@ -3,7 +3,7 @@ artifact. Nothing here changes an experiment, a baseline, a gate or ground truth
 
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from evalops import budget, calibration, diagnosis, pareto, stats
@@ -160,7 +160,8 @@ def diagnosis_result(session: Session, config: dict) -> dict:
     experiment, evidence = _evidence(session, experiment_id)
     app_identity(experiment.manifest)
     records: dict[UUID, list[dict]] = {}
-    for row in session.scalars(select(StageEvidence).where(StageEvidence.experiment_id == experiment_id)
+    for row in session.scalars(select(StageEvidence).where(StageEvidence.experiment_id == experiment_id,
+                                                           StageEvidence.id <= config["stage_cutoff"])
                                .order_by(StageEvidence.id)):
         records.setdefault(row.attempt_id, []).append(
             {"stage": row.stage, "status": row.status, "evidence_pointer": row.evidence_pointer})
@@ -257,12 +258,14 @@ def add_label(session: Session, study_id: UUID, *, work_item_id: UUID, score: in
 
 
 def hidden_judge_runs(session: Session, reviewer: str) -> set[UUID]:
-    """Judge opinions a reviewer must not see yet, because they still have blind labels to give for them."""
-    hidden = set()
-    for study in session.scalars(select(CalibrationStudy)):
-        if len(labelled(session, study.id, reviewer)) < len(study.items):
-            hidden.add(study.judge_run_id)
-    return hidden
+    """Judge opinions a reviewer must not see yet. While blind labels are owed, every judge run over the same
+    experiment is hidden: another run scores the same outputs."""
+    owed = [study.judge_run_id for study in session.scalars(select(CalibrationStudy))
+            if len(labelled(session, study.id, reviewer)) < len(study.items)]
+    if not owed:
+        return set()
+    experiments = select(JudgeRun.experiment_id).where(JudgeRun.id.in_(owed))
+    return set(session.scalars(select(JudgeRun.id).where(JudgeRun.experiment_id.in_(experiments))))
 
 
 def calibration_result(session: Session, config: dict) -> dict:
@@ -271,7 +274,8 @@ def calibration_result(session: Session, config: dict) -> dict:
     items = [i for i in study.items if split == "all" or i["split"] == split]
     judged = {str(a.work_item_id): a for a in session.scalars(select(JudgeAttempt).where(JudgeAttempt.judge_run_id == run.id))}
     labels: dict[str, dict[str, int]] = {}
-    for row in session.scalars(select(CalibrationLabel).where(CalibrationLabel.study_id == study.id)
+    for row in session.scalars(select(CalibrationLabel).where(CalibrationLabel.study_id == study.id,
+                                                              CalibrationLabel.id <= config["label_cutoff"])
                                .order_by(CalibrationLabel.id)):
         labels.setdefault(row.reviewer, {})[str(row.work_item_id)] = row.score
     judge_scores = {i: a.score for i, a in judged.items() if a.status == "SCORED"}
@@ -281,6 +285,7 @@ def calibration_result(session: Session, config: dict) -> dict:
                  if i["work_item_id"] in scores and i["work_item_id"] in judge_scores]
         reviewers[reviewer] = calibration.agreement(pairs, rubric.scale_min, rubric.scale_max, planned=len(items))
         reviewers[reviewer]["measure"] = "judge-reviewer agreement"
+        reviewers[reviewer]["blinding_enforced"] = reviewer != "owner"  # the owner can always read judge results
         reviewers[reviewer]["disagreements"] = sorted(
             i["case_id"] for i in items if i["work_item_id"] in scores and i["work_item_id"] in judge_scores
             and scores[i["work_item_id"]] != judge_scores[i["work_item_id"]])
@@ -334,7 +339,13 @@ BUILDERS = {"stability": stability_result, "paired": paired_result, "pareto": pa
             "judge-consistency": judge_consistency_result}
 
 
+CUTOFFS = {"diagnosis": ("stage_cutoff", StageEvidence.id), "calibration": ("label_cutoff", CalibrationLabel.id)}
+
+
 def create_report(session: Session, kind: str, config: dict, actor: str) -> AnalysisReport:
+    if kind in CUTOFFS:
+        name, column = CUTOFFS[kind]
+        config = config | {name: session.scalar(select(func.max(column))) or 0}
     result = BUILDERS[kind](session, config)
     row = AnalysisReport(id=uuid4(), kind=kind, config=config, result=result, digest=digest(result), created_by=actor)
     session.add(row)

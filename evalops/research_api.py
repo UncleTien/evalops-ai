@@ -4,13 +4,13 @@ A reviewer who still owes blind labels for a judge run cannot read that run's op
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -78,7 +78,7 @@ class StageRecord(Contract):
     stage: Stage
     status: Literal["ok", "empty", "error", "missed_evidence", "dropped_evidence"]
     evidence_pointer: Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9_./#:-]+$")]
-    observed_at: Annotated[datetime, Field(strict=False)]
+    observed_at: Annotated[AwareDatetime, Field(strict=False)]
 
 
 class StageBatch(Contract):

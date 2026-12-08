@@ -214,7 +214,7 @@ function Result({ report }: { report: any }) {
       <>
         <p>Split {r.split} · {r.items} items · judge failures {r.judge_failures} · judge spend {usd(r.judge_budget.spent_micro)}</p>
         <Table caption="Judge and reviewer agreement" head={["Reviewer", "Pairs", ...head, "Disagreements"]} empty="No label yet."
-          rows={Object.entries<any>(r.reviewers).map(([name, a]) => [name, a.n_pairs, ...agreement(a), a.disagreements.join(", ") || "none"])} />
+          rows={Object.entries<any>(r.reviewers).map(([name, a]) => [a.blinding_enforced ? name : `${name} (not blind)`, a.n_pairs, ...agreement(a), a.disagreements.join(", ") || "none"])} />
         {r.between_reviewers && (
           <Table caption="Agreement between reviewers" head={["Reviewers", "Pairs", ...head]}
             rows={[[r.between_reviewers.reviewers.join(" and "), r.between_reviewers.n_pairs, ...agreement(r.between_reviewers)]]} />
@@ -506,7 +506,7 @@ export function Feedback() {
                 const made: any = await post("/feedback/proposals", { ...draft, item_ids: picked, confirm: "create-draft" });
                 setPicked([]); items.reload(); return `Draft created with ${made.cases} case(s). It is not frozen.`;
               })}>
-              <p>{picked.length} approved item(s) will become cases of {draft.dataset_key}.</p>
+              <p>{picked.length} approved item(s) will become cases of {draft.dataset_key}. A dataset is permanent: this copy does not expire with the retention period.</p>
             </Confirm>
           </div>
         </section>
