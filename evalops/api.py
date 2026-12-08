@@ -47,6 +47,7 @@ from evalops.http_target import HttpTargetError, HttpTargetSpec, validate_target
 from evalops.llm_gateway import LlmTargetSpec, validate_llm
 from evalops.release_models import BaselineApproval, GateReport
 from evalops.report_html import render as render_report
+from evalops.research_api import register as register_research
 from evalops.worker import reconcile_hold
 from evalops.workspace_api import register as register_workspace
 from evalops.workspace_models import AuditEvent
@@ -82,8 +83,10 @@ class EvaluationRequest(Contract):
 # POSTs that only read or compute. A reviewer may use them and they are not audit events.
 READ_ONLY_POSTS = re.compile(
     r"^/v1/(comparisons|experiments/estimate|judge-runs/estimate|prompt-versions/[^/]+/preview|"
-    r"gate-reports/[^/]+/replay)$")
-REVIEWER_WRITES = re.compile(r"^/v1/reviews$")
+    r"gate-reports/[^/]+/replay|analyses/[^/]+/replay)$")
+# Reviewers record human judgement only: reviews, blind labels and feedback decisions.
+REVIEWER_WRITES = re.compile(
+    r"^/v1/(reviews|calibration-studies/[^/]+/labels|feedback/items/[^/]+/decision)$")
 
 
 def authorize(request: Request, authorization: Annotated[str | None, Header()] = None) -> None:
@@ -584,6 +587,7 @@ def view_gate_report(report_id: UUID, session: Db) -> HTMLResponse:
 
 
 register_workspace(router, db_session, actor_of)
+register_research(router, db_session, actor_of)
 
 
 def record_access(app: FastAPI, actor: str, role: str, path: str, status: int) -> None:

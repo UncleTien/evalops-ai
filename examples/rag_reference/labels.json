@@ -1,0 +1,9 @@
+{
+  "rag-02": "retrieval",
+  "rag-03": "context",
+  "rag-04": "generation",
+  "rag-05": "parser",
+  "rag-06": "tool",
+  "rag-07": "context",
+  "rag-08": "retrieval"
+}

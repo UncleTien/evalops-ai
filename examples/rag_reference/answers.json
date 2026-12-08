@@ -1,0 +1,62 @@
+{
+  "Where is the Heron reading room?": {
+    "case_id": "rag-01",
+    "topic": "heron",
+    "answer": "floor two",
+    "fault": null
+  },
+  "When does the Otter archive open?": {
+    "case_id": "rag-02",
+    "topic": "otter",
+    "answer": "nine",
+    "fault": "retrieval"
+  },
+  "Who curates the Lynx map cabinet?": {
+    "case_id": "rag-03",
+    "topic": "lynx",
+    "answer": "Ines",
+    "fault": "context"
+  },
+  "What colour is the Finch ledger?": {
+    "case_id": "rag-04",
+    "topic": "finch",
+    "answer": "green",
+    "fault": "generation"
+  },
+  "Which shelf keeps the Badger atlas?": {
+    "case_id": "rag-05",
+    "topic": "badger",
+    "answer": "shelf forty",
+    "fault": "parser"
+  },
+  "How many pages are 3 Marten quires?": {
+    "case_id": "rag-06",
+    "topic": "marten",
+    "answer": "72",
+    "fault": "tool"
+  },
+  "What is the Swift locker code word?": {
+    "case_id": "rag-07",
+    "topic": "swift",
+    "answer": "lantern",
+    "fault": "unlogged-context"
+  },
+  "Which door leads to the Vole annex?": {
+    "case_id": "rag-08",
+    "topic": "vole",
+    "answer": "blue",
+    "fault": "contradictory-log"
+  },
+  "What is the Crane desk number?": {
+    "case_id": "rag-09",
+    "topic": "crane",
+    "answer": "twelve",
+    "fault": null
+  },
+  "Which season is the Stoat fair?": {
+    "case_id": "rag-10",
+    "topic": "stoat",
+    "answer": "autumn",
+    "fault": null
+  }
+}

@@ -4,6 +4,7 @@ from sqlalchemy.pool import NullPool
 
 import evalops.execution  # noqa: F401  (registers T02 models on the shared metadata)
 import evalops.release_models  # noqa: F401  (registers T03 models)
+import evalops.research_models  # noqa: F401  (registers T07-T11 models)
 import evalops.telemetry_models  # noqa: F401  (registers T04 models)
 import evalops.workspace_models  # noqa: F401  (registers T12 models)
 from evalops.database import Base, database_url

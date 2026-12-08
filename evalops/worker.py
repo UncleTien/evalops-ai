@@ -27,7 +27,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from evalops import approvals, budget, judge
+from evalops import approvals, budget, feedback, judge
 from evalops.database import DatasetVersion
 from evalops.datasets import Case
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
@@ -134,9 +134,21 @@ class Worker:
         return claim
 
     def run_forever(self, stop: threading.Event, poll_seconds: float = 0.5) -> None:
+        next_purge = 0.0
         while not stop.is_set():
+            if time.monotonic() >= next_purge:
+                next_purge = time.monotonic() + 60
+                self.purge_feedback()
             if self.run_once() is None and not judge.run_once(self.sessions):
                 stop.wait(poll_seconds)
+
+    def purge_feedback(self) -> None:
+        """Retention does not depend on somebody opening the feedback page."""
+        try:
+            with self.sessions() as session, session.begin():
+                feedback.purge_expired(session)
+        except Exception:  # noqa: BLE001 - retention is retried; it must never stop evaluation work
+            log.exception("feedback purge failed")
 
     def run_claim(self, claim: Claim) -> None:
         self.fault("after_claim", {"claim": claim})

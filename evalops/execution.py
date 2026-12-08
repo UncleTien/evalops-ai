@@ -68,6 +68,7 @@ class Attempt(Base):
     __tablename__ = "attempt"
     __table_args__ = (
         UniqueConstraint("work_item_id", "attempt_no", name="uq_attempt_number"),
+        Index("ix_attempt_experiment", "experiment_id"),
         Index("ix_attempt_state", "state"),
     )
 

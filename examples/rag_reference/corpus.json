@@ -1,0 +1,52 @@
+[
+  {
+    "id": "doc-heron",
+    "topic": "heron",
+    "text": "The Heron reading room is on floor two."
+  },
+  {
+    "id": "doc-otter",
+    "topic": "otter",
+    "text": "The Otter archive opens at nine."
+  },
+  {
+    "id": "doc-lynx",
+    "topic": "lynx",
+    "text": "The Lynx map cabinet is curated by Ines."
+  },
+  {
+    "id": "doc-finch",
+    "topic": "finch",
+    "text": "The Finch ledger is green."
+  },
+  {
+    "id": "doc-badger",
+    "topic": "badger",
+    "text": "The Badger atlas is on shelf forty."
+  },
+  {
+    "id": "doc-marten",
+    "topic": "marten",
+    "text": "One Marten quire has 24 pages."
+  },
+  {
+    "id": "doc-swift",
+    "topic": "swift",
+    "text": "The Swift locker code word is lantern."
+  },
+  {
+    "id": "doc-vole",
+    "topic": "vole",
+    "text": "The Vole annex is behind the blue door."
+  },
+  {
+    "id": "doc-crane",
+    "topic": "crane",
+    "text": "The Crane desk number is twelve."
+  },
+  {
+    "id": "doc-stoat",
+    "topic": "stoat",
+    "text": "The Stoat fair is held in autumn."
+  }
+]

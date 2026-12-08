@@ -1,0 +1,12 @@
+[
+{"id": "rag-01", "task_type": "qa", "input": "Where is the Heron reading room?", "expected": {"answers": ["floor two"]}, "split": "test", "source_family": "heron", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-02", "task_type": "qa", "input": "When does the Otter archive open?", "expected": {"answers": ["nine"]}, "split": "test", "source_family": "otter", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-03", "task_type": "qa", "input": "Who curates the Lynx map cabinet?", "expected": {"answers": ["Ines"]}, "split": "test", "source_family": "lynx", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-04", "task_type": "qa", "input": "What colour is the Finch ledger?", "expected": {"answers": ["green"]}, "split": "test", "source_family": "finch", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-05", "task_type": "qa", "input": "Which shelf keeps the Badger atlas?", "expected": {"answers": ["shelf forty"]}, "split": "test", "source_family": "badger", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-06", "task_type": "qa", "input": "How many pages are 3 Marten quires?", "expected": {"answers": ["72"]}, "split": "test", "source_family": "marten", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-07", "task_type": "qa", "input": "What is the Swift locker code word?", "expected": {"answers": ["lantern"]}, "split": "test", "source_family": "swift", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-08", "task_type": "qa", "input": "Which door leads to the Vole annex?", "expected": {"answers": ["blue"]}, "split": "test", "source_family": "vole", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-09", "task_type": "qa", "input": "What is the Crane desk number?", "expected": {"answers": ["twelve"]}, "split": "test", "source_family": "crane", "metadata": {"provenance": "original synthetic T09 reference corpus"}},
+{"id": "rag-10", "task_type": "qa", "input": "Which season is the Stoat fair?", "expected": {"answers": ["autumn"]}, "split": "test", "source_family": "stoat", "metadata": {"provenance": "original synthetic T09 reference corpus"}}
+]

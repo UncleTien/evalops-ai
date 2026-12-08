@@ -1,0 +1,103 @@
+"""T07-T11 persistence. Guards live in migration 0011."""
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from evalops.database import Base
+
+TS = DateTime(timezone=True)
+
+
+def _fk(target: str) -> ForeignKey:
+    return ForeignKey(target, ondelete="RESTRICT")
+
+
+class AnalysisReport(Base):
+    __tablename__ = "analysis_report"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    kind: Mapped[str] = mapped_column(String(24))
+    config: Mapped[dict] = mapped_column(JSONB)
+    result: Mapped[dict] = mapped_column(JSONB)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class StageEvidence(Base):
+    __tablename__ = "stage_evidence"
+    __table_args__ = (UniqueConstraint("attempt_id", "stage", "status", "evidence_pointer", name="uq_stage_evidence"),
+                      Index("ix_stage_evidence_experiment", "experiment_id"))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[UUID] = mapped_column(_fk("experiment.id"))
+    attempt_id: Mapped[UUID] = mapped_column(_fk("attempt.id"))
+    app_identity: Mapped[str] = mapped_column(String(170))
+    trace_id: Mapped[str] = mapped_column(String(64))
+    stage: Mapped[str] = mapped_column(String(12))
+    status: Mapped[str] = mapped_column(String(20))
+    evidence_pointer: Mapped[str] = mapped_column(String(160))
+    observed_at: Mapped[datetime] = mapped_column(TS)
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class CalibrationStudy(Base):
+    __tablename__ = "calibration_study"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(120))
+    judge_run_id: Mapped[UUID] = mapped_column(_fk("judge_run.id"))
+    seed: Mapped[int] = mapped_column(Integer)
+    held_out_percent: Mapped[int] = mapped_column(Integer)
+    items: Mapped[list] = mapped_column(JSONB)
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class CalibrationLabel(Base):
+    __tablename__ = "calibration_label"
+    __table_args__ = (UniqueConstraint("study_id", "work_item_id", "reviewer", name="uq_calibration_label"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    study_id: Mapped[UUID] = mapped_column(_fk("calibration_study.id"))
+    work_item_id: Mapped[UUID] = mapped_column(_fk("work_item.id"))
+    reviewer: Mapped[str] = mapped_column(String(120))
+    score: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class FeedbackPolicy(Base):
+    __tablename__ = "feedback_policy"
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_feedback_policy"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(80))
+    version: Mapped[int] = mapped_column(Integer)
+    purpose: Mapped[str] = mapped_column(String(300))
+    sample_percent: Mapped[int] = mapped_column(Integer)
+    retention_days: Mapped[int] = mapped_column(Integer)
+    daily_limit: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class FeedbackItem(Base):
+    __tablename__ = "feedback_item"
+    __table_args__ = (UniqueConstraint("policy_id", "source_digest", name="uq_feedback_source"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    policy_id: Mapped[UUID] = mapped_column(_fk("feedback_policy.id"))
+    source_digest: Mapped[str] = mapped_column(String(64))
+    consent_ref: Mapped[str] = mapped_column(String(160))
+    input: Mapped[str | None] = mapped_column(Text)
+    output: Mapped[str | None] = mapped_column(Text)
+    context: Mapped[str | None] = mapped_column(Text)
+    redactions: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12))
+    expected_answer: Mapped[str | None] = mapped_column(Text)
+    decided_by: Mapped[str | None] = mapped_column(String(120))
+    decided_at: Mapped[datetime | None] = mapped_column(TS)
+    decision_reason: Mapped[str | None] = mapped_column(String(300))
+    proposed_version_id: Mapped[UUID | None] = mapped_column(_fk("dataset_version.id"))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(TS)

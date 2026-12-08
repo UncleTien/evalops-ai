@@ -90,7 +90,7 @@ def subject_digest(experiment: Experiment, rubric: RubricVersion, profile: dict)
 
 
 def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profile: dict, cap_micro: int,
-               approval_id: UUID | None, actor: str) -> JudgeRun:
+               approval_id: UUID | None, actor: str, perturbation: str = "none") -> JudgeRun:
     from evalops.experiments import DomainError
     experiment = session.get(Experiment, experiment_id)
     if experiment is None:
@@ -123,8 +123,9 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
         approvals.check(session, approval_id, scope="judge", subject_digest=subject_digest(experiment, rubric, stored),
                         estimate_digest=digest(estimated), cap_micro=cap_micro, requests=estimated["judgeable"])
     run = JudgeRun(id=uuid4(), experiment_id=experiment_id, rubric_id=rubric_id, profile=stored, cap_micro=cap_micro,
-                   checksum=digest({"rubric": rubric.checksum, "profile": stored, "system": SYSTEM_PROMPT}),
-                   approval_id=approval_id, state="QUEUED", created_by=actor)
+                   checksum=digest({"rubric": rubric.checksum, "profile": stored, "system": SYSTEM_PROMPT,
+                                    **({} if perturbation == "none" else {"perturbation": perturbation})}),
+                   approval_id=approval_id, state="QUEUED", created_by=actor, perturbation=perturbation)
     session.add(run)
     session.flush()
     return run
@@ -214,7 +215,13 @@ def interpret(response: TargetResponse, rubric: RubricVersion) -> tuple[str, Jud
     return "SCORED", verdict
 
 
-def _document(rubric: RubricVersion, case: Case, output: str) -> str:
+VERBOSE_PADDING = ("To restate the same answer in more words, without adding or removing any claim, the response is as "
+                   "follows. {output} That is the whole response; nothing further is asserted.")
+
+
+def _document(rubric: RubricVersion, case: Case, output: str, perturbation: str = "none") -> str:
+    if perturbation == "verbose":  # meaning-preserving length change, for the judge's verbosity sensitivity
+        output = VERBOSE_PADDING.format(output=output)
     expected = case.expected.model_dump(mode="json") if hasattr(case.expected, "model_dump") else case.expected
     return json.dumps({"rubric": {"criteria": rubric.criteria, "scale": [rubric.scale_min, rubric.scale_max]},
                        "input": case.input, "reference": expected, "output": output}, ensure_ascii=False)
@@ -238,7 +245,7 @@ def _judge_one(sessions: sessionmaker, run_id: UUID, fence: int, item_id: UUID, 
             attempt.status, attempt.settled_at = "UNAVAILABLE", func.now()
             session.add(attempt)
             return "done"
-        document = _document(rubric, case, output)
+        document = _document(rubric, case, output, run.perturbation)
         stale = (approvals.problem(session, run.approval_id) if run.approval_id is not None
                  else "budget_approval_required" if provenance_of(spec) == "llm-real-inference" else None)
         open_budget = run.cap_micro - run.reserved_micro - run.spent_micro - run.held_micro - run.overrun_micro
@@ -345,6 +352,7 @@ def view(session: Session, run: JudgeRun) -> dict:
         "id": run.id, "experiment_id": run.experiment_id, "state": run.state, "terminal_reason": run.terminal_reason,
         "advisory": True, "affects_release": False, "evidence_class": provenance_of(spec), "adapter": spec.adapter,
         "model": getattr(spec, "model", None), "checksum": run.checksum, "approval_id": run.approval_id,
+        "perturbation": run.perturbation,
         "rubric": {"id": rubric.id, "key": rubric.rubric_key, "version": rubric.version, "scale": [rubric.scale_min,
                    rubric.scale_max], "pass_score": rubric.pass_score},
         "budget": {"cap_micro": run.cap_micro, "reserved_micro": run.reserved_micro, "spent_micro": run.spent_micro,

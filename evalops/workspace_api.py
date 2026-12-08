@@ -23,6 +23,7 @@ from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
 from evalops.http_target import HttpTargetSpec
 from evalops.llm_gateway import LlmTargetSpec
 from evalops.release_models import BaselineApproval, GatePolicyRow, GateReport
+from evalops.research import hidden_judge_runs
 from evalops.workspace_models import (
     AuditEvent,
     BudgetApproval,
@@ -116,6 +117,7 @@ class JudgeRunRequest(Contract):
     profile: dict
     cap_micro_usd: int = Field(gt=0, le=10_000_000_000)
     approval_id: UUID | None = Field(default=None, strict=False)
+    perturbation: Literal["none", "verbose"] = "none"
 
 
 def validate_profile(mode: str, profile: dict) -> dict:
@@ -545,15 +547,18 @@ def register(router, db_dependency, actor_of) -> None:
         with session.begin():
             run = judge.create_run(session, experiment_id=body.experiment_id, rubric_id=body.rubric_id,
                                    profile=body.profile, cap_micro=body.cap_micro_usd, approval_id=body.approval_id,
-                                   actor=actor_of(request)[0])
+                                   actor=actor_of(request)[0], perturbation=body.perturbation)
             session.refresh(run)
             return judge.view(session, run)
 
     @router.get("/experiments/{experiment_id}/judge-runs")
-    def judge_runs(experiment_id: UUID, session: Db) -> dict:
+    def judge_runs(experiment_id: UUID, request: Request, session: Db) -> dict:
         rows = session.scalars(select(JudgeRun).where(JudgeRun.experiment_id == experiment_id)
                                .order_by(JudgeRun.created_at.desc()).limit(20)).all()
-        return {"runs": [judge.view(session, r) for r in rows]}
+        actor, role = actor_of(request)
+        hidden = hidden_judge_runs(session, actor) if role != "owner" else set()  # blind labelling comes first
+        return {"runs": [judge.view(session, r) for r in rows if r.id not in hidden],
+                "hidden_until_labelled": sum(r.id in hidden for r in rows)}
 
     @router.post("/judge-runs/{run_id}/cancel")
     def cancel_judge(run_id: UUID, session: Db) -> dict:

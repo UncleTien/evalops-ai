@@ -137,6 +137,7 @@ class JudgeRun(Base):
     fence: Mapped[int] = mapped_column(Integer, default=0)
     lease_expires_at: Mapped[datetime | None] = mapped_column(TS)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    perturbation: Mapped[str] = mapped_column(String(12), default="none")
     cap_micro: Mapped[int] = mapped_column(BigInteger)
     reserved_micro: Mapped[int] = mapped_column(BigInteger, default=0)
     spent_micro: Mapped[int] = mapped_column(BigInteger, default=0)
