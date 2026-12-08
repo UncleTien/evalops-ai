@@ -41,7 +41,7 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 
 ## Database from an empty state
 
-A separate Compose project with its own container, volume and port was started from nothing (no tables), migrated to head, and used for the full test suite, the demo, both sign-ins and the browser tests on a fresh clone. The development volume was not touched, and the temporary volume was removed afterwards. That run used build `05fe2c4` (head `0011_t07_t11`, 650 tests); a repeat on the final build is recorded in the worklog.
+A separate Compose project with its own container, volume and port was started from nothing (no tables), migrated to head, and used for the full test suite, the demo, both sign-ins and the browser tests on a fresh clone. The development volume was not touched, and the temporary volume was removed afterwards. Done first on `05fe2c4` and repeated on `caa7f1b` (documentation on top of `b29552b`): head `0012_t10_receipt`, `alembic check` clean, web build, 652 tests, Ruff, documentation check, demo and 23 browser tests all succeeded from zero tables.
 
 A backup and restore drill on the temporary database (`pg_dump -Fc`, `pg_restore`) kept the revision, 12 experiments, 101 attempts, 203 ledger events and 61 triggers.
 
