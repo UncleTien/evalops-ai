@@ -1,14 +1,17 @@
 # ruff: noqa: F401, F811
-"""Migrations 0006 and 0007 on a database that holds real-provider rows. Runs on its own throw-away test database."""
+"""Migrations 0006, 0007 and 0008 on a database that holds real-provider rows. Runs on its own throw-away test database."""
 
 import pytest
 from alembic import command
 from sqlalchemy import text
 
 from tests.t02_helpers import check_ledger
-from tests.test_t06_llm_workflow import provider, run, stock_dataset
+from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 
 pytestmark = pytest.mark.postgres
+
+
+HEAD = "0008_t06_checkpoint"
 
 
 def revision(env):
@@ -24,12 +27,12 @@ def test_0007_rolls_back_and_forward_over_historical_provider_rows(env, stock_da
     experiment, _ = run(env, stock_dataset, provider, path="ok")
     mock = env.create(env.body({"default": [{"kind": "correct"}]}, metrics=["exact-match"]))
     env.run(mock["id"])
-    assert revision(env) == "0007_t06_overrun"
-    command.downgrade(env.config, "0006_t06")  # no overrun exists, so the rollback is allowed
+    assert revision(env) == HEAD
+    command.downgrade(env.config, "0006_t06")  # no overrun or checkpoint exists, so the rollback is allowed
     assert revision(env) == "0006_t06" and "overrun_micro" not in columns(env, "budget_account")
     assert "d_overrun" not in columns(env, "budget_event")
     command.upgrade(env.config, "head")
-    assert revision(env) == "0007_t06_overrun"
+    assert revision(env) == HEAD
     for old in (experiment["id"], mock["id"]):  # historical experiments are unchanged and read as zero overrun
         assert env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :e", e=old)[0][0] == 0
         check_ledger(env, old)
@@ -44,7 +47,7 @@ def test_0006_downgrade_is_refused_while_real_provider_rows_exist(env, stock_dat
         command.downgrade(env.config, "0005_t041")
     assert env.sql("SELECT count(*) FROM attempt WHERE cost_provenance = 'REPORTED'")[0][0] == before
     command.upgrade(env.config, "head")
-    assert revision(env) == "0007_t06_overrun"
+    assert revision(env) == HEAD
 
 
 def test_0007_downgrade_is_refused_once_an_overrun_is_recorded(env, stock_dataset, provider):
@@ -53,6 +56,25 @@ def test_0007_downgrade_is_refused_once_an_overrun_is_recorded(env, stock_datase
     assert recorded == 40
     with pytest.raises(RuntimeError, match="0007_t06_overrun downgrade refused"):
         command.downgrade(env.config, "0006_t06")
-    assert revision(env) == "0007_t06_overrun"
+    assert revision(env) == HEAD
     assert env.sql("SELECT overrun_micro FROM budget_account WHERE experiment_id = :e", e=experiment["id"])[0][0] == 40
     check_ledger(env, experiment["id"])
+
+
+def test_0008_rolls_back_empty_and_is_refused_once_a_checkpoint_exists(env, stock_dataset, provider):
+    command.downgrade(env.config, "0007_t06_overrun")  # nothing staged yet in this database
+    assert revision(env) == "0007_t06_overrun"
+    assert "dispatch_checkpoint" not in {row[0] for row in env.sql("SELECT tablename FROM pg_tables")}
+    assert env.sql("SELECT count(*) FROM pg_trigger WHERE tgname = 'attempt_dispatch_checkpoint'")[0][0] == 0
+    command.upgrade(env.config, "head")
+    assert revision(env) == HEAD
+    staged = env.create(body(env, stock_dataset, provider, dispatch_limit=1))
+    with pytest.raises(RuntimeError, match="0008_t06_checkpoint downgrade refused"):
+        command.downgrade(env.config, "0007_t06_overrun")
+    assert revision(env) == HEAD
+    assert env.sql("SELECT dispatch_limit, allowance FROM dispatch_checkpoint WHERE experiment_id = :e", e=staged["id"]) == [(1, 1)]
+    env.run(staged["id"])
+    assert env.job(staged["id"])["state"] == "PAUSED"
+    with pytest.raises(RuntimeError, match="0008_t06_checkpoint downgrade refused"):
+        command.downgrade(env.config, "0007_t06_overrun")  # a paused job is also evidence
+    assert env.job(staged["id"])["state"] == "PAUSED"

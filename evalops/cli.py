@@ -108,7 +108,7 @@ def cmd_experiment_run(args, sessions) -> int:
     _emit({"experiment_id": experiment_id, "state": report["job"]["state"], "completion": report["job"]["completion"],
            "manifest_checksum": report["manifest_checksum"], "budget": {
                k: report["budget"][k] for k in ("simulated_spent_micro", "held_unknown_micro", "actual_billed_micro")}}, args.output)
-    return 0
+    return 40 if report["job"]["state"] == "PAUSED" else 0  # 40: stopped at a checkpoint, not finished
 
 
 def cmd_telemetry_show(args, sessions) -> int:

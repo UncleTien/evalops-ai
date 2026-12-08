@@ -272,3 +272,23 @@ def test_api_report_shows_liability_cap_overrun_and_breach_state(env, stock_data
     assert sum(event["d_overrun_micro"] for event in events) == 999_840  # audit rows add up to the total
     assert view["overrun_usd"] == "0.99984" and view["liability_usd"] == "1"
     assert "pilot" not in json.dumps(view)
+
+
+def test_a_legacy_interim_hold_still_reconciles_into_a_recorded_overrun(env, stock_dataset, provider):
+    """Before 0007 an overrun was only a flag in response_meta on a held attempt. No such row exists in any
+    inspected database, so this rebuilds one in a throw-away test database (triggers off only for the rewrite)."""
+    experiment, report = run(env, stock_dataset, provider, path="no-usage")
+    first = attempts(report)[0]["attempt_id"]
+    legacy = '{"requested_model": "fixture/model-a", "cost": {"exceeds_reservation": true, "overrun_micro": 0, "reported_micro": 1000000}}'
+    env.sql("ALTER TABLE attempt DISABLE TRIGGER attempt_guard_rows")
+    try:
+        env.sql("UPDATE attempt SET response_meta = CAST(:m AS jsonb) WHERE id = :a", m=legacy, a=first)
+    finally:
+        env.sql("ALTER TABLE attempt ENABLE TRIGGER attempt_guard_rows")
+    assert overrun_of(env, experiment["id"]) == 0 and env.report(experiment["id"])["budget"]["budget_breach"] is False
+    done = env.client.post(f"/v1/experiments/{experiment['id']}/attempts/{first}/reconcile",
+                           json={"actual_micro_usd": 1_000_000, "reason": "log shows 1 USD"})
+    assert done.status_code == 200, done.text
+    assert overrun_of(env, experiment["id"]) == 1_000_000 - RESERVATION
+    assert env.report(experiment["id"])["budget"]["budget_breach"] is True
+    check_ledger(env, experiment["id"])

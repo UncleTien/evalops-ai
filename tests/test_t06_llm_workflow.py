@@ -37,16 +37,18 @@ FIXTURE_CREDENTIAL = "fixture-llm-credential-0001"
 MODELS = "fixture/model-a,fixture/model-b"
 METRICS = ["exact-match", "schema-validity", "field-accuracy"]
 PATHS = ("ok", "ok2", "no-cost", "no-usage", "truncated", "auth", "rate", "bad-gateway", "body-error", "malformed",
-         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow")
+         "over-cost", "leak", "delayed", "redirect", "eq-res", "over-last", "ok2-over-last", "over-slow", "wrong-model", "wrong-first", "no-provider")
 # Prices: 0.5 and 1.5 USD per million tokens. Reservation = ceil(200*0.5) + ceil(40*1.5) = 100 + 60 = 160 micro-USD.
 # Usage (10, 3) computes to ceil(5.0) + ceil(4.5) = 10. A reported cost of 0.000012 USD is 12 micro-USD.
 RESERVATION = 160
 
 
-def completion(content, *, usage=(10, 3), cost=None, finish="stop", model="fixture/model-a-2026-01"):
-    document = {"id": "gen-fixture-1", "model": model, "provider": "FixtureHost",
+def completion(content, *, usage=(10, 3), cost=None, finish="stop", model="fixture/model-a-2026-01", host="FixtureHost"):
+    document = {"id": "gen-fixture-1", "model": model, "provider": host,
                 "choices": [{"finish_reason": finish, "native_finish_reason": "stop",
                              "message": {"role": "assistant", "content": content}}]}
+    if host is None:
+        del document["provider"]
     if usage is not None:
         document["usage"] = {"prompt_tokens": usage[0], "completion_tokens": usage[1], "total_tokens": sum(usage)}
         if cost is not None:
@@ -83,6 +85,10 @@ class ProviderFixture:
                     "ok2-over-last": lambda: completion(answer, model="fixture/model-b",
                                                         cost=0.0002 if user == "Q: Largest ocean?" else 0.000012),
                     "over-slow": lambda: completion(answer, cost=1.0),
+                    "no-provider": lambda: completion(answer, cost=0.000012, host=None),
+                    "wrong-model": lambda: completion(answer, cost=0.000012, model="other/model-z"),
+                    "wrong-first": lambda: completion('{"item": "lamp", "qty": 5}' if user == "Q: Item: lamp, qty 3." else answer,
+                                                      cost=0.000012),
                     "leak": lambda: completion(f"the key is {FIXTURE_CREDENTIAL}"),
                     "malformed": lambda: {"id": "gen-x", "choices": []},
                     "body-error": lambda: {"error": {"code": 502, "message": "upstream private diagnostic"}},
@@ -204,6 +210,11 @@ def test_successful_run_uses_reported_cost_and_exact_request_contract(env, stock
         assert attempt["response_meta"]["requested_model"] == "fixture/model-a"
         assert attempt["response_meta"]["returned_model"] == "fixture/model-a-2026-01"
         assert attempt["response_meta"]["finish_reason"] == "stop"
+        assert (attempt["response_meta"]["serving_provider"], attempt["response_meta"]["provider_identity"]) == (
+            "FixtureHost", "reported")
+        assert attempt["response_meta"]["requested_routing"] == {
+            "allow_fallbacks": False, "require_parameters": True, "data_collection": "deny",
+            "max_price": {"prompt": 0.5, "completion": 1.5}}
         assert attempt["response_meta"]["cost"] == {"computed_micro": 10, "reported_micro": 12, "difference_micro": 2}
         assert attempt["usage"] == {"input_tokens": 10, "output_tokens": 3, "provenance": "reported"}
     assert (report["budget"]["spent_reported_micro"], report["budget"]["spent_micro"]) == (48, 48)
@@ -443,3 +454,15 @@ def test_telemetry_is_local_metadata_only(env, stock_dataset, provider):
     assert all(a["evalops.target.model"] == "fixture/model-a" and a["evalops.target.mode"] == "llm" for a in attempts_seen)
     plan = preflight(env.sessions, UUID(experiment["id"]), ExportConfig(provider.url(""), "fixture-public", "fixture-private"))
     assert plan["violations"] == ["llm_target_telemetry_local_only"]
+
+
+def test_serving_provider_is_recorded_only_when_the_response_states_it(env, stock_dataset, provider):
+    _, stated = run(env, stock_dataset, provider, path="ok")
+    assert stated["llm_summary"]["serving_providers"] == ["FixtureHost"]
+    assert stated["llm_summary"]["provider_identity_unavailable"] == 0
+    _, silent = run(env, stock_dataset, provider, path="no-provider")
+    for attempt in attempts(silent):
+        meta = attempt["response_meta"]
+        assert (meta["serving_provider"], meta["provider_identity"]) == (None, "unavailable")
+        assert meta["requested_model"] == "fixture/model-a" and meta["returned_model"] == "fixture/model-a-2026-01"
+    assert silent["llm_summary"]["serving_providers"] == [] and silent["llm_summary"]["provider_identity_unavailable"] == 4

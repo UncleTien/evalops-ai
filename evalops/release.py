@@ -36,7 +36,7 @@ def build_evidence(session: Session, experiment_id: UUID) -> dict:
     job = session.get(Job, experiment_id)
     if experiment is None:
         raise DomainError(404, "experiment_not_found")
-    if job.state in ("QUEUED", "RUNNING", "CANCEL_REQUESTED"):
+    if job.state in ("QUEUED", "RUNNING", "CANCEL_REQUESTED", "PAUSED"):
         raise DomainError(409, "experiment_not_finished")
     manifest = experiment.manifest
     version = session.get(DatasetVersion, experiment.dataset_version_id)

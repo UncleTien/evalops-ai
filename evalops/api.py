@@ -238,12 +238,21 @@ class CancelRequest(Contract):
     pass
 
 
+class ResumeRequest(Contract):
+    actor: str = Field(min_length=1, max_length=120, pattern=r"^\S.*\S$|^\S$")
+    reason: str = Field(min_length=3, max_length=200)
+    additional_dispatches: int = Field(ge=1, le=1500)
+    expected_dispatched: int = Field(ge=0, le=1500)
+    confirm: str
+
+
 def _experiment_summary(session: Session, experiment: Experiment) -> dict:
     return {
         "id": experiment.id, "manifest_checksum": experiment.manifest_checksum, "manifest": experiment.manifest,
         "evidence_class": experiment.manifest["evidence_class"], "created_at": experiment.created_at.astimezone(UTC),
         "job": xp.job_view(session.get(Job, experiment.id)), "progress": xp.progress(session, experiment.id),
         "budget": {k: v for k, v in ledger.ledger_view(session, experiment.id).items() if k != "events"},
+        **({"checkpoint": view} if (view := xp.checkpoint_view(session, experiment)) is not None else {}),
     }
 
 
@@ -364,6 +373,32 @@ def cancel_experiment(experiment_id: UUID, body: CancelRequest, session: Db) -> 
         _experiment(session, experiment_id)
         job = xp.cancel_experiment(session, experiment_id)
         return {"experiment_id": experiment_id, "job": xp.job_view(job)}
+
+
+@router.get("/experiments/{experiment_id}/checkpoint")
+def get_checkpoint(experiment_id: UUID, session: Db) -> dict:
+    experiment = _experiment(session, experiment_id)
+    view = xp.checkpoint_view(session, experiment)
+    if view is None:
+        raise ApiError(404, "no_checkpoint")
+    return view
+
+
+@router.post("/experiments/{experiment_id}/checkpoint/resume")
+def resume_checkpoint(experiment_id: UUID, body: ResumeRequest, idempotency_key: IdempotencyKey, response: Response,
+                      session: Db) -> dict:
+    """Explicit, audited authorization to dispatch more cases of a paused experiment."""
+    if body.confirm != xp.RESUME_CONFIRMATION:
+        raise ApiError(422, "confirmation_required")
+    with session.begin():
+        experiment = _experiment(session, experiment_id)
+        record, created = xp.resume_checkpoint(
+            session, experiment_id, actor=body.actor, reason=body.reason, additional=body.additional_dispatches,
+            expected_dispatched=body.expected_dispatched, key=idempotency_key)
+        response.status_code = 202 if created else 200
+        session.flush()
+        return {"resume_no": record.resume_no, "created": created, "job": xp.job_view(session.get(Job, experiment_id)),
+                "checkpoint": xp.checkpoint_view(session, experiment)}
 
 
 @router.post("/experiments/{experiment_id}/attempts/{attempt_id}/reconcile")

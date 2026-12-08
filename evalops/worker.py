@@ -32,7 +32,7 @@ from evalops.database import DatasetVersion
 from evalops.datasets import Case
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.evaluation import Evidence, Result, evaluate
-from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, WorkItem
+from evalops.execution import Attempt, DispatchCheckpoint, Experiment, Job, MockProviderReceipt, WorkItem
 from evalops.experiments import DomainError, load_cases, render_prompt
 from evalops.http_target import HttpTarget, HttpTargetSpec
 from evalops.instrument import Trace, oid, trace_context
@@ -181,13 +181,13 @@ class Worker:
                 .order_by(WorkItem.repeat_index, WorkItem.case_id)))
         if slots == 1:
             for item_id in ids:
-                if self.process_item(claim, manifest, cases, item_id) == "stop":
+                if self.process_item(claim, manifest, cases, item_id) in ("stop", "pause"):
                     break
             return
         stop = threading.Event()
 
         def task(item_id: UUID) -> None:
-            if not stop.is_set() and self.process_item(claim, manifest, cases, item_id) == "stop":
+            if not stop.is_set() and self.process_item(claim, manifest, cases, item_id) in ("stop", "pause"):
                 stop.set()
         with ThreadPoolExecutor(max_workers=slots) as pool:
             for future in [pool.submit(task, item_id) for item_id in ids]:
@@ -288,6 +288,13 @@ class Worker:
                 item.state, item.updated_at = "SETTLED", func.now()  # defensive: never loop on a poisoned item
                 item.evaluation = self._evaluation(cases[item.case_id], manifest, Evidence(status="TARGET_ERROR"))
                 return "done"
+            checkpoint = session.execute(select(DispatchCheckpoint).where(
+                DispatchCheckpoint.experiment_id == claim.experiment_id).with_for_update()
+                .execution_options(populate_existing=True)).scalar_one_or_none()
+            if checkpoint is not None and session.scalar(select(func.count()).where(
+                    Attempt.experiment_id == claim.experiment_id,
+                    Attempt.state != "ABANDONED_UNSENT")) >= checkpoint.allowance:
+                return "pause"  # the database trigger enforces the same bound if this check were ever bypassed
             number = (session.scalar(select(func.max(Attempt.attempt_no)).where(Attempt.work_item_id == item_id)) or 0) + 1
             case = cases[item.case_id]
             account = budget.snapshot(session, claim.experiment_id, lock=True)
@@ -546,6 +553,14 @@ class Worker:
             if counts.get("IN_FLIGHT"):
                 raise StaleWorker  # work is still outstanding: not ours to finalize
             cancelling = job.state == "CANCEL_REQUESTED"
+            if counts.get("PENDING") and not cancelling and self._checkpoint_reached(session, claim.experiment_id):
+                # Staged execution: persist the pause and release the lease. Pending cases are not failures.
+                used = session.scalar(select(func.count()).where(
+                    Attempt.experiment_id == claim.experiment_id, Attempt.state != "ABANDONED_UNSENT")) or 0
+                job.state, job.lease_owner, job.lease_expires_at, job.heartbeat_at = "PAUSED", None, None, None
+                session.flush()
+                self.trace.pause(session, claim.experiment_id, claim.fence, dispatched=used)
+                return
             if counts.get("PENDING"):
                 if not cancelling:
                     return  # concurrency stop or retry leftover: another pass will pick it up
@@ -571,6 +586,15 @@ class Worker:
             self.trace.finish(session, claim.experiment_id, claim.fence, job_state=job.state, completion=job.completion,
                               level="ERROR" if bad else "WARNING" if job.state == "CANCELLED" or job.completion == "PARTIAL" else "DEFAULT",
                               status=job.terminal_reason or "done")
+
+    @staticmethod
+    def _checkpoint_reached(session: Session, experiment_id: UUID) -> bool:
+        checkpoint = session.get(DispatchCheckpoint, experiment_id)
+        if checkpoint is None:
+            return False
+        used = session.scalar(select(func.count()).where(
+            Attempt.experiment_id == experiment_id, Attempt.state != "ABANDONED_UNSENT")) or 0
+        return used >= checkpoint.allowance
 
     def _fail(self, claim: Claim, reason: str) -> None:
         with self.sessions() as session, session.begin():

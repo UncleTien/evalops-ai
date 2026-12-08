@@ -1,6 +1,6 @@
 # T06 live inference pilot plan
 
-**Status: PREPARED, NOT EXECUTED.** No inference request has been made. Authorized inference budget today: USD 0. The owner selected the provider and models, but live execution still needs the owner's confirmation of the final dataset, the pricing snapshot, account readiness and the go decision. Nothing here is an authorization.
+**Status: PREPARED, NOT EXECUTED.** No inference request has been made. Authorized inference budget today: USD 0. The provider and models are chosen. Live execution still needs the owner's written confirmation of the final dataset, the pricing snapshot, account readiness and the go decision for each stage. Nothing here is an authorization.
 
 ## Approved technical decisions (owner, T06.2)
 
@@ -9,6 +9,12 @@ Provider OpenRouter. Models `mistralai/mistral-nemo` and `openai/gpt-4o-mini`. N
 ## Purpose
 
 Verify the real provider integration end to end: request contract, routing, returned model, usage, cost unit, error handling, the overrun-aware ledger, evidence and replay. It does **not** rank models. Six cases support no quality conclusion.
+
+## Pricing refresh before stage 1 (2026-12-08T02:32Z)
+
+One more unauthenticated `GET /api/v1/models`, no inference, no other request. Both slugs are still listed with no `expiration_date`. The prices, `max_tokens`, `temperature`, `seed` and `response_format` support are identical to the 2026-12-07 values below (the catalog grew from 464 to 469 models). Endpoint-level metadata was not fetched again. Rebuilt locally with the real code (no network): the estimate gives a reservation of 12 micro-USD per request for `mistral-nemo` (72 for six, USD 0.000072) and 87 per request for `gpt-4o-mini` (522 for six, USD 0.000522) at a cap of 5,000 micro-USD, both fully funded, and each request body carries `max_tokens` 64, `stream` false and exactly the routing block `allow_fallbacks: false`, `require_parameters: true`, `data_collection: deny` and `max_price` equal to the snapshot (0.029 and 0.03, or 0.15 and 0.6). No model fallback list is sent.
+
+**Verification status, kept separate.** *Documented:* routing fields, `max_price` units, the cost field, billing of failures. *Fixture-verified:* our request body, parsing, settlement, ledger, checkpoint and resume against a loopback server written from the documented shapes. *Live-verified:* nothing. The price snapshot and the endpoint list are public metadata, not proof that a request will be routed or billed as expected.
 
 ## Metadata verification (public GET only, 2026-12-07T10:17Z)
 
@@ -47,7 +53,7 @@ If either model were unavailable I would report it and propose a replacement. No
 | Routing | `allow_fallbacks: false`, `require_parameters: true`, `data_collection: deny`, `max_price` equal to the snapshot price. |
 | Not requested | No `GET /api/v1/generation`, no streaming, tools, plugins or fallbacks. |
 
-## Cost plan (prices of 2026-12-07)
+## Cost plan (prices of 2026-12-07, re-confirmed 2026-12-08)
 
 Worst case per request is `ceil(320 × p_in) + ceil(64 × p_out)` micro-USD, exactly the reservation the ledger holds. Expected cost assumes the six prompts count about 47, 45, 46, 44, 71 and 58 input tokens (characters divided by 4, plus framing), and 5 output tokens for QA and 22 for extraction, with each request rounded up to a micro-USD.
 
@@ -63,13 +69,43 @@ Per-experiment cap proposed: USD 0.005 each, so the two together stay within USD
 
 Factors that can make the cost differ: native tokenization and chat-template tokens, endpoint choice within `max_price`, a possible charge for prompt processing on a failed request, provider rounding of the reported cost, the unconfirmed credit-to-USD relation, and a price change before the run (the snapshot must be re-read on the day).
 
-## Staged execution
+## Staged execution (persistent checkpoint, implemented and keyless-tested)
 
-Stage 1 per model: send only the first request and inspect it before continuing. Check the returned `model`, finish reason, token counts against the local estimate, reported cost against the computed cost and the reservation, the response and error shapes, and that no secret or prompt appears in the report or traces. Stage 2: the remaining five cases of that model. Then the second model the same way. The total stays at 12 requests.
+Each experiment is created with `execution.dispatch_limit: 1` and `concurrency: 1`. The first request is the only one the database allows. The job then **pauses** and stays paused through a worker restart, lease expiry or recovery. Nothing continues until an explicit, audited resume. See the [checkpoint design](../designs/dispatch-checkpoint.md).
 
-The current worker has no built-in checkpoint. Until one exists, the supported control is manual: run one model at a time and cancel the experiment through `POST /v1/experiments/{id}/cancel` after the first attempt appears. A cancel does not stop a request that was already admitted. A built-in "stop after N dispatches" worker option would make this reliable. It is **not implemented** and needs the owner's decision.
+**Stage 1 (up to 2 requests).** Create the two experiments (one per model), run each. Each sends exactly its first case (`p-qa-1`) and pauses. Review for each model: response contract and finish reason, the returned model against the requested one, the serving provider (if the response states it), usage against the local estimate, reported cost against computed cost and the reservation, the evaluator result, the ledger and the privacy evidence (no prompt, output or key in the report or traces). `GET /v1/experiments/{id}/checkpoint` lists blockers. A wrong answer is an evaluation result and does not block.
 
-Dispatch stops for any of these: a recorded overrun, a routing mismatch (returned model differs from the requested one in a way the owner did not expect), a privacy concern, an unexpected error class, a cost above the estimate by more than the owner accepts, or an incompatible response.
+**Stage 2 (up to 10 more requests).** Only after your written approval, `POST /v1/experiments/{id}/checkpoint/resume` with `additional_dispatches: 5` and `expected_dispatched: 1` for each model, then run the worker. Each experiment then sends its five remaining cases and completes. The dataset, prompt, models, limits and manifests do not change between stages, and no duplicate experiment is created to get around the checkpoint.
+
+**Totals.** At most 12 requests, no retry, concurrency 1, `max_tokens` 64, local input estimate limit 320, timeout 20 seconds.
+
+Resume request (template, the key must be new and unique per resume):
+
+```
+POST /v1/experiments/<id>/checkpoint/resume    Idempotency-Key: <unique, 8+ chars>
+{"actor": "<you>", "reason": "<why stage 1 is acceptable>", "additional_dispatches": 5,
+ "expected_dispatched": 1, "confirm": "resume-checkpoint"}
+```
+
+Experiment request (template, one per model, `<dataset>` is the frozen dataset version id, prices as verified below):
+
+```
+{"name": "t06 pilot <model>", "dataset_version_id": "<dataset>",
+ "metrics": ["normalized-exact-match", "schema-validity", "field-accuracy"],
+ "prompt": <contents of tests/fixtures/t06_pilot_prompt.json>,
+ "target": {"adapter": "llm-gateway", "adapter_version": "1", "provider": "openrouter", "model": "<slug>",
+            "credential_alias": "OPENROUTER", "temperature": 0, "seed": 7,
+            "pricing": {"version": "openrouter-2026-12-08", "source": "https://openrouter.ai/api/v1/models",
+                        "verified_on": "2026-12-08", "input_usd_per_million_tokens": "<in>",
+                        "output_usd_per_million_tokens": "<out>"}},
+ "execution": {"repeats": 1, "max_attempts": 1, "concurrency": 1, "max_input_tokens": 320, "max_output_tokens": 64,
+               "attempt_timeout_ms": 20000, "lease_ttl_seconds": 60, "dispatch_limit": 1},
+ "budget": {"cap_micro_usd": 5000}}
+```
+
+## Stop conditions
+
+The pilot stays paused or stops, and I do not change the model, relax privacy or raise a budget to continue, if any of these appears: a reservation overrun, a budget breach, an unknown financial liability, an unexpected provider response, a returned model that is not the requested model or a dated snapshot of it, a routing policy violation, a privacy concern, missing usage or cost evidence, or an unexpected operational failure. The resume itself is refused automatically for a recorded overrun, an unreconciled hold, an unreconciled operational failure, a model mismatch or missing response evidence. A model answering a case wrongly is an evaluation result. It is distinct from a provider contract failure (an error class, a missing field, a malformed or truncated response) and does not stop the pilot.
 
 ## Expected evidence
 
@@ -77,7 +113,7 @@ Per attempt: requested and returned model, finish reason, generation id, token u
 
 ## Environment configuration
 
-Checked by presence and format only (no value displayed). Result today: the approved endpoint line is correct, the key line is present and well formed, the models line still holds the two placeholders, and the loopback flag is unset. Required content:
+Re-checked on 2026-12-08 by presence and format only (no value displayed or read into the report): the approved endpoint line is exactly the OpenRouter chat completions URL, the key line is present and has the expected shape, the loopback flag is unset, and **the models line still contains the two angle-bracket placeholders** (so it is not the two selected slugs). I did not edit `.env`. Required content:
 
 ```
 EVALOPS_LLM_APPROVED_ENDPOINTS=https://openrouter.ai/api/v1/chat/completions
@@ -89,8 +125,8 @@ Leave `EVALOPS_LLM_ALLOW_LOOPBACK` unset. The credential alias in the target pro
 
 ## Steps after you approve
 
-1. `POST /v1/llm-targets/validate` for each model (no provider traffic).
+1. `POST /v1/llm-targets/validate` for each model. It sends no HTTP request to the provider but does resolve the provider's DNS name, so it needs your approval like any other egress.
 2. Import and freeze the reviewed dataset (an owner-approved action).
 3. `POST /v1/experiments/estimate` and compare with the approved budget and snapshot.
-4. Stage 1 then stage 2 for the first model, review, then the second model.
+4. Create both experiments with `dispatch_limit` 1, run stage 1, review, then resume for stage 2 only after your written approval.
 5. Reconcile every hold by hand and record results and the balance check in the [acceptance evidence](acceptance_criteria.md). Stop on any condition listed above.

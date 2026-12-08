@@ -163,6 +163,15 @@ class Trace:
                             attrs={**context, **(attrs or {})}, level=level, status=status)
 
     @safe
+    def pause(self, session: Session, experiment_id: UUID, fence: int, *, dispatched: int) -> None:
+        """A checkpoint stop closes this owner's job span but leaves the experiment trace open for the resume."""
+        r = self.recorder
+        r.close(session, experiment_id=experiment_id, oid=oid("job", experiment_id, fence), level="WARNING",
+                status="checkpoint_paused")
+        r.event(session, experiment_id=experiment_id, name="checkpoint.reached", key=(fence,), parent=self._root(experiment_id),
+                attrs={"evalops.job.fence": fence, "evalops.job.state": "PAUSED"}, level="WARNING", status="paused")
+
+    @safe
     def finish(self, session: Session, experiment_id: UUID, fence: int, *, job_state: str, completion: str | None,
                level: str, status: str) -> None:
         """Close every span still open for this experiment. An unclosed span is reported, never left dangling."""

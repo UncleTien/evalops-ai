@@ -188,8 +188,11 @@ def parse_completion(spec: LlmTargetSpec, body: bytes, credential: str) -> tuple
     document = parse_json(body.decode("utf-8"))
     if not isinstance(document, dict):
         raise ValueError
+    serving = _safe(document.get("provider"))
     meta: dict = {"requested_model": spec.model, "returned_model": _safe(document.get("model")),
-                  "generation_id": _safe(document.get("id"))}
+                  "generation_id": _safe(document.get("id")),
+                  # Only what the response states. Never inferred from the catalog or the requested model.
+                  "serving_provider": serving, "provider_identity": "reported" if serving else "unavailable"}
     if "error" in document:  # the provider documents errors inside a 200 body
         meta["finish_reason"] = None
         return None, None, meta, "llm_provider_error"
@@ -241,7 +244,7 @@ class LlmTarget:
     async def _send(self, request: TargetRequest, started: float) -> TargetResponse:
         deadline = started + request.attempt_timeout_ms / 1000
         status = code = output = usage = None
-        meta: dict = {"requested_model": self.spec.model}
+        meta: dict = {"requested_model": self.spec.model, "requested_routing": routing(self.spec)}
         outcome = "OK"
         dispatch_started = False
         try:

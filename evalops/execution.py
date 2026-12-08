@@ -129,3 +129,34 @@ class BudgetEvent(Base):
     provenance: Mapped[str] = mapped_column(String(12))
     note: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DispatchCheckpoint(Base):
+    """Persistent staged-execution allowance. The limit comes from the immutable manifest, the allowance only grows
+    through an audited resume."""
+
+    __tablename__ = "dispatch_checkpoint"
+
+    experiment_id: Mapped[UUID] = mapped_column(ForeignKey("experiment.id", ondelete="RESTRICT"), primary_key=True)
+    dispatch_limit: Mapped[int] = mapped_column(Integer)
+    allowance: Mapped[int] = mapped_column(Integer)
+    resumes: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CheckpointResume(Base):
+    __tablename__ = "checkpoint_resume"
+    __table_args__ = (UniqueConstraint("experiment_id", "resume_no", name="uq_checkpoint_resume_no"),
+                      UniqueConstraint("experiment_id", "idempotency_key", name="uq_checkpoint_resume_key"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[UUID] = mapped_column(ForeignKey("experiment.id", ondelete="RESTRICT"))
+    resume_no: Mapped[int] = mapped_column(Integer)
+    idempotency_key: Mapped[str] = mapped_column(String(128))
+    request_digest: Mapped[str] = mapped_column(String(64))
+    actor: Mapped[str] = mapped_column(String(120))
+    reason: Mapped[str] = mapped_column(String(200))
+    dispatched_at_resume: Mapped[int] = mapped_column(Integer)
+    allowance_before: Mapped[int] = mapped_column(Integer)
+    allowance_after: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

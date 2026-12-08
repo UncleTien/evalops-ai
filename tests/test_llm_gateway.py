@@ -309,3 +309,22 @@ def test_prompt_rendering_is_single_pass():
     case = Case(id="c", task_type="qa", input="literal {context} text", context="CTX", expected={"answers": ["x"]},
                 split="test", source_family="f")
     assert render_prompt("{context} | {input}", case) == "CTX | literal {context} text"
+
+
+@pytest.mark.parametrize(("provider_field", "expected", "state"), [
+    ("DeepInfra", "DeepInfra", "reported"), (None, None, "unavailable"), ("bad host name", None, "unavailable"),
+    ({"name": "x"}, None, "unavailable"), (5, None, "unavailable"),
+])
+def test_serving_provider_is_the_response_value_or_unavailable_never_inferred(provider_field, expected, state):
+    document = json.loads(completion())
+    if provider_field is not None:
+        document["provider"] = provider_field
+    _, _, meta, _ = parse_completion(spec(), json.dumps(document).encode(), FIXTURE_CREDENTIAL)
+    assert (meta["serving_provider"], meta["provider_identity"]) == (expected, state)
+    assert meta["requested_model"] == "vendor/model-a"  # the request is kept apart from the response
+
+
+def test_a_secret_echoed_as_the_provider_name_is_dropped():
+    document = json.loads(completion())
+    document["provider"] = FIXTURE_CREDENTIAL
+    assert parse_completion(spec(), json.dumps(document).encode(), FIXTURE_CREDENTIAL)[2]["provider_identity"] == "unavailable"

@@ -15,7 +15,15 @@ from evalops.database import DatasetVersion, verify_integrity
 from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, Key, digest
 from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
-from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
+from evalops.execution import (
+    Attempt,
+    BudgetAccount,
+    CheckpointResume,
+    DispatchCheckpoint,
+    Experiment,
+    Job,
+    WorkItem,
+)
 from evalops.http_target import HttpTargetError, HttpTargetSpec, authorize_target
 from evalops.llm_gateway import LlmTargetSpec, authorize_llm
 from evalops.targets import ADAPTER, ADAPTER_VERSION, Scenario, capabilities, scenario_digest
@@ -68,6 +76,7 @@ class ExecutionSpec(Contract):
     max_output_tokens: int = Field(default=256, ge=1, le=8_000)
     attempt_timeout_ms: int = Field(default=1_000, ge=10, le=60_000)
     lease_ttl_seconds: int = Field(default=30, ge=5, le=600)
+    dispatch_limit: int | None = Field(default=None, ge=1, le=1500)  # staged execution: first allowance
 
     @model_validator(mode="after")
     def lease_outlives_attempt(self) -> "ExecutionSpec":
@@ -252,7 +261,8 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
                     "metrics": list(request.metrics)},
         "prompt": prompt,
         "target": target,
-        "execution": request.execution.model_dump(mode="json") | {"max_attempts": estimated["max_attempts_per_item"]},
+        "execution": request.execution.model_dump(mode="json", exclude_none=True)
+        | {"max_attempts": estimated["max_attempts_per_item"]},
         "budget": {
             "currency": "USD", "unit": "micro-usd", "cap_micro": request.budget.cap_micro_usd,
             "price_table": table.as_dict(), "price_table_digest": digest(table.as_dict()),
@@ -268,7 +278,10 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
 def create_experiment(session: Session, request: ExperimentRequest, idempotency_key: str) -> tuple[Experiment, bool]:
     """Returns (experiment, created). The caller owns the transaction. Manifest, job, ledger and work items
     commit together or not at all."""
-    request_digest = digest(request.model_dump(mode="json"))
+    dumped = request.model_dump(mode="json")
+    if dumped["execution"].get("dispatch_limit") is None:
+        dumped["execution"].pop("dispatch_limit", None)  # keeps the digest of every pre-checkpoint request unchanged
+    request_digest = digest(dumped)
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": idempotency_key})
     existing = session.scalar(select(Experiment).where(Experiment.idempotency_key == idempotency_key))
     if existing is not None:
@@ -291,6 +304,9 @@ def create_experiment(session: Session, request: ExperimentRequest, idempotency_
     session.flush()
     session.add(Job(experiment_id=experiment.id))
     session.add(BudgetAccount(experiment_id=experiment.id, cap_micro=request.budget.cap_micro_usd))
+    if request.execution.dispatch_limit is not None:
+        session.add(DispatchCheckpoint(experiment_id=experiment.id, dispatch_limit=request.execution.dispatch_limit,
+                                       allowance=request.execution.dispatch_limit))
     session.flush()
     session.execute(insert(WorkItem), [
         {"id": uuid4(), "experiment_id": experiment.id, "case_id": case.id, "repeat_index": repeat,
@@ -324,6 +340,24 @@ def cancel_experiment(session: Session, experiment_id: UUID, cases: dict[str, Ca
         job.state, job.finished_at, job.terminal_reason = "CANCELLED", func.now(), "cancelled_before_start"
         job.completion = "PARTIAL"
         job.cancel_requested_at = func.now()
+    elif job.state == "PAUSED":
+        # A paused experiment holds no lease. Its pending cases never ran, so they are cancelled, not failed.
+        experiment = session.get(Experiment, experiment_id)
+        version = session.get(DatasetVersion, experiment.dataset_version_id)
+        by_id = cases or {c["id"]: Case.model_validate({k: v for k, v in c.items() if k != "content_digest"})
+                          for c in version.manifest["cases"]}
+        metrics = experiment.manifest["scoring"]["metrics"]
+        for item in session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment_id,
+                                                           WorkItem.state == "PENDING")):
+            item.state, item.evaluation = "CANCELLED", missing_evaluation(by_id[item.case_id], metrics)
+        session.flush()
+        job.state, job.finished_at, job.terminal_reason = "CANCELLED", func.now(), "cancelled_while_paused"
+        job.completion = "PARTIAL"
+        job.cancel_requested_at = func.now()
+        session.flush()
+        from evalops.instrument import Trace
+        Trace().finish(session, experiment_id, job.fence, job_state="CANCELLED", completion="PARTIAL", level="WARNING",
+                       status="cancelled_while_paused")
     elif job.state == "RUNNING":
         job.state, job.cancel_requested_at = "CANCEL_REQUESTED", func.now()
         from evalops.instrument import Trace
@@ -411,6 +445,10 @@ def llm_summary(session: Session, experiment: Experiment, ledger: dict) -> dict:
         "model": experiment.manifest["target"]["profile"]["model"],
         "returned_models": sorted({a.response_meta["returned_model"] for a in sent
                                    if a.response_meta and a.response_meta.get("returned_model")}),
+        "serving_providers": sorted({a.response_meta["serving_provider"] for a in sent
+                                     if a.response_meta and a.response_meta.get("serving_provider")}),
+        "provider_identity_unavailable": sum(1 for a in sent if a.response_meta
+                                             and a.response_meta.get("provider_identity") == "unavailable"),
         "attempts_sent": len(sent), "input_tokens": sum(u["input_tokens"] for u in usage),
         "output_tokens": sum(u["output_tokens"] for u in usage), "attempts_without_usage": len(sent) - len(usage),
         "latency_ms": {"mean": round(sum(latencies) / len(latencies), 1) if latencies else None,
@@ -446,8 +484,125 @@ def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: i
         "job": job_view(job), "progress": progress(session, experiment_id), "budget": ledger,
         "telemetry": telemetry_export.summary(session, experiment_id),
         "aggregates": aggregates(session, experiment),
+        **({"checkpoint": view} if (view := checkpoint_view(session, experiment)) is not None else {}),
         **({"llm_summary": llm_summary(session, experiment, ledger)} if experiment.manifest["target"]["mode"] == "llm" else {}),
         "cases": case_evidence(session, experiment_id, limit=limit, offset=offset,
                                http=experiment.manifest["target"]["mode"] in ("http", "llm")),
         "limit": limit, "offset": offset,
     }
+
+
+# ---- staged execution checkpoint ------------------------------------------------------------------------------
+RESUME_CONFIRMATION = "resume-checkpoint"
+
+
+def dispatched_count(session: Session, experiment_id: UUID) -> int:
+    """Attempts that count against the allowance: everything except a request proven never sent."""
+    return session.scalar(select(func.count()).where(Attempt.experiment_id == experiment_id,
+                                                     Attempt.state != "ABANDONED_UNSENT")) or 0
+
+
+def _model_ok(requested: str, returned: str | None) -> bool:
+    """The same model, or the same model with a dated snapshot suffix. A different model that merely shares a prefix
+    (gpt-4 versus gpt-4-turbo) is a mismatch."""
+    return returned is not None and re.fullmatch(
+        re.escape(requested) + r"(-(\d{4}(-\d{2}){0,2}|\d{8}))?", returned) is not None
+
+
+def checkpoint_blockers(session: Session, experiment: Experiment) -> list[str]:
+    """Reasons a paused experiment must not continue. Wrong answers are not among them: only provider, cost and
+    routing evidence that needs a human decision."""
+    blockers = []
+    account = session.get(BudgetAccount, experiment.id)
+    if account.overrun_micro > 0 or account.spent_micro + account.held_micro + account.overrun_micro > account.cap_micro:
+        blockers.append("overrun")
+    attempts = session.scalars(select(Attempt).where(Attempt.experiment_id == experiment.id,
+                                                     Attempt.state != "ABANDONED_UNSENT")).all()
+    if any(a.reconciliation is None and (a.state == "AMBIGUOUS" or (a.state == "SETTLED" and a.cost_provenance == "UNKNOWN"))
+           for a in attempts):
+        blockers.append("unreconciled_holds")
+    # An attempt the owner already reconciled has been reviewed, so it no longer blocks.
+    if any((a.target_status in ("ERROR", "TIMEOUT") or a.state == "AMBIGUOUS") and a.reconciliation is None
+           for a in attempts):
+        blockers.append("operational_failure")
+    if experiment.manifest["target"]["mode"] == "llm":
+        requested = experiment.manifest["target"]["profile"]["model"]
+        ok = [a for a in attempts if a.target_status == "OK"]
+        meta = [a.response_meta or {} for a in ok]
+        if any(m.get("returned_model") and not _model_ok(requested, m["returned_model"]) for m in meta):
+            blockers.append("model_mismatch")
+        if any(not m.get("returned_model") or a.usage is None for m, a in zip(meta, ok, strict=True)):
+            blockers.append("response_evidence_missing")
+    return blockers
+
+
+def checkpoint_view(session: Session, experiment: Experiment) -> dict | None:
+    checkpoint = session.get(DispatchCheckpoint, experiment.id)
+    if checkpoint is None:
+        return None
+    job = session.get(Job, experiment.id)
+    used = dispatched_count(session, experiment.id)
+    pending = session.scalar(select(func.count()).where(WorkItem.experiment_id == experiment.id,
+                                                        WorkItem.state == "PENDING")) or 0
+    resumes = session.scalars(select(CheckpointResume).where(CheckpointResume.experiment_id == experiment.id)
+                              .order_by(CheckpointResume.resume_no)).all()
+    return {
+        "dispatch_limit": checkpoint.dispatch_limit, "allowance": checkpoint.allowance, "dispatched": used,
+        "remaining_allowance": max(checkpoint.allowance - used, 0), "pending_cases": pending,
+        "state": "ACTIVE" if job.state in ("QUEUED", "RUNNING", "CANCEL_REQUESTED") else job.state,
+        "job_state": job.state, "resumes": checkpoint.resumes,
+        "blockers": checkpoint_blockers(session, experiment) if job.state == "PAUSED" else [],
+        "audit": [{"resume_no": r.resume_no, "actor": r.actor, "reason": r.reason, "dispatched_at_resume": r.dispatched_at_resume,
+                   "allowance_before": r.allowance_before, "allowance_after": r.allowance_after,
+                   "at": r.created_at.astimezone(UTC)} for r in resumes],
+    }
+
+
+def resume_checkpoint(session: Session, experiment_id: UUID, *, actor: str, reason: str, additional: int,
+                      expected_dispatched: int, key: str) -> tuple[CheckpointResume, bool]:
+    """One audited resume. The caller owns the transaction. Returns (record, created)."""
+    request_digest = digest({"actor": actor, "reason": reason, "additional": additional,
+                             "expected_dispatched": expected_dispatched})
+    job = session.scalar(select(Job).where(Job.experiment_id == experiment_id).with_for_update())
+    if job is None:
+        raise DomainError(404, "experiment_not_found")
+    checkpoint = session.scalar(select(DispatchCheckpoint).where(DispatchCheckpoint.experiment_id == experiment_id)
+                                .with_for_update().execution_options(populate_existing=True))
+    if checkpoint is None:
+        raise DomainError(409, "no_checkpoint")
+    existing = session.scalar(select(CheckpointResume).where(CheckpointResume.experiment_id == experiment_id,
+                                                             CheckpointResume.idempotency_key == key))
+    if existing is not None:
+        if existing.request_digest != request_digest:
+            raise DomainError(409, "idempotency_conflict")
+        return existing, False
+    if job.state != "PAUSED":
+        raise DomainError(409, {"CANCELLED": "experiment_cancelled", "CANCEL_REQUESTED": "experiment_cancelled",
+                                "COMPLETED": "experiment_finished", "FAILED": "experiment_finished",
+                                "INTERRUPTED": "experiment_finished"}.get(job.state, "not_paused"))
+    used = dispatched_count(session, experiment_id)
+    if used != expected_dispatched:
+        raise DomainError(409, "checkpoint_state_changed")
+    experiment = session.get(Experiment, experiment_id)
+    blockers = checkpoint_blockers(session, experiment)
+    if blockers:
+        raise DomainError(409, f"resume_blocked_{blockers[0]}")
+    pending = session.scalar(select(func.count()).where(WorkItem.experiment_id == experiment_id,
+                                                        WorkItem.state == "PENDING")) or 0
+    if additional > pending:
+        raise DomainError(422, "additional_exceeds_pending")
+    before = checkpoint.allowance
+    checkpoint.allowance = before + additional
+    checkpoint.resumes += 1
+    record = CheckpointResume(
+        experiment_id=experiment_id, resume_no=checkpoint.resumes, idempotency_key=key, request_digest=request_digest,
+        actor=actor, reason=reason, dispatched_at_resume=used, allowance_before=before,
+        allowance_after=checkpoint.allowance)
+    session.add(record)
+    session.flush()
+    job.state = "QUEUED"
+    session.flush()
+    from evalops.instrument import Trace
+    Trace().event(session, experiment_id, "checkpoint.resumed", checkpoint.resumes, level="WARNING",
+                  status="resumed")
+    return record, True
