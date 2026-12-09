@@ -3,6 +3,7 @@ defining equation, never by re-running the formula under test. Pure, no database
 
 import math
 import random
+from datetime import UTC, datetime, timedelta
 from fractions import Fraction
 from itertools import combinations, product
 
@@ -140,3 +141,22 @@ def test_p95_is_the_smallest_value_covering_95_percent():
 def test_a_conflict_cites_both_sides():
     records = [{"stage": "retrieval", "status": status, "evidence_pointer": f"log:{status}"} for status in ("ok", "empty")]
     assert diagnosis.attribute(records, outcome="wrong_output")["evidence"] == ["log:empty", "log:ok"]
+
+
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(("change", "foreign", "reason"), [
+    ({}, set(), "empty"),
+    ({"trace_id": "other"}, set(), "mixed_trace_ids"),
+    ({}, {"t1"}, "trace_id_shared_with_another_attempt"),
+    ({"observed_at": T0 - timedelta(minutes=6)}, set(), "outside_attempt_window"),
+    ({"observed_at": T0 + timedelta(minutes=6, seconds=1)}, set(), "outside_attempt_window"),
+    ({"observed_at": T0 - timedelta(minutes=4)}, set(), "empty"),  # inside the allowed clock skew
+])
+def test_records_from_another_execution_or_timeline_never_support_a_diagnosis(change, foreign, reason):
+    base = {"status": "ok", "evidence_pointer": "p", "trace_id": "t1", "observed_at": T0}
+    records = [base | {"stage": "retrieval", "status": "empty"}, base | {"stage": "context"} | change]
+    result = diagnosis.attribute(records, outcome="wrong_output", window=(T0, T0 + timedelta(minutes=1)),
+                                 foreign_traces=foreign)
+    assert result["reason"] == reason and (result["status"] == "attributed") == (reason == "empty")

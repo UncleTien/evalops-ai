@@ -261,6 +261,8 @@ function Report({ id }: { id: string }) {
             <p className="actions">
               <button onClick={() => void action.run(async () => {
                 const replay: any = await post(`/analyses/${id}/replay`, {});
+                if (!replay.identical && replay.recorded_method !== replay.current_method)
+                  throw new Error(`The method changed from ${replay.recorded_method} to ${replay.current_method} since this report was made. The stored result is unchanged; create a new report to apply the current method.`);
                 if (!replay.identical) throw new Error("Replay differs from the stored report.");
                 return "Replayed from stored evidence: identical.";
               })}>Replay</button>

@@ -164,7 +164,14 @@ def diagnosis_result(session: Session, config: dict) -> dict:
                                                            StageEvidence.id <= config["stage_cutoff"])
                                .order_by(StageEvidence.id)):
         records.setdefault(row.attempt_id, []).append(
-            {"stage": row.stage, "status": row.status, "evidence_pointer": row.evidence_pointer})
+            {"stage": row.stage, "status": row.status, "evidence_pointer": row.evidence_pointer,
+             "trace_id": row.trace_id, "observed_at": row.observed_at})
+    users: dict[str, set[UUID]] = {}
+    for attempt_id, rows in records.items():
+        for row in rows:
+            users.setdefault(row["trace_id"], set()).add(attempt_id)
+    windows = {a.id: (a.created_at, a.settled_at or a.created_at) for a in session.scalars(
+        select(Attempt).where(Attempt.experiment_id == experiment_id))}
     cases, attributions = [], {}
     for item in sorted(session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment_id)),
                        key=lambda i: (i.case_id, i.repeat_index)):
@@ -172,7 +179,9 @@ def diagnosis_result(session: Session, config: dict) -> dict:
             continue  # one episode per case: the registered diagnostic unit
         outcome = diagnosis.black_box(item.state, item.evaluation or [])
         trace = records.get(item.final_attempt_id, [])
-        aware = diagnosis.attribute(trace, outcome=outcome)
+        aware = diagnosis.attribute(
+            trace, outcome=outcome, window=windows.get(item.final_attempt_id),
+            foreign_traces={t for t, ids in users.items() if ids - {item.final_attempt_id}})
         attributions[item.case_id] = aware
         cases.append({"case_id": item.case_id, "attempt_id": str(item.final_attempt_id) if item.final_attempt_id else None,
                       "black_box": outcome, "trace_aware": aware, "stage_records": len(trace)})
@@ -180,7 +189,8 @@ def diagnosis_result(session: Session, config: dict) -> dict:
         "method": diagnosis.RULES_VERSION, "evidence_class": evidence["evidence_class"],
         "inputs": {"experiment_id": config["experiment_id"], "evidence_digest": evidence["evidence_digest"],
                    "stage_records_digest": digest(sorted(
-                       [str(k), r["stage"], r["status"], r["evidence_pointer"]] for k, v in records.items() for r in v))},
+                       [str(k), r["stage"], r["status"], r["evidence_pointer"], r["trace_id"], r["observed_at"].isoformat()]
+                       for k, v in records.items() for r in v))},
         "cases": cases,
         "summary": diagnosis.score_against_labels(attributions, config["labels"]) if cases else None,
         "claim": "Stages are what the application reported. This is observation, not proof of cause.",
@@ -365,4 +375,5 @@ def replay_report(session: Session, report_id: UUID) -> dict:
         raise DomainError(404, "report_not_found")
     again = BUILDERS[row.kind](session, row.config)
     return {"report_id": report_id, "recorded_digest": row.digest, "replayed_digest": digest(again),
+            "recorded_method": row.result.get("method"), "current_method": again.get("method"),
             "identical": digest(again) == row.digest == digest(row.result)}
