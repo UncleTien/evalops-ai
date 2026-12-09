@@ -19,8 +19,8 @@ EvalOps AI is an independently designed and implemented AI engineering project f
 | Experiments | Estimate the worst case, set a cap, run, cancel, pause after N dispatches and resume with an audit record. |
 | Evidence | Per case: input, expected, output, evaluator results, attempts, usage, cost provenance and a local trace. |
 | Budget | Reservation before every send, append-only ledger, holds for unknown cost, explicit overruns, owner approvals for real spend. |
-| Review | Append-only human reviews with conflict detection, and an advisory judge with its own budget. Neither changes results or gates. |
-| Studies | Repeat stability and paired uncertainty, blind judge calibration, trace-based stage diagnosis with abstention, consented feedback with expiry, quality, cost and latency trade-offs. Stored and replayable, never changing a gate. |
+| Review | Append-only human reviews with conflict detection, blind pairwise comparison with adjudication, and an advisory judge with its own budget. None changes results or gates. |
+| Studies | Repeat stability and paired uncertainty, blind judge calibration, trace-based stage diagnosis with abstention, consented feedback with expiry and audited erasure, quality, cost and latency trade-offs. Stored and replayable, never changing a gate. |
 | Release | Explicit baseline approval, compatibility check, case-level comparison, versioned JSON gate policies, PASS / FAIL / INCONCLUSIVE, replay, JSON and HTML export. |
 | Operation | Owner and reviewer roles enforced by the server, audit trail, CLI with stable exit codes for CI. |
 
@@ -88,7 +88,7 @@ EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)" .venv/bin
 (cd web && npx playwright test)
 ```
 
-On code build `378d77b`: 666 tests passed (91% coverage, including a black-box system audit with an independent scoring oracle) and 23 browser tests passed, locally. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
+On code build `6a22f02`: 701 tests passed (92% coverage of `evalops/`, including a black-box system audit with an independent scoring oracle) and 25 browser tests passed, locally, with Ruff and mypy clean. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
 
 ## Status and limitations
 
@@ -98,7 +98,7 @@ On code build `378d77b`: 666 tests passed (91% coverage, including a black-box s
 | Model gateway (T06) | Implemented, keyless verified. Live pilot blocked on owner approval |
 | Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on the real pilot |
 | Stability and paired uncertainty (T07), trace diagnosis (T09) | Implemented on mock and synthetic evidence, awaiting acceptance |
-| Judge calibration (T08), online feedback (T10), trade-offs (T11) | Partly complete or waiting for owner policy and real evidence. No assistant, no pairwise judge study |
+| Judge and human evaluation (T08), online feedback (T10), trade-offs (T11) | Built and keyless verified. Not accepted: no approved rubric, thresholds or data policy, no human labels, no real cohort. The optional assistant is not built |
 
 Read the [known limitations](docs/delivery/limitations.md) before relying on any result.
 

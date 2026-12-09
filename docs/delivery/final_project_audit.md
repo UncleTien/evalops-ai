@@ -1,6 +1,6 @@
 # Final project audit
 
-Audit of the repository on branch `feat/t12-functional-workspace`, 2026-12-08, updated by the pre-acceptance verification of 2026-12-09, code build `378d77b`. Statuses here use DONE, PARTIAL, MISSING, BROKEN, BLOCKED and NEEDS_REVIEW to describe what exists. Task statuses with their own rules are in the [task plan](../TASK_PLAN.md): only the owner marks a task DONE.
+Audit of the repository on branch `feat/t12-functional-workspace`, 2026-12-08, updated on 2026-12-09 by the pre-acceptance verification and the completion round, code build `6a22f02`. Statuses here use DONE, PARTIAL, MISSING, BROKEN, BLOCKED and NEEDS_REVIEW to describe what exists. Task statuses with their own rules are in the [task plan](../TASK_PLAN.md): only the owner marks a task DONE.
 
 ## Architecture overview
 
@@ -19,10 +19,10 @@ A Python modular monolith (FastAPI, Pydantic, SQLAlchemy, Alembic) over PostgreS
 | Model gateway | `llm_gateway.py` | BLOCKED | Keyless complete. Real provider behavior unverified |
 | Workspace, roles, approvals, reviews, advisory judge | `workspace_api.py`, `approvals.py`, `judge.py`, `web/` | NEEDS_REVIEW, pilot BLOCKED | Owner acceptance test not done |
 | Stability and paired uncertainty (T07) | `stats.py`, `research.py` | NEEDS_REVIEW | Methods (ADR-07) not approved by the owner |
-| Judge calibration (T08) | `calibration.py`, `research.py` | PARTIAL | See missing functions |
+| Judge and human evaluation (T08) | `calibration.py`, `pairwise.py`, `pairwise_service.py` | NEEDS_REVIEW, evidence BLOCKED | Scripted judge and synthetic labels only |
 | Trace-aware diagnosis (T09) | `diagnosis.py`, `examples/rag_reference/` | NEEDS_REVIEW | Synthetic application only |
-| Governed online feedback (T10) | `feedback.py` | NEEDS_REVIEW, policy BLOCKED | No privacy or retention policy approved |
-| Trade-off report (T11) | `pareto.py` | PARTIAL | Optional assistant not built |
+| Governed online feedback (T10) | `feedback.py`, `erasure.py` | NEEDS_REVIEW, policy BLOCKED | Erasure semantics (ADR-18) and retention policy not approved |
+| Trade-off report (T11) | `pareto.py` | NEEDS_REVIEW | No real cohort. Optional assistant not built |
 | Packaged deployment | none | MISSING | Needs a packaging decision, see [deployment](deployment.md) |
 
 Nothing is known to be BROKEN: that statement is limited to what the [acceptance report](../testing/final_acceptance_report.md) tested.
@@ -34,7 +34,7 @@ Nothing is known to be BROKEN: that statement is limited to what the [acceptance
 | T00 to T05 | DONE | DONE | Unchanged |
 | T06 | BLOCKED | BLOCKED | Pilot dataset, budget and live run not approved |
 | T07 | NOT_STARTED | WAITING_CONFIRMATION | Owner approval of methods and acceptance |
-| T08 | NOT_STARTED | BLOCKED | Needs an approved rubric, human labels and thresholds. Some studies missing |
+| T08 | NOT_STARTED | BLOCKED | Needs an approved rubric, human labels and thresholds |
 | T09 | NOT_STARTED | WAITING_CONFIRMATION | Owner acceptance |
 | T10 | NOT_STARTED | BLOCKED | Needs an approved purpose, consent, retention and cost policy |
 | T11 | NOT_STARTED | BLOCKED | No real comparable cohort. Assistant needs separate approval |
@@ -71,23 +71,39 @@ Added checks: independent oracles for T07, T09 and T11, and a sweep of every pub
 
 ## Technical debt
 
-- No static type checker for Python (Ruff only). The web app is type checked.
+- mypy runs with default, not strict, settings and does not cover tests, scripts or migrations.
 - `judge.py`, `research.py` and `workspace_api.py` use late imports to avoid import cycles.
 - `workspace_api.py` and `worker.py` are large and would benefit from splitting.
 - Analytics and analyses recompute from evidence on each request.
 - The test client emits a Starlette deprecation warning about `httpx`.
 
+## Completion round (2026-12-09)
+
+| Severity | Finding | Resolution | Commit |
+|---|---|---|---|
+| Major | A judge run over a corrupted dataset crashed the worker loop (reproduced); other read paths used tampered cases | Every read path checks integrity; the judge run fails with a reason and the worker continues | `f208380` |
+| Major | Feedback promoted into a dataset version could not be erased | Audited redaction with tombstones (ADR-18, migration `0013`) | `fe3261a` |
+| Minor | Stage records from another execution or timeline were attributed | Abstain, `diag-v3` | `a58807d` |
+| Gap | No pairwise comparison, swap, self-preference study or adjudication | Built (ADR-19, migration `0014`) | `a40b0eb` |
+| Minor | The 0013 guard split left a T01 schema assertion stale; the full suite had not been run on `fe3261a` | Assertion now names all three triggers | `a40b0eb` |
+| Gap | No Python type checking | mypy on the whole package, 224 findings fixed, in CI | `b9da709` |
+| Major | A model response with an array or object as `finish_reason` raised `TypeError` out of the adapter and would stop the worker | Typed contract error; mutation tests over both adapters | `853e863` |
+| Gap | A dominated run gave no reason | Per-objective explanation, `pareto-v2` | `d369ad4` |
+| Gap | Browser tests not in CI | Separate CI job, not yet run on GitHub | `6a22f02` |
+
+Reviewed by the assistant that wrote the changes. Not independent.
+
 ## Missing functions
 
-- T08: pairwise judging with position swap, a self-preference study, and an adjudication step. The judge scores one output against a rubric, so pairwise work needs a design decision.
+- T08: locking the judge configuration before held-out labels are evaluated. Real labels, rubric anchors and thresholds are owner inputs.
 - T09: standard trace context propagation to the application. Records are joined by the attempt id sent as the idempotency key.
 - T10: analysis of sampling bias beyond sampled and not-sampled counts.
 - T11: the optional read-only assistant.
-- Operations: packaging, TLS, automated backup, user accounts, token rotation, rate limiting.
+- Operations: packaging, TLS, automated backup, a worker supervisor, user accounts, token rotation, rate limiting.
 
 ## Dependencies
 
-Python packages are locked in `uv.lock` (66 audited, 0 known vulnerable on 2026-12-08). Web dependencies are React, Vite, TypeScript and Playwright, locked in `package-lock.json` (npm audit 0). PostgreSQL image pinned by digest.
+Python packages are locked in `uv.lock` (71 audited, 0 known vulnerable on 2026-12-09; mypy added as a development dependency). Web dependencies are React, Vite, TypeScript and Playwright, locked in `package-lock.json` (npm audit 0). PostgreSQL image pinned by digest.
 
 ## Order of work used
 

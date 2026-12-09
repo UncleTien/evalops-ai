@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-EvalOps AI is a solo-built platform for evaluating LLM systems and deciding whether a candidate may replace an approved baseline. This report describes branch `feat/t12-functional-workspace`, code build `378d77b`.
+EvalOps AI is a solo-built platform for evaluating LLM systems and deciding whether a candidate may replace an approved baseline. This report describes branch `feat/t12-functional-workspace`, code build `6a22f02`.
 
 **Evidence level: keyless only.** No real model or real external application has been evaluated, and no benchmark has been run.
 
@@ -20,7 +20,7 @@ Modular monolith, PostgreSQL as store and job queue, one worker with fenced leas
 
 ## 5. Modules
 
-Datasets, evaluators, runner and ledger, release gates, local tracing, HTTP and model adapters, workspace with roles, approvals, reviews and advisory judge, and five study modules: stability and paired uncertainty, judge calibration, trace-aware diagnosis, governed feedback, trade-off analysis. [Module audit](final_project_audit.md).
+Datasets, evaluators, runner and ledger, release gates, local tracing, HTTP and model adapters, workspace with roles, approvals, reviews and advisory judge, and five study modules: stability and paired uncertainty, judge calibration and pairwise human evaluation, trace-aware diagnosis, governed feedback, trade-off analysis. [Module audit](final_project_audit.md).
 
 ## 6. Workflow
 
@@ -51,7 +51,7 @@ Server-side roles, constant-time token comparison, egress deny by default, secre
 
 ## 12. Testing results
 
-666 pytest tests passed with 91% coverage, 23 browser tests passed, Ruff and migration checks clean, dependency audits clean, empty-database and clean-clone verification done. All local. [Acceptance report](../testing/final_acceptance_report.md).
+701 pytest tests passed with 92% coverage, 25 browser tests passed, Ruff, mypy and migration checks clean, dependency audits clean, empty-database and clean-clone verification done. All local. [Acceptance report](../testing/final_acceptance_report.md).
 
 ## 13. Performance
 
@@ -67,7 +67,7 @@ Integer micro-USD. Worst case reserved before each send from the pinned price ta
 
 ## 16. Future work
 
-Run the approved pilot; collect blind human labels and set thresholds; build the official benchmark; evaluate a permissioned application; add pairwise judge studies; user accounts and deployment packaging.
+Run the approved pilot; collect blind human labels and set thresholds; build the official benchmark; evaluate a permissioned application; user accounts and deployment packaging.
 
 ## 17. Completion status
 
@@ -75,7 +75,7 @@ Run the approved pilot; collect blind human labels and set thresholds; build the
 
 The required product path (T01 to T05 accepted; T06 and T12 to T14 implemented keyless) and the core of T07 to T11 are implemented and locally verified. It is not classified higher because:
 
-- T08 requires swapped-pair tests and records of position and self-preference experiments. The judge scores one output at a time, so pairwise judging needs a design decision and is not built. Adjudication is also missing.
+- T08 has the swapped-pair, position, self-preference and adjudication mechanisms (ADR-19), exercised only with a scripted judge and synthetic labels. It needs an approved rubric, thresholds and human labels.
 - The optional assistant of T11 was not built. It needs separate approval.
 - Packaged deployment does not exist.
 

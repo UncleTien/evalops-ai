@@ -297,3 +297,24 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Correction** — This supersedes the entry above where it says the findings were not remediated.
 - **Not verified** — GitHub Actions has not run for this branch, so the Secrets job is not claimed to pass. Pytest and Playwright were not rerun on `9df782c`; the latest full run is on `eb588b7`.
 - **Statuses** — Unchanged. Nothing marked DONE. No push or merge.
+
+## Autonomous completion round (2026-12-09)
+
+- **Authorization** — The owner's master execution instruction: implement, fix, test, document and commit locally. No provider request, spend, push, merge, rebase, reset, deployment, pilot dataset import or freeze, or change to user data or credentials.
+- **Start** — HEAD `eba056d`, branch `feat/t12-functional-workspace`.
+
+| Commit | Task | What and why | Main files | Tests | Limits left |
+|---|---|---|---|---|---|
+| `f208380` | T01, T08 | Integrity checked on every read path; a corrupted dataset crashed the worker (reproduced) | `experiments.py`, `judge.py`, `release.py` | `test_integrity_paths.py` | Detection, not repair |
+| `a58807d` | T09 | Abstain on records from another execution or timeline (`diag-v3`) | `diagnosis.py`, `research.py` | diagnosis tests | Synthetic application only |
+| `fe3261a` | T10 | Erasure through every application copy (ADR-18, migration `0013`) | `erasure.py` | `test_t10_erasure.py` | Not exports, backups, providers. The full suite was not run on this commit |
+| `a40b0eb` | T08 | Pairwise studies, adjudication, both-orders judge, more reviewer identities (ADR-19, migration `0014`) | `pairwise.py`, `pairwise_service.py`, `pairs.tsx` | `test_t08_*`, browser | Scripted judge and synthetic labels only |
+| `b9da709` | all | mypy on `evalops/`, in CI | 22 modules | full suite | Not strict mode |
+| `853e863` | T06 | Non-string `finish_reason` no longer crashes the worker | `llm_gateway.py` | `test_malformed_responses.py` | Real provider behavior unverified |
+| `d369ad4` | T11 | Explain dominance (`pareto-v2`) | `pareto.py` | method and browser tests | Point estimates |
+| `6a22f02` | CI | Browser journeys as a CI job | `ci.yml` | workflow checks | Not run on GitHub |
+
+- **Corrections made during the round** — A T01 schema assertion failed after `fe3261a` and was found only by the next full run. An automated typing edit briefly required an existing baseline before the first approval; it was caught and reverted before commit, and a similar misplaced guard was caught by four failing tests. The first Gitleaks run read only part of the repository and was discarded.
+- **Verification on `6a22f02`** — Fresh clone and empty volume: 701 passed, 0 skipped, 92% coverage, 25 browser tests, typecheck, build, Ruff, mypy, docs, `alembic check` at `0014_t08_pairwise`, audits, demo and gate steps. Linux arm64 container: 701 passed. Gitleaks 8.24.3 offline: 0 findings. Temporary volume removed.
+- **Statuses** — Unchanged: T06, T08, T10, T11, T12, T13, T14 BLOCKED; T07, T09 WAITING_CONFIRMATION. Acceptance of this round is pending. Nothing marked DONE.
+- **External actions and cost** — No provider request, no push. USD 0. Downloads: development packages and container images; pip-audit and npm audit queried advisory databases.

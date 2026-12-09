@@ -4,11 +4,11 @@
 
 | Field | Value |
 |---|---|
-| Code build | `378d77b` on `feat/t12-functional-workspace`, not pushed. The commit that records these results changes documentation only |
-| Date | 2026-12-09, pre-acceptance verification |
+| Code build | `6a22f02` on `feat/t12-functional-workspace`, not pushed. Commits after it change documentation only |
+| Date | 2026-12-09, autonomous completion round |
 | Environment | macOS 15, Apple M1, Python 3.13, PostgreSQL 16.15 in Docker on loopback, Google Chrome |
 | Modes | scripted mock, loopback HTTP stand-in, loopback model stand-in, synthetic RAG reference application. No external model or application traffic |
-| Results | pytest 666 passed, 0 failed, 0 skipped, 91% coverage. Browser 23 passed. TypeScript check and production build, Ruff, documentation check, `uv lock --check`, `alembic check` at `0012_t10_receipt` all clean. pip-audit and npm audit: no known vulnerability. Demo and the five CI gate steps behaved as expected |
+| Results | pytest 701 passed, 0 failed, 0 skipped, 92% coverage of `evalops/` (lines and branches). Browser 25 passed. TypeScript check and production build, Ruff, mypy (37 files), documentation check, `uv lock --check`, `alembic check` at `0014_t08_pairwise` all clean. pip-audit (71 packages) and npm audit: no known vulnerability. Demo and the five CI gate steps behaved as expected |
 | Reviewer | The implementing assistant. No independent human or third-party review |
 
 Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an owner action or real access), NOT_RUN.
@@ -25,14 +25,14 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 | A06 | Explicit baseline approval with history | API and browser | `test_t03_*`, `web/e2e` | PASS | |
 | A07 | Case classes visible, incompatible pairs rejected | API and browser | `test_t03_*`, `targets.spec.ts` | PASS | Comparisons not stored |
 | A08 | Exit codes 0, 10, 20, 30 and replay | CLI processes, demo | `test_t03_cli.py`, `scripts/demo.py` | PASS | GitHub Actions not run for this branch |
-| A09 | Reports agree, screens handle states | Browser journeys | `web/e2e` (23 tests) | PASS (keyless), BLOCKED (real pilot) | Chrome only |
+| A09 | Reports agree, screens handle states | Browser journeys | `web/e2e` (25 tests) | PASS (keyless), BLOCKED (real pilot) | Chrome only |
 | A10 | Local trace hierarchy, outage changes nothing | Fault injection | `test_t04_telemetry.py` | PASS | No new external export |
 | A11 | Refused destinations never connect, typed errors | Transport doubles and loopback | `test_http_target.py`, `test_t05_*` | PASS | No real application |
 | A12 | Pinned prompt and model, normalized usage and errors | Stand-in written from provider documentation | `test_llm_gateway.py`, `test_t06_*` | PASS (keyless), BLOCKED (real contract) | Billing, routing and privacy unverified |
 | A13 | Flaky, consistent and infrastructure cases told apart; Wilson, McNemar, Holm and seeded bootstrap match known values; assumptions reported; replayable | Hand-derived oracles and stored-report replay | `test_research_oracles.py`, `test_t07_t11_methods.py`, `test_t07_t11_workflow.py` | PASS (mock) | Method choice awaits owner approval. No sample-size planning |
-| A14 | Typed advisory judge, authenticated append-only review, blind labels, held-out split, agreement matches oracle | Role, blinding, immutability and agreement tests; browser | same files, `test_t12_workspace.py`, `analysis.spec.ts` | PARTIAL | No pairwise swap or self-preference study, no adjudication, no real human labels or judge model. Owner labels are marked as not blind |
+| A14 | Typed advisory judge, authenticated append-only review, blind labels, held-out split, swapped pairs, agreement matches oracle | Role, blinding, immutability, agreement and pairwise tests; browser | `test_t08_methods.py`, `test_t08_workflow.py`, calibration tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (human evidence) | Scripted judge and synthetic labels only. No approved rubric or thresholds. Locking the judge before held-out labels is not enforced |
 | A15 | Injected faults map to the right stage; partial or conflicting traces abstain | Synthetic RAG application end to end | diagnosis test: 5 of 5 attributions correct, 2 abstentions, 0 wrong | PASS (synthetic) | Rules and faults were written by the same author, so the score shows rule behavior, not diagnostic accuracy on real systems |
-| A16 | No ingestion without policy and consent; limit enforced; expiry removes content; only reviewed items reach a draft | Policy, privacy, expiry and trigger tests; browser | feedback tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (real policy) | Pattern-based redaction. A promoted dataset copy does not expire |
+| A16 | No ingestion without policy and consent; limit enforced; expiry removes content; only reviewed items reach a draft | Policy, privacy, expiry, erasure and trigger tests; browser | `test_t10_erasure.py`, feedback tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (real policy) | Pattern-based redaction. Erasure does not reach exports, backups or provider copies |
 | A17 | Incompatible or unknown-cost runs excluded with reason; dominance and ties match fixtures; core works without an assistant | Oracle and API tests | pareto tests | PARTIAL | Assistant not built. No real cohort |
 | A18 | Secrets absent, least privilege, audit, approvals | Direct requests as each role, secret scans | `test_t12_workspace.py`, workflow tests, scans below | PASS for tested boundaries | No penetration test |
 | A19 | End-to-end with oracles, replay, failure injection, measurements | Black-box audit and performance script | `tests/system`, [performance](../delivery/performance_report.md) | BLOCKED | Real pilot rows open. No benchmark |
@@ -41,35 +41,32 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 
 ## Commands and environment of the clean verification
 
-On a fresh clone of `378d77b`, with newly generated secrets and a separate Compose project whose volume was created empty and removed afterwards:
+On a fresh clone of `6a22f02`, with newly generated secrets and a separate Compose project whose volume was created empty and removed afterwards:
 
 ```
 uv sync --locked --no-install-project        uv lock --check
 alembic upgrade head | current | check       python scripts/check_docs.py
-ruff check .                                 pytest -p no:cacheprovider --junitxml=... --cov=evalops
+ruff check .                                 mypy
+pytest -p no:cacheprovider --junitxml=... --cov=evalops
 (cd web && npm ci && npm run typecheck && npm run build && npx playwright test && npm audit)
 python scripts/demo.py                       python scripts/ci_audit.py <dir>
 python scripts/ci_release_gate.py setup | gate pass | telemetry | gate critical-regression --expect 10
                                   | gate missing-required-evidence --expect 20   (--out gate-evidence)
 ```
 
-There were no tables before migration. The only file left behind in the clone was the untracked `gate-evidence/` output.
+There were no tables before migration and the clone was clean afterwards. The Python steps of CI (documentation check, Ruff, mypy, migrations, lockfile, full suite) were also run on `6a22f02` in a `python:3.13-slim` Linux container on arm64: 701 passed. GitHub runs x86_64, and the web build and browser tests were not repeated on Linux. **GitHub Actions has not run for this branch**, including the new browser job.
 
-The same procedure was repeated on `eb588b7` (documentation on top of `378d77b`): 666 passed, 23 browser tests. That is the latest full run. Pytest and the browser tests were **not** run on `9df782c`, which changes `.gitleaksignore` only.
-
-The Python steps of CI (documentation check, Ruff, migrations, lockfile, full suite) were also run on `378d77b` in a `python:3.13-slim` Linux container on arm64: 666 passed. GitHub's runner is x86_64, and the web build was not repeated on Linux. **GitHub Actions has not run for this branch.**
-
-A backup and restore drill from the previous round (`pg_dump -Fc`, `pg_restore`) kept revision, rows and triggers; it was not repeated.
+A backup and restore drill from an earlier round (`pg_dump -Fc`, `pg_restore`) was not repeated, and performance was not measured again on this build.
 
 ## Security checks
 
 | Check | Result |
 |---|---|
 | pip-audit, npm audit | no known vulnerability |
-| Values of local secrets in tracked files or commits | none of 5 found (history on 2026-12-08, the new staged changes on 2026-12-09) |
-| Gitleaks 8.24.3 (the version the CI action uses), offline, push range of 25 commits at `9df782c` | 0 findings |
-| Gitleaks 8.24.3, offline, full history of 72 commits at `9df782c` | 0 findings |
-| Control: a made-up API-key-like string committed in a throwaway clone | still detected (1 finding) |
+| Gitleaks 8.24.3, offline, full history of 81 commits at `6a22f02` | 0 findings |
+| Gitleaks 8.24.3, offline, the 44 commits not on the remote branch it was compared with | 0 findings |
+
+The first scan attempt of this round read only part of the repository (a file permission error in the container), so its result was discarded. Both rows above come from a rescan of a readable clone. A planted control string was last shown to be detected at `9df782c`.
 
 ## Secret-scan findings
 
@@ -85,21 +82,19 @@ With the owner's approval of 2026-12-09, exactly these three fingerprints were a
 
 ## Pre-push readiness
 
-- `origin/main` and `origin/feat/t06-real-llm-gateway` are ancestors of the branch: it can be pushed as a new branch without rewriting anything. No upstream is configured, no merge commits.
-- Secret scan: no finding locally at `9df782c`. The Secrets job on GitHub has **not** run, so it is not claimed to pass.
-- Expected workflows on push: CI, Evaluation gate, Security. Browser tests are not part of CI.
-- Unverified on GitHub: x86_64 Linux, the runner's preinstalled Node version, job duration within the 20-minute limit.
-- Push, merge, release and deployment were not performed.
+- Nothing was pushed, merged, released or deployed.
+- Expected workflows on push: CI (jobs for tests and browser journeys), Evaluation gate, Security.
+- Unverified on GitHub: x86_64 Linux, the runner's Node and Chrome versions, job durations within the 20-minute limit, and the Secrets job.
 
 ## Open items
 
 - **Critical:** none known.
 - **Major:** none known open in code. External verification (real provider, real application, human review) is missing.
-- **Minor:** a judge run over a corrupted dataset would stop the worker loop instead of failing the run (found by reading, not reproduced); `gate-evidence/` is not ignored by Git; items listed as PARTIAL above; no Python type checking.
+- **Minor:** an unexpected programming error still stops the worker process and no supervisor is provided; items marked PARTIAL or BLOCKED above; see [limitations](../delivery/limitations.md).
 
 ## Owner decisions pending
 
-Pilot approval; ADR-07 methods; T08 rubric, labels, thresholds and the [proposed studies](../designs/task-08.md); T10 privacy policy including [promoted copies](../designs/task-10.md); T11 [assistant scope](../designs/task-11.md); push permission; acceptance testing of the workspace.
+Pilot approval; ADR-07 methods; ADR-18 erasure semantics (product and legal); ADR-19 pairwise method, rubrics and thresholds, and people to label; T10 privacy and retention policy; T11 [assistant scope](../designs/task-11.md); push permission; acceptance testing of the workspace.
 
 ## External verification blocked
 
