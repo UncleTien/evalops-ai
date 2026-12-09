@@ -192,3 +192,17 @@ The two coverage figures measure the same `evalops` package in different ways: t
 The owner approved and ran the two-stage pilot of the [pilot plan](llm_pilot_plan.md) against OpenRouter in a separate disposable database. 12 requests (6 each for `mistralai/mistral-nemo` and `openai/gpt-4o-mini`) all settled with no retry, error, hold, overrun or budget breach. The returned model equalled the requested model in 12 of 12 attempts and all applicable metrics passed on the six synthetic cases. The ledger recorded 72 micro-USD.
 
 Not established: the account balance fell by 0.000017869 USD against 0.000072 USD in the ledger (unexplained); mistral-nemo reported no serving provider; reported and computed cost differed by 1 to 2 micro-USD on 8 of 12 attempts; the optional gate and replay step was not run. Six synthetic cases say nothing about model quality. Per-item results are in the [live verification checklist](t06_live_verification_checklist.md). This does not accept T06, which stays BLOCKED until the owner records a written decision.
+
+## GitHub Actions verification of `fa9ac5e` (2026-12-09)
+
+The branch was pushed with the owner's permission (`c5e9a8c..fa9ac5e`, two documentation commits: `a6e53ed` and `fa9ac5e`). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs |
+|---|---|---|---|---|
+| CI | 48234205094 | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) |
+| Security | 48234205096 | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) |
+| Evaluation gate | 48234205164 | push | 1 | Keyless mock release gate |
+
+All three runs concluded `success` on head `fa9ac5e`. Every job succeeded, none was skipped, cancelled or retried, and no step was skipped.
+
+**What this does and does not establish.** The two commits change documentation only, so the result shows that they did not break the build or the gates. The test counts of this run were not read and no new code evidence is claimed. The CI Gitleaks scan covers the pushed commit range only. The full-history scan remains the local one of 2026-12-09. No task changed status.

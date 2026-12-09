@@ -351,3 +351,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Architecture** — The development machine reports `arm64`. This says nothing about the CI runner, whose architecture stays inferred. An earlier statement of the assistant that this confirmed the runner was wrong and is corrected here.
 - **Decision pack** — Added [owner decision pack](docs/testing/owner_decision_pack.md): the decisions and inputs only the owner can supply. No status changed.
 - **Cost and external actions** — USD 0. No provider request, no push.
+
+## CI verification of fa9ac5e (2026-12-09)
+
+- **Authorization** — The owner permitted the push of `fa9ac5e` and then asked for the CI check and for this record. Read-only GitHub API access, documentation only, local commit, no push.
+- **Result** — CI 48234205094, Security 48234205096 and Evaluation gate 48234205164 succeeded on `push`, attempt 1. All jobs succeeded and none was skipped or retried.
+- **Limits** — Documentation-only commits. Test counts were not read. The CI Gitleaks scan covers only the pushed range.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.
