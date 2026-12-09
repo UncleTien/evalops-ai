@@ -15,6 +15,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from evalops import erasure
 from evalops.database import add_version
 from evalops.datasets import DatasetImport, prepare_import
 from evalops.experiments import DomainError
@@ -49,6 +50,7 @@ def purge_expired(session: Session) -> int:
         "UPDATE feedback_item SET status = 'EXPIRED', input = NULL, output = NULL, context = NULL, "
         "expected_answer = NULL "
         "WHERE expires_at <= now() AND status <> 'EXPIRED'"))
+    erasure.cascade_expired(session)
     return done.rowcount
 
 
@@ -135,7 +137,7 @@ def propose_dataset(session: Session, *, item_ids: list[UUID], dataset_key: str,
         raise DomainError(422, "proposal_invalid")
     version = add_version(session, dataset_key, prepared)
     for item in items:
-        item.status, item.proposed_version_id = "PROMOTED", version.id
+        item.status, item.proposed_version_id, item.copies_expire = "PROMOTED", version.id, True
     session.flush()
     return {"version_id": version.id, "state": version.state, "checksum": version.checksum, "cases": len(cases),
-            "note": "Draft only. Review it and freeze it separately."}
+            "note": "Draft only. Review it and freeze it separately. The copy is erased when its source expires."}

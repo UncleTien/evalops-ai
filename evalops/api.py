@@ -153,7 +153,9 @@ def _revision(session: Session, version_id: UUID, *, lock: bool = False) -> Data
     row = session.scalar(statement)
     if row is None:
         raise ApiError(404, "version_not_found")
-    if not verify_integrity(row):
+    if row.manifest.get("erased") and lock:
+        raise ApiError(409, "dataset_content_erased")
+    if not row.manifest.get("erased") and not verify_integrity(row):
         raise ApiError(409, "integrity_mismatch")
     return row
 
@@ -165,7 +167,7 @@ def _version_output(row: DatasetVersion, *, include_manifest: bool = False) -> d
         "frozen_at": row.frozen_at.astimezone(UTC) if row.frozen_at else None,
     }
     if include_manifest:
-        data.update(manifest=row.manifest, integrity_verified=verify_integrity(row))
+        data.update(manifest=row.manifest, integrity_verified=verify_integrity(row), erased=row.manifest.get("erased", []))
     return data
 
 
@@ -232,6 +234,8 @@ def freeze_version(version_id: UUID, body: FreezeRequest, session: Db) -> dict:
 @router.post("/evaluations/deterministic")
 def evaluate_dataset(body: EvaluationRequest, session: Db) -> dict:
     row = _revision(session, body.dataset_version_id)
+    if row.manifest.get("erased"):
+        raise ApiError(409, "dataset_content_erased")
     if row.state != "FROZEN":
         raise ApiError(409, "freeze_required")
     if row.manifest.get("scoring_spec_version") != SCORING_SPEC_VERSION:

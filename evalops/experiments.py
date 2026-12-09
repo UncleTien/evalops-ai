@@ -122,7 +122,14 @@ def render_prompt(template: str, case: Case) -> str:
     return re.sub(r"\{input\}|\{context\}", lambda match: values[match.group(0)], template)
 
 
+def refuse_erased(version: DatasetVersion) -> None:
+    """A version that held erased content is excluded from every later use. Checked before the checksum."""
+    if isinstance(version.manifest, dict) and version.manifest.get("erased"):
+        raise DomainError(409, "dataset_content_erased")
+
+
 def load_cases(version: DatasetVersion) -> list[Case]:
+    refuse_erased(version)
     if not verify_integrity(version):
         raise DomainError(409, "integrity_mismatch")
     if version.manifest.get("scoring_spec_version") != SCORING_SPEC_VERSION:
@@ -139,6 +146,7 @@ def load_cases(version: DatasetVersion) -> list[Case]:
 
 def intact_cases(version: DatasetVersion) -> dict[str, dict]:
     """Every path that reads case content goes through the checksum, so tampered content is never used or shown."""
+    refuse_erased(version)
     if not verify_integrity(version):
         raise DomainError(409, "integrity_mismatch")
     return {case["id"]: case for case in version.manifest["cases"]}

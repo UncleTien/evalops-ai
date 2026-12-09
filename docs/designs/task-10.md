@@ -24,17 +24,18 @@ Implemented: versioned policy, content-free receipts, consent and rights, redact
 
 **Open** — Blocked: no approved purpose, consent, retention or cost policy, so it must not receive real data. No bias analysis beyond counts. Evidence: [final acceptance report](../testing/final_acceptance_report.md).
 
-## Mechanisms verified and data lifecycle (review of 2026-12-09)
+## Data lifecycle and erasure (2026-12-09, ADR-18)
 
-Verified with local fixtures only: consent reference and rights confirmation required, pattern redaction before storage, credential-like content refused, per-policy daily limit, sampling receipt without content, expiry by the worker and by the read, decide and propose paths, no transition into a frozen dataset.
-
-| Copy | Written when | Removed by expiry | Can be removed on request |
+| Copy | Written when | Retention expiry | Deletion request |
 | --- | --- | --- | --- |
-| Original item: input, output, context, expected answer | Submission and approval | Yes, set to NULL. A tombstone keeps consent reference, source digest, redaction count, decision, actor and reason | No deletion route exists |
-| Dataset draft version created by a proposal | Explicit owner proposal | **No** | **No.** A version, even a draft, can be neither edited nor deleted |
-| Frozen dataset version, and experiments run on it (outputs, judge rationales, reviews) | Later explicit actions | **No** | **No.** Immutable by design |
-| Exports and database backups | Operator actions | **No** | Outside the application |
+| Item: input, output, context, expected answer | Submission, approval | Set to NULL, tombstone kept | Same, decision reason replaced |
+| Dataset version, draft or frozen | Explicit proposal | Case replaced by a tombstone, for proposals made from migration `0013` on | Case replaced, for any version holding the case id |
+| Attempt output and mock receipt, judge rationale, review rationale, calibration comment, calibration report comments | Later work over a copy | Follows the dataset copy | Removed or replaced |
+| Experiment manifest content digests, scores, statuses, counts | Run | Kept (no text) | Kept (no text) |
+| Downloaded exports, backups, write-ahead log, old row versions, copies with a changed case id, anything a target or provider retained | Outside the application | Not reached | Not reached |
 
-Also: setting a column to NULL does not erase the old row version from PostgreSQL storage or write-ahead logs at once. Expiry runs only while the worker runs or the feedback routes are used. `consent_ref` is refused only if it contains an email address. The decision reason and the dataset title are text typed by a person.
+Request: `GET` then `POST /v1/feedback/items/{id}/erasure` (owner, reason, `confirm: erase-content`). Refused while a run or judge run over a copy is active; expiry then waits for the next pass. A version that held erased content is refused with `dataset_content_erased` for new experiments, judging, analyses, baselines and gates. To keep the other cases, import them again as a new version.
 
-**Consequence for a privacy policy.** A promise of deletion after retention, or on request, cannot be kept for content that was proposed into a dataset. Before real data is accepted the owner must decide: forbid promotion of personal data, accept and disclose permanent retention of promoted cases, or approve a design for erasable dataset content (this changes the immutability contract and needs an ADR). No policy is assumed here.
+Copies made before `0013` are never rewritten by expiry (`copies_expire` is false): erasing them needs an explicit request.
+
+**Still open.** No approved purpose, consent text, retention period or cost policy, so T10 must not receive real data. Whether a digest of erased text may remain is a legal question. Redaction on the way in is pattern based.

@@ -17,7 +17,7 @@
 - Statistical methods are implemented but not yet approved by the owner. There is no sample-size or power planning. Analytics stays descriptive.
 - Blinding is enforced for the reviewer role on judge results. A reviewer can still see outputs and target names elsewhere in the workspace, and the owner is never blind.
 - Diagnosis relies on records the application reports. It was exercised only on a synthetic application whose faults and rules share an author.
-- Feedback redaction is pattern based and will miss names, addresses and free-form identifiers. Content copied into a dataset draft does not expire. Backups keep removed content.
+- Feedback redaction is pattern based and will miss names, addresses and free-form identifiers. Backups keep removed content.
 - The optional read-only assistant (T11) does not exist.
 - Comparisons are computed on request and not stored. Gate reports are stored.
 - Prompt and target versions are a registry for convenience. An experiment pins its own copy in the manifest.
@@ -27,11 +27,10 @@
 - No packaged production deployment, TLS, backups or retention policy.
 - Stage records are joined to attempts by the idempotency key, not by standard trace context propagation.
 - Upgrading to `0010_t12_review` fails on a database in which one judge approval was used by more than one judge run. See [Migration 0010](#migration-0010-and-duplicated-judge-approvals).
-- Stage records: `trace_id` and `observed_at` are stored but not verified.
+- Stage records must share one trace id, not used by another attempt, and fall within five minutes of the attempt. The id is not matched to a distributed trace and the application's honesty is assumed.
 - Statistics: cases with an unscored repeat are excluded from paired comparison; Wilson and McNemar treat cases as independent; replay of an older report differs after a later cost reconciliation.
 - Pareto: latency is P95 of successful attempts only.
-- A proposed dataset version, even a draft, cannot be deleted, so feedback copied into it stays. There is no deletion on request. See the [T10 design](../designs/task-10.md).
-- A judge run whose dataset fails its integrity check on load is not marked failed: the error would stop the worker loop. This needs a corrupted database and was found by reading the code, not reproduced.
+- Erasure removes feedback text from the application's own copies (ADR-18). It does not reach exports, backups, write-ahead logs, copies with a changed case id or provider retention, and content digests remain. A version that held erased content cannot be used again. See the [T10 design](../designs/task-10.md).
 
 ## Migration 0010 and duplicated judge approvals
 

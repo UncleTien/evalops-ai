@@ -37,3 +37,6 @@ web/node_modules/
 web/dist/
 web/test-results/
 web/playwright-report/
+
+# Output of scripts/ci_release_gate.py --out gate-evidence (CI uploads it as an artifact; never source)
+gate-evidence/

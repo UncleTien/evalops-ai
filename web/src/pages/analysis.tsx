@@ -426,6 +426,32 @@ function Decide({ item, onDone }: { item: any; onDone: () => void }) {
   );
 }
 
+function Erase({ item, onDone }: { item: any; onDone: () => void }) {
+  const action = useAction();
+  const [reason, setReason] = useState("");
+  const [scope, setScope] = useState<any>(null);
+  if (scope?.already_erased) return <>erased</>;
+  return (
+    <>
+      {!scope
+        ? <button type="button" onClick={() => void action.run(async () => { setScope(await get(`/feedback/items/${item.id}/erasure`)); return ""; })}>Erase…</button>
+        : (
+          <>
+            <p>Reaches {scope.dataset_versions} dataset version(s), {scope.experiments} run(s), {scope.work_items} case result(s). Cannot be undone. Not reached: {scope.out_of_reach.join("; ")}.</p>
+            {scope.blocked_by_active_run && <p className="stale">A run over a copy is still active. Wait for it to finish or cancel it.</p>}
+            <Field label={`Erasure reason for ${short(item.id)}`}><input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></Field>
+            <Confirm trigger="Erase content…" title="Erase this content everywhere the application copied it?" confirmLabel="Erase"
+              disabled={reason.length < 3 || scope.blocked_by_active_run}
+              onConfirm={() => void action.run(async () => { await post(`/feedback/items/${item.id}/erasure`, { reason, confirm: "erase-content" }); setScope(null); onDone(); return "Erased."; })}>
+              <p>Dataset versions that held it can no longer be used for new runs, judging or release evidence.</p>
+            </Confirm>
+          </>
+        )}
+      {action.note}
+    </>
+  );
+}
+
 export function Feedback() {
   const owner = useOwner();
   const action = useAction();
@@ -496,13 +522,14 @@ export function Feedback() {
         <Async load={items}>
           {(data: any) => (
             <>
-              <Table caption="Feedback items" head={["Item", "Status", "Input", "Output", "Expires", "Decision"]} empty="Nothing in the queue."
+              <Table caption="Feedback items" head={["Item", "Status", "Input", "Output", "Expires", "Decision", ...(owner ? ["Erasure"] : [])]} empty="Nothing in the queue."
                 rows={data.items.map((i: any) => [
                   owner && i.status === "APPROVED"
                     ? <label className="check"><input type="checkbox" checked={picked.includes(i.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, i.id] : picked.filter((x) => x !== i.id))} /> {short(i.id)}</label>
                     : short(i.id),
                   <Badge value={i.status} />, i.input ?? "removed", i.output ?? "removed", when(i.expires_at),
                   i.status === "QUARANTINED" ? <Decide item={i} onDone={items.reload} /> : i.decided_by ? `${i.decided_by}: ${i.expected_answer ?? i.decision_reason}` : "—",
+                  ...(owner ? [<Erase item={i} onDone={items.reload} />] : []),
                 ])} />
               <Pager offset={offset} limit={20} total={data.total} onChange={setOffset} />
             </>
@@ -522,7 +549,7 @@ export function Feedback() {
                 const made: any = await post("/feedback/proposals", { ...draft, item_ids: picked, confirm: "create-draft" });
                 setPicked([]); items.reload(); return `Draft created with ${made.cases} case(s). It is not frozen.`;
               })}>
-              <p>{picked.length} approved item(s) will become cases of {draft.dataset_key}. A dataset is permanent: this copy does not expire with the retention period.</p>
+              <p>{picked.length} approved item(s) will become cases of {draft.dataset_key}. The copy is erased with its source when the retention period ends or when erasure is requested.</p>
             </Confirm>
           </div>
         </section>

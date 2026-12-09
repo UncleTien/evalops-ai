@@ -28,7 +28,7 @@ function Version({ id, onChanged }: { id: string; onChanged: () => void }) {
             <h2>{v.dataset_key} version {v.version} <Badge value={v.state} /></h2>
             <dl>
               <dt>Checksum</dt><dd><code>{v.checksum}</code></dd>
-              <dt>Integrity</dt><dd>{v.integrity_verified ? "verified" : "MISMATCH"}</dd>
+              <dt>Integrity</dt><dd>{v.erased?.length ? `content erased for ${v.erased.join(", ")}: not usable for new work` : v.integrity_verified ? "verified" : "MISMATCH"}</dd>
               <dt>Cases</dt><dd>{v.manifest.cases.length}</dd>
             </dl>
             {v.state === "DRAFT" && owner && (

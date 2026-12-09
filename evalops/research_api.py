@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import feedback, research
+from evalops import erasure, feedback, research
 from evalops.datasets import Contract, Key, Text
 from evalops.diagnosis import STAGES
 from evalops.evaluation import Metric
@@ -127,6 +127,11 @@ class ProposalRequest(Contract):
     item_ids: list[Id] = Field(min_length=1, max_length=500)
     dataset_key: Key
     title: Annotated[str, Field(min_length=3, max_length=250)]
+    confirm: str
+
+
+class ErasureRequest(Contract):
+    reason: Annotated[str, Field(min_length=3, max_length=300)]
     confirm: str
 
 
@@ -336,6 +341,19 @@ def register(router, db_dependency, actor_of) -> None:
                                   reason=body.reason, actor=actor_of(request)[0])
             session.refresh(row)
             return _item_view(row)
+
+    @router.get("/feedback/items/{item_id}/erasure")
+    def erasure_preview(item_id: UUID, session: Db) -> dict:
+        with session.begin():
+            return erasure.preview(session, item_id)
+
+    @router.post("/feedback/items/{item_id}/erasure", status_code=201)
+    def erase_item(item_id: UUID, body: ErasureRequest, request: Request, session: Db) -> dict:
+        if body.confirm != "erase-content":
+            raise DomainError(422, "confirmation_required")
+        with session.begin():
+            return erasure.erase(session, item_id, actor=actor_of(request)[0], reason=feedback.redact(body.reason)[0],
+                                 source="request")
 
     @router.post("/feedback/proposals", status_code=201)
     def propose(body: ProposalRequest, request: Request, session: Db) -> dict:

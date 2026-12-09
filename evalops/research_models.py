@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -41,6 +41,21 @@ class StageEvidence(Base):
     evidence_pointer: Mapped[str] = mapped_column(String(160))
     observed_at: Mapped[datetime] = mapped_column(TS)
     created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class ContentErasure(Base):
+    """Audit record of one erasure. Holds counts and ids, never content. Guards live in migration 0013."""
+
+    __tablename__ = "content_erasure"
+    __table_args__ = (UniqueConstraint("feedback_item_id", name="uq_content_erasure_item"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    feedback_item_id: Mapped[UUID] = mapped_column(_fk("feedback_item.id"))
+    source: Mapped[str] = mapped_column(String(8))
+    actor: Mapped[str] = mapped_column(String(120))
+    reason: Mapped[str] = mapped_column(String(300))
+    detail: Mapped[dict] = mapped_column(JSONB)
+    xact: Mapped[int] = mapped_column(BigInteger, server_default=text("txid_current()"))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
 
@@ -101,6 +116,7 @@ class FeedbackItem(Base):
     proposed_version_id: Mapped[UUID | None] = mapped_column(_fk("dataset_version.id"))
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(TS)
+    copies_expire: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class FeedbackReceipt(Base):

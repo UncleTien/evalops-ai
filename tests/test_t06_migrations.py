@@ -4,6 +4,7 @@
 import pytest
 from alembic import command
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from tests.t02_helpers import check_ledger
 from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
@@ -11,7 +12,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0012_t10_receipt"
+HEAD = "0013_t10_erasure"
 
 
 def revision(env):
@@ -123,4 +124,30 @@ def test_0012_rolls_back_when_empty_and_is_refused_once_a_receipt_exists(env):
         "input": "q", "output": "a"})
     with pytest.raises(RuntimeError, match="0012_t10_receipt downgrade refused"):
         command.downgrade(env.config, "0011_t07_t11")
+    assert revision(env) == HEAD
+
+
+def test_0013_rollback_restores_the_original_guards_and_is_refused_after_an_erasure(env):
+    triggers = ("SELECT tgname, pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal "
+                "AND tgrelid::regclass::text = 'dataset_version' ORDER BY tgname")
+    upgraded = env.sql(triggers)
+    command.downgrade(env.config, "0012_t10_receipt")
+    assert [name for name, _ in env.sql(triggers)] == ["dataset_version_guard_rows", "dataset_version_guard_truncate"]
+    assert "BEFORE INSERT OR DELETE OR UPDATE" in env.sql(triggers)[0][1]
+    with pytest.raises(DBAPIError):
+        env.sql("DELETE FROM dataset_version")
+    command.upgrade(env.config, "head")
+    assert env.sql(triggers) == upgraded
+    command.check(env.config)
+
+    policy = env.client.post("/v1/feedback/policies", json={
+        "name": "erase-rollback", "purpose": "An erasure blocks a rollback.", "sample_percent": 100, "retention_days": 1,
+        "daily_limit": 5}).json()
+    item = env.client.post("/v1/feedback/items", json={
+        "policy_id": policy["id"], "source_ref": "two", "consent_ref": "form-2", "rights_confirmed": True,
+        "input": "q", "output": "a"}).json()["id"]
+    assert env.client.post(f"/v1/feedback/items/{item}/erasure",
+                           json={"reason": "rollback test", "confirm": "erase-content"}).status_code == 201
+    with pytest.raises(RuntimeError, match="0013_t10_erasure downgrade refused"):
+        command.downgrade(env.config, "0012_t10_receipt")
     assert revision(env) == HEAD
