@@ -334,3 +334,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Verification on `3a2191d`** — Fresh clone and empty volume: 715 passed, 0 skipped, 92% coverage, 25 browser tests, typecheck, build, Ruff, mypy, documentation check, lock check, `alembic check` at `0015`, demo, gate steps, pip-audit and npm audit clean. The first clean browser run failed with a 60-second timeout in a setup test (11 passed, 13 not run); the rerun passed 25 of 25. Cause not isolated.
 - **Statuses** — Unchanged. T08 stays BLOCKED. Nothing marked DONE. Not independently validated, no approved rubric, no human labels.
 - **External actions and cost** — No provider request, no push. USD 0. Downloads: development packages and the PostgreSQL image; advisory databases were queried.
+
+## T06 live pilot, stages 1 and 2 (2026-12-09)
+
+- **Authorization** — The owner approved the stage 1 configuration of the pilot plan (two models, six synthetic cases, cap 5000 micro-USD per experiment, a new separate database), then separately and in writing approved stage 2 (resume with 5 more dispatches per experiment). No other provider request was made. Earlier, one read-only credits request was approved and made.
+- **What ran** — A new container `evalops-pilot-pg` with its own volume, migrated to `0015_t08_judge_config`. The development database was not touched. Targets validated, dataset imported and frozen in the new database only, estimate checked (reservation 12 and 87 micro-USD), one single-use budget approval per experiment. Stage 1 sent one request per model and paused, the first case being `p-ext-1`. Stage 2 resumed both and ran to COMPLETED.
+- **Result** — 12 requests, 12 SETTLED, no retry, no error, no hold, no overrun, no breach. Returned model equals the requested model in 12 of 12. Spend 8 and 64 micro-USD. All applicable metrics PASS. Details and per-item results are in the [live verification checklist](docs/testing/t06_live_verification_checklist.md).
+- **Not matching or unverified** — The account balance fell by 0.000017869 USD while the ledger shows 0.000072 USD, cause unknown. mistral-nemo reported no serving provider. Reported and computed cost differ by 1 to 2 micro-USD on 8 of 12 attempts. The optional gate and replay step was not run.
+- **Statuses** — Unchanged. T06 stays BLOCKED, waiting for the owner's written decision. Nothing marked DONE. The pilot database and container were kept as evidence. No push.
+- **Cost** — About USD 0.000072 recorded by the ledger (12 requests).

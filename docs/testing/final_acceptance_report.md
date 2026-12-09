@@ -186,3 +186,9 @@ The two coverage figures measure the same `evalops` package in different ways: t
 - Architecture was not confirmed with `uname -m`.
 
 **What this does and does not establish.** The workflows passed for commit `1ef0503`, a documentation-only successor of the verified code build `3a2191d`. No real provider, real application, human label or independent review is involved. No task changed status because of this run: T06 to T14 stay BLOCKED or WAITING_CONFIRMATION as listed in the handoff, and nothing is production ready.
+
+## T06 live pilot evidence (2026-12-09)
+
+The owner approved and ran the two-stage pilot of the [pilot plan](llm_pilot_plan.md) against OpenRouter in a separate disposable database. 12 requests (6 each for `mistralai/mistral-nemo` and `openai/gpt-4o-mini`) all settled with no retry, error, hold, overrun or budget breach. The returned model equalled the requested model in 12 of 12 attempts and all applicable metrics passed on the six synthetic cases. The ledger recorded 72 micro-USD.
+
+Not established: the account balance fell by 0.000017869 USD against 0.000072 USD in the ledger (unexplained); mistral-nemo reported no serving provider; reported and computed cost differed by 1 to 2 micro-USD on 8 of 12 attempts; the optional gate and replay step was not run. Six synthetic cases say nothing about model quality. Per-item results are in the [live verification checklist](t06_live_verification_checklist.md). This does not accept T06, which stays BLOCKED until the owner records a written decision.
