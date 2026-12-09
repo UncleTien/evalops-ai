@@ -24,7 +24,7 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 | A05 | Cap respected, holds, one settlement, judge counted | SQL ledger invariants independent of the code | `test_t06_financial.py`, `test_t12_workspace.py` | PASS (simulated money) | No real charge observed |
 | A06 | Explicit baseline approval with history | API and browser | `test_t03_*`, `web/e2e` | PASS | |
 | A07 | Case classes visible, incompatible pairs rejected | API and browser | `test_t03_*`, `targets.spec.ts` | PASS | Comparisons not stored |
-| A08 | Exit codes 0, 10, 20, 30 and replay | CLI processes, demo | `test_t03_cli.py`, `scripts/demo.py` | PASS | GitHub Actions not run for this branch |
+| A08 | Exit codes 0, 10, 20, 30 and replay | CLI processes, demo | `test_t03_cli.py`, `scripts/demo.py` | PASS | The 2026-12-09 GitHub Actions run of `1ef0503` passed, see the last section. Earlier builds were not run on GitHub |
 | A09 | Reports agree, screens handle states | Browser journeys | `web/e2e` (25 tests) | PASS (keyless), BLOCKED (real pilot) | Chrome only |
 | A10 | Local trace hierarchy, outage changes nothing | Fault injection | `test_t04_telemetry.py` | PASS | No new external export |
 | A11 | Refused destinations never connect, typed errors | Transport doubles and loopback | `test_http_target.py`, `test_t05_*` | PASS | No real application |
@@ -85,6 +85,7 @@ With the owner's approval of 2026-12-09, exactly these three fingerprints were a
 - Nothing was pushed, merged, released or deployed.
 - Expected workflows on push: CI (jobs for tests and browser journeys), Evaluation gate, Security.
 - Unverified on GitHub: x86_64 Linux, the runner's Node and Chrome versions, job durations within the 20-minute limit, and the Secrets job.
+- *Update, 2026-12-09:* the branch was pushed with the owner's permission and these workflows ran on `1ef0503`. See [GitHub Actions verification](#github-actions-verification-of-1ef0503-2026-12-09). The three bullets above record the state before that push.
 
 ## Open items
 
@@ -98,7 +99,7 @@ Pilot approval; ADR-07 methods; ADR-18 erasure semantics (product and legal); AD
 
 ## External verification blocked
 
-Real model inference and billing, a real external application, real human labels, GitHub Actions for this branch (including the Secrets job), independent review.
+Real model inference and billing, a real external application, real human labels, independent review. GitHub Actions ran for `1ef0503` (see the last section); its secret scan covered 20 of the 49 pushed commits.
 
 ## T08 judge configuration freeze (2026-12-09, ADR-20)
 
@@ -109,7 +110,7 @@ Code build `3a2191d` (commits `6954a81`, `3a2191d`) on `feat/t12-functional-work
 | Fresh clone, empty database, new secrets | pytest 715 passed, 0 failed, 0 skipped, 92% coverage of `evalops/`. Browser 25 passed. TypeScript check, build, Ruff, mypy (38 files), documentation check, `uv lock --check`, `alembic check` at `0015_t08_judge_config`, demo and the five gate steps clean. pip-audit and npm audit: no known vulnerability |
 | New tests | `test_t08_judge_config.py` (13 tests) and a `0015` rollback test on an isolated database. Existing assertions were not weakened. One existing erasure fixture now asks for `held_out_percent: 0`, because it tests erasure and its random case could land in the held-out split |
 | First clean browser run | Failed: the setup test of `targets.spec.ts` timed out after 60 seconds, 11 passed and 13 did not run. It followed two overlapping verification runs that I had stopped. A second clean run passed 25 of 25. The cause was not isolated, so intermittent slowness cannot be excluded |
-| Not run | GitHub Actions. Any external request except package and image downloads and advisory queries |
+| Not run on this build | GitHub Actions ran later on `1ef0503`, a documentation-only successor, see the last section. Any external request except package and image downloads and advisory queries |
 
 **Secret scan of the freeze commits (2026-12-09).**
 
@@ -132,3 +133,56 @@ Code build `3a2191d` (commits `6954a81`, `3a2191d`) on `feat/t12-functional-work
 | Human labels available | No |
 
 The freeze orders the work. It does not show that any judge is accurate or unbiased. T08 stays BLOCKED.
+
+## GitHub Actions verification of `1ef0503` (2026-12-09)
+
+This section records the first GitHub Actions run of this branch. It is separate from the local verification above. The branch was pushed with the owner's written permission. The evidence below comes from the run, job and step logs read afterwards through the API. Nothing was rerun.
+
+**Workflows.** All three correspond to commit `1ef0503`, ran on `push`, as attempt 1, completed successfully, and had no failed, skipped, cancelled or retried job.
+
+| Workflow | Run | Result |
+|---|---|---|
+| Security | 48230115314 | success |
+| CI | 48230115344 | success |
+| Evaluation gate | 48230115299 | success |
+
+**Jobs.** All on `ubuntu-latest`, image Ubuntu 26.04.
+
+| Job | Duration |
+|---|---|
+| Dependency audit (pip-audit) | 20 s |
+| Secret scan (gitleaks) | 7 s |
+| Tests (PostgreSQL 16.15) | 5 min 38 s |
+| Browser journeys (Chrome) | 1 min 39 s |
+| Keyless mock release gate | 44 s |
+
+**Tests and coverage.**
+
+| Metric | Result |
+|---|---|
+| Backend pytest | 715 passed, 0 failed, 0 errors, 0 skipped, 292.9 s |
+| Playwright | 25 passed, 0 failed, 0 skipped, 0 did not run, about 1.2 min, no retry and no flaky report |
+| Combined line and branch coverage | 92%, from the terminal table of `--cov=evalops` (6,592 statements, 1,768 branches) |
+| Line coverage | 92.8%, from the CI summary |
+| Migration head | `0015_t08_judge_config` on PostgreSQL 16.15 |
+
+The two coverage figures measure the same `evalops` package in different ways: the terminal figure combines lines and branches, the summary figure counts lines only. They do not contradict each other.
+
+**Static checks and audits, all successful in CI.** Documentation consistency, Ruff, mypy (38 files, no issues), TypeScript `tsc --noEmit`, Vite production build, `alembic check` (no new upgrade operations), `uv lock --check`, npm audit (0 vulnerabilities) and pip-audit (71 packages, 0 reported vulnerabilities). These are automated dependency and style checks. They are not a security certification or an independent security review.
+
+**Evaluation gate.** The run confirmed the three expected outcomes: PASS with exit 0 (`all_rules_passed`), FAIL with exit 10 (`no-regressions:above_maximum`, `critical_regression`) and INCONCLUSIVE with exit 20 (`evidence_missing`, `metric_not_run`). This shows the gate returns the expected outcomes on its fixtures. It does not show that the gate rules never changed or that they were validated independently against earlier versions.
+
+**Architecture.** The runner image is Ubuntu 26.04. Linux x86_64 is inferred from toolchain and container identifiers in the logs: `cpython-3.13.18-linux-x86_64-gnu`, a uv tool path containing `x86_64`, a cache key containing `x86_64-unknown-linux-gnu`, the Gitleaks cache `linux-x64` and PostgreSQL `x86_64-pc-linux-musl`. Direct `uname -m` confirmation was not recorded, so the architecture is not directly verified.
+
+**Secret scan, with a scope limit.** GitHub Actions Gitleaks 8.24.3 completed successfully with zero findings over a 20-commit first-parent scan range. The action ran `--no-merges --first-parent caa7f1b^..1ef0503`. **The CI secret scan did not cover all 49 newly pushed commits.** It did not scan the whole repository history. `.gitleaksignore` was present during the scan.
+
+- The earlier local offline scan reported zero findings over 85 scanned commits. It is separate from the GitHub Actions evidence and is not part of it.
+- The repository graph held 86 commits at `8192821` and the scanner reported 85. The reason has not been established. One commit in the graph is a merge commit, so exclusion of merge commits may explain the difference; this is an unverified hypothesis.
+- The 29 pushed commits older than `caa7f1b` have only local scan evidence.
+
+**Warnings and open limitations.**
+- The Gitleaks action logged Node deprecation warnings `DEP0040` and `DEP0169`. They did not fail the workflow.
+- The slow local browser run (a setup test timed out once) was never explained. The GitHub browser job passed without retries.
+- Architecture was not confirmed with `uname -m`.
+
+**What this does and does not establish.** The workflows passed for commit `1ef0503`, a documentation-only successor of the verified code build `3a2191d`. No real provider, real application, human label or independent review is involved. No task changed status because of this run: T06 to T14 stay BLOCKED or WAITING_CONFIRMATION as listed in the handoff, and nothing is production ready.
