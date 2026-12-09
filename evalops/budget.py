@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
+from evalops.database import required
 from evalops.execution import Attempt, BudgetAccount, BudgetEvent, Experiment
 
 MICRO_PER_USD = 1_000_000
@@ -162,11 +163,11 @@ def ledger_view(session: Session, experiment_id: UUID) -> dict:
     unreconciled = session.scalar(select(func.count()).where(
         Attempt.experiment_id == experiment_id, Attempt.reconciliation.is_(None),
         (Attempt.state == "AMBIGUOUS") | ((Attempt.state == "SETTLED") & (Attempt.cost_provenance == "UNKNOWN"))))
-    manifest = session.get(Experiment, experiment_id).manifest
+    manifest = required(session.get(Experiment, experiment_id)).manifest
     evaluation_only = manifest["budget"]["cost_provenance"] == "unknown"
     fixture = manifest["target"]["mode"] == "http" and not evaluation_only
     llm = manifest["target"]["mode"] == "llm"
-    by_provenance = {}
+    by_provenance: dict[str, int] = {}
     for event in events:
         by_provenance[event.provenance] = by_provenance.get(event.provenance, 0) + event.d_spent
     extra = {}

@@ -17,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28,<1",
+    "mypy>=1.15",
     "opentelemetry-proto>=1.46.1",
     "opentelemetry-sdk>=1.46.1",
     "pip-audit>=2.10.1",
@@ -51,3 +52,14 @@ ignore = ["B008", "S101"]
 [tool.coverage.run]
 source = ["evalops"]
 branch = true
+
+[tool.mypy]
+python_version = "3.13"
+files = ["evalops"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["jsonschema", "jsonschema.*"]  # ships no type information
+ignore_missing_imports = true

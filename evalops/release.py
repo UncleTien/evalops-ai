@@ -8,7 +8,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from evalops import budget, telemetry_export
-from evalops.database import DatasetVersion
+from evalops.database import (
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import Contract, Key, digest
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Experiment, Job, WorkItem
@@ -33,13 +36,13 @@ class ApprovalRequest(Contract):
 def build_evidence(session: Session, experiment_id: UUID) -> dict:
     """Immutable, canonical snapshot of a finished experiment. Same terminal experiment, same snapshot."""
     experiment = session.get(Experiment, experiment_id)
-    job = session.get(Job, experiment_id)
     if experiment is None:
         raise DomainError(404, "experiment_not_found")
+    job = required(session.get(Job, experiment_id))
     if job.state in ("QUEUED", "RUNNING", "CANCEL_REQUESTED", "PAUSED"):
         raise DomainError(409, "experiment_not_finished")
     manifest = experiment.manifest
-    version = session.get(DatasetVersion, experiment.dataset_version_id)
+    version = required(session.get(DatasetVersion, experiment.dataset_version_id))
     stored = intact_cases(version)
     if version.checksum != manifest["dataset"]["checksum"]:
         raise DomainError(409, "dataset_checksum_mismatch")
@@ -131,7 +134,7 @@ def approve_baseline(session: Session, request: ApprovalRequest) -> BaselineAppr
     if request.confirm != CONFIRMATION:
         raise DomainError(422, "confirmation_required")
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 2))"), {"k": f"baseline:{request.scope_key}"})
-    current = current_approval(session, request.scope_key)
+    current = current_approval(session, request.scope_key)  # None before the first approval of a scope
     if (current.id if current else None) != request.expected_predecessor_id:
         raise DomainError(409, "predecessor_conflict")
     evidence = build_evidence(session, request.experiment_id)
@@ -166,7 +169,7 @@ def approval_meta(row: BaselineApproval) -> dict:
 
 
 def approval_view(session: Session, row: BaselineApproval) -> dict:
-    current = current_approval(session, row.scope_key)
+    current = required(current_approval(session, row.scope_key))
     return {**approval_meta(row), "reason": row.reason, "superseded": current.id != row.id,
             "superseded_by": None if current.id == row.id else str(current.id), "evidence_class": row.evidence["evidence_class"]}
 
@@ -189,7 +192,7 @@ def evaluate_candidate(session: Session, *, scope_key: str | None, approval_id: 
         if approval is None:
             raise DomainError(404, "baseline_not_found")
     else:
-        approval = current_approval(session, scope_key)
+        approval = current_approval(session, required(scope_key))  # callers give an approval id or a scope
     if approval is None:
         return {"gate_version": "1", "verdict": "INCONCLUSIVE", "exit_code": EXIT_CODES["INCONCLUSIVE"], "rejected": False,
                 "persisted": False, "release_eligible": False, "reasons": ["baseline_missing"], "scope_key": scope_key,
@@ -222,8 +225,8 @@ class IncompatibleComparison(Exception):
 
 
 def report_view(session: Session, row: GateReport) -> dict:
-    approval = session.get(BaselineApproval, row.baseline_approval_id)
-    current = current_approval(session, approval.scope_key)
+    approval = required(session.get(BaselineApproval, row.baseline_approval_id))
+    current = required(current_approval(session, approval.scope_key))
     telemetry = {"candidate": telemetry_export.summary(session, row.candidate_experiment_id),
                  "baseline": telemetry_export.summary(session, approval.experiment_id)}
     return {**row.report, "telemetry": telemetry, "report_id": str(row.id), "report_digest": row.report_digest, "persisted": True,
@@ -241,7 +244,7 @@ def replay(session: Session, report_id: UUID) -> dict:
     row = session.get(GateReport, report_id)
     if row is None:
         raise DomainError(404, "report_not_found")
-    approval = session.get(BaselineApproval, row.baseline_approval_id)
+    approval = required(session.get(BaselineApproval, row.baseline_approval_id))
     _, policy = load_policy(session, row.report["policy"]["policy_key"], row.report["policy"]["version"])
     again = evaluate_gate(approval.evidence, row.candidate_evidence, policy, baseline_meta=approval_meta(approval))
     live = build_evidence(session, row.candidate_experiment_id)

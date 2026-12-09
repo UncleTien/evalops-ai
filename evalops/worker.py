@@ -28,7 +28,10 @@ from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from evalops import approvals, budget, feedback, judge
-from evalops.database import DatasetVersion
+from evalops.database import (
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import Case
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.evaluation import Evidence, Result, evaluate
@@ -630,7 +633,7 @@ def reconcile_hold(session: Session, attempt_id: UUID, *, actual_micro: int | No
                               .execution_options(populate_existing=True)).scalar_one_or_none()
     if attempt is None:
         raise LookupError("attempt")
-    experiment = session.get(Experiment, attempt.experiment_id)
+    experiment = required(session.get(Experiment, attempt.experiment_id))
     if experiment.manifest["budget"]["cost_provenance"] == "unknown":
         raise ValueError("evaluation_only_reconciliation_unsupported")
     held = attempt.state == "AMBIGUOUS" or (attempt.state == "SETTLED" and attempt.cost_provenance == "UNKNOWN")

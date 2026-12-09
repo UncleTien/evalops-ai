@@ -1,14 +1,17 @@
 """Deterministic evaluation of already-captured evidence. No target execution."""
 
 from statistics import fmean
-from typing import Literal
+from typing import (
+    Any,
+    Literal,
+    cast,
+)
 
 from pydantic import Field, JsonValue
 
 from evalops.datasets import (
     MAX_CONTENT_BYTES,
     MISSING,
-    SUITE,
     AnswerKey,
     Case,
     Contract,
@@ -34,10 +37,10 @@ class Evidence(Contract):
 
 
 class Result(Contract):
-    suite: Literal["engine-verification"] = SUITE
+    suite: Literal["engine-verification"] = "engine-verification"
     case_id: str
     metric: Metric
-    version: Literal["1"] = VERSION
+    version: Literal["1"] = "1"
     status: Status
     score: float | None = None
     numerator: int | None = None
@@ -47,9 +50,9 @@ class Result(Contract):
 
 
 class Aggregate(Contract):
-    suite: Literal["engine-verification"] = SUITE
+    suite: Literal["engine-verification"] = "engine-verification"
     metric: Metric
-    version: Literal["1"] = VERSION
+    version: Literal["1"] = "1"
     planned: int
     eligible: int
     valid: int
@@ -64,9 +67,9 @@ def _equal(left: JsonValue | object, right: JsonValue | object) -> bool:
         return left == right
     if type(left) is not type(right):
         return False
-    if isinstance(left, list):
+    if isinstance(left, list) and isinstance(right, list):
         return len(left) == len(right) and all(_equal(a, b) for a, b in zip(left, right, strict=True))
-    if isinstance(left, dict):
+    if isinstance(left, dict) and isinstance(right, dict):
         return left.keys() == right.keys() and all(_equal(value, right[key]) for key, value in left.items())
     return left == right
 
@@ -74,7 +77,7 @@ def _equal(left: JsonValue | object, right: JsonValue | object) -> bool:
 def evaluate(metric: Metric, case: Case, evidence: Evidence) -> Result:
     if metric not in METRIC_TASK:
         raise ValueError("Unknown metric")
-    identity = {"case_id": case.id, "metric": metric}
+    identity: dict[str, Any] = {"case_id": case.id, "metric": metric}
     if case.task_type != METRIC_TASK[metric]:
         return Result(**identity, status="N/A", denominator=0, reason="inapplicable")
     expected = case.expected
@@ -82,7 +85,8 @@ def evaluate(metric: Metric, case: Case, evidence: Evidence) -> Result:
         case.task_type == "extraction" and not isinstance(expected, ExtractionKey)
     ):
         return Result(**identity, status="EVALUATOR_ERROR", denominator=0, reason="invalid_reference")
-    denominator = len(expected.paths) if metric == "field-accuracy" else 1
+    key = cast(Any, expected)  # the check above matched the key type to the task, and the metric to the task
+    denominator = len(key.paths) if metric == "field-accuracy" else 1
     if evidence.status != "OBSERVED" or evidence.output is None:
         status = evidence.status if evidence.status != "OBSERVED" else "MISSING"
         return Result(**identity, status=status, denominator=denominator, reason=status.lower())
@@ -90,25 +94,25 @@ def evaluate(metric: Metric, case: Case, evidence: Evidence) -> Result:
     failed_paths = []
     reason = "scored"
     if metric == "exact-match":
-        numerator = int(output in expected.answers)
+        numerator = int(output in key.answers)
     elif metric == "normalized-exact-match":
-        numerator = int(any(normalize(output) == normalize(alias) for alias in expected.answers))
+        numerator = int(any(normalize(output) == normalize(alias) for alias in key.answers))
     else:
         try:
             parsed = parse_json(output)
         except ValueError:
             if metric == "field-accuracy":
                 return Result(**identity, status="MISSING", denominator=denominator, reason="invalid_json")
-            parsed = MISSING
+            parsed = cast(Any, MISSING)
             reason = "invalid_json"
         if metric == "schema-validity":
-            numerator = int(parsed is not MISSING and inline_schema_validator(expected.schema_document).is_valid(parsed))
+            numerator = int(parsed is not MISSING and inline_schema_validator(key.schema_document).is_valid(parsed))
             if parsed is not MISSING and not numerator:
                 reason = "schema_violation"
         else:
             failed_paths = [
-                path for path in expected.paths
-                if not _equal(at_pointer(expected.value, path), at_pointer(parsed, path))
+                path for path in key.paths
+                if not _equal(at_pointer(key.value, path), at_pointer(parsed, path))
             ]
             numerator = denominator - len(failed_paths)
     return Result(
@@ -126,7 +130,7 @@ def aggregate(metric: Metric, results: list[Result]) -> Aggregate:
             raise ValueError("Aggregation requires one result per case and matching metric/version")
         seen.add(result.case_id)
         counts[result.status] = counts.get(result.status, 0) + 1
-    scores = [result.score for result in results if result.status in ("PASS", "FAIL")]
+    scores = [cast(float, result.score) for result in results if result.status in ("PASS", "FAIL")]
     eligible = len(results) - counts.get("N/A", 0)
     valid = len(scores)
     return Aggregate(

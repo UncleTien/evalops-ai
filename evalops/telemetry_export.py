@@ -18,6 +18,7 @@ import time
 from base64 import b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
 
@@ -25,6 +26,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+from evalops.database import required
 from evalops.telemetry import sanitize, trace_id_for
 
 log = logging.getLogger("evalops.telemetry.export")
@@ -128,6 +130,7 @@ def _ns(value: datetime) -> str:
 
 
 def _attr(key: str, value) -> dict:
+    body: dict[str, Any]
     if isinstance(value, bool):
         body = {"boolValue": value}
     elif isinstance(value, int):
@@ -452,7 +455,9 @@ def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink, con
                 "requests": 0}
     start = min(r["start_time"] for r in locals_.values())
     end = max(r["end_time"] for r in locals_.values())
-    remote, polls, before, truncated, duplicates = {}, 0, sink.read_requests, False, set()
+    remote: dict[str, dict] = {}
+    duplicates: set[str] = set()
+    polls, before, truncated = 0, sink.read_requests, False
     while sink.read_requests - before < max(config.max_read_requests, 1):  # exact total request budget, pages included
         polls += 1
         got, truncated = sink.observations(trace_id, start, end, budget=max(config.max_read_requests, 1) - (sink.read_requests - before))
@@ -469,7 +474,8 @@ def confirm(sessions: sessionmaker, experiment_id: UUID, sink: OtlpJsonSink, con
         if set(locals_) <= set(remote) or sink.read_requests - before >= max(config.max_read_requests, 1):
             break
         sleep(config.poll_interval_s)
-    confirmed, mismatched = [], {}
+    confirmed: list[str] = []
+    mismatched: dict[str, str] = {}
     for oid, local in locals_.items():
         if oid in remote:
             reason = "duplicate_remote_id" if oid in duplicates else _remote_matches(local, remote[oid], experiment_id, config, trace_id)
@@ -542,7 +548,7 @@ def status(session, experiment_id: UUID, config: ExportConfig | None) -> dict:
                            "redactions": int(sum(r[3] for r in rows)), "orphan_parents": sum(r[4] for r in rows)},
         "export": {"configured": config is not None, "overall": overall, "by_status": exports, "error_classes": errors,
                    "destinations": destinations,
-                   "destination_matches_config": (bool(config) and all(d["destination"] == config.destination for d in destinations))
+                   "destination_matches_config": (bool(config) and all(d["destination"] == required(config).destination for d in destinations))
                    if destinations else None,
                    # open spans are evidence that cannot be exported yet, so they count against full delivery
                    "all_delivered": complete, "delivered_partial": bool(delivered) and not complete},

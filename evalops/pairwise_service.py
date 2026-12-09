@@ -10,7 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from evalops import calibration, pairwise
-from evalops.database import DatasetVersion
+from evalops.database import (
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import digest
 from evalops.execution import Attempt, Experiment, Job, WorkItem
 from evalops.experiments import DomainError, intact_cases
@@ -31,13 +34,12 @@ def _outputs(session: Session, experiment_id: UUID) -> dict[str, UUID]:
 
 def create_study(session: Session, *, name: str, experiment_a: UUID, experiment_b: UUID, rubric_ids: list[UUID],
                  thresholds: dict, seed: int, actor: str) -> PairStudy:
-    experiments = [session.get(Experiment, experiment_a), session.get(Experiment, experiment_b)]
-    if any(e is None for e in experiments):
+    first, second = session.get(Experiment, experiment_a), session.get(Experiment, experiment_b)
+    if first is None or second is None:
         raise DomainError(404, "experiment_not_found")
-    first, second = experiments
     if first.id == second.id or first.manifest["dataset"]["checksum"] != second.manifest["dataset"]["checksum"]:
         raise DomainError(409, "pair_runs_not_comparable")
-    if any(session.get(Job, e.id).state not in FINISHED for e in experiments):
+    if any(required(session.get(Job, e.id)).state not in FINISHED for e in (first, second)):
         raise DomainError(409, "experiment_not_finished")
     criteria = []
     for rubric_id in rubric_ids:
@@ -49,7 +51,7 @@ def create_study(session: Session, *, name: str, experiment_a: UUID, experiment_
                          "checksum": rubric.checksum})
     if len({c["key"] for c in criteria}) != len(criteria):
         raise DomainError(422, "duplicate_criterion")
-    cases = intact_cases(session.get(DatasetVersion, first.dataset_version_id))
+    cases = intact_cases(required(session.get(DatasetVersion, first.dataset_version_id)))
     left, right = _outputs(session, first.id), _outputs(session, second.id)
     items = [{"case_id": c, "family": cases[c].get("source_family", c), "work_item_a": str(left[c]),
               "work_item_b": str(right[c])} for c in sorted(cases) if c in left and c in right]
@@ -88,8 +90,8 @@ def owes_labels(session: Session, study: PairStudy, reviewer: str) -> bool:
 def _presented(session: Session, study: PairStudy, item: dict, cases: dict, swapped: bool) -> dict:
     outputs = []
     for key in ("work_item_a", "work_item_b"):
-        work = session.get(WorkItem, UUID(item[key]))
-        outputs.append(session.get(Attempt, work.final_attempt_id).output)
+        work = required(session.get(WorkItem, UUID(item[key])))
+        outputs.append(required(session.get(Attempt, work.final_attempt_id)).output)
     if swapped:
         outputs.reverse()
     case = cases[item["case_id"]]
@@ -98,7 +100,8 @@ def _presented(session: Session, study: PairStudy, item: dict, cases: dict, swap
 
 
 def _cases(session: Session, study: PairStudy) -> dict:
-    return intact_cases(session.get(DatasetVersion, session.get(Experiment, study.experiment_a).dataset_version_id))
+    experiment = required(session.get(Experiment, study.experiment_a))
+    return intact_cases(required(session.get(DatasetVersion, experiment.dataset_version_id)))
 
 
 def assignment(session: Session, study_id: UUID, reviewer: str) -> dict:
@@ -231,10 +234,10 @@ def report(session: Session, config: dict) -> dict:
     between, pooled = [], []
     for first, second in combinations(reviewers, 2):
         shared = sorted(set(by_reviewer[first]) & set(by_reviewer[second]))
-        rows = [(family[c], pairwise.CODES[by_reviewer[first][c].preference], pairwise.CODES[by_reviewer[second][c].preference])
-                for c in shared if "cannot_judge" not in (by_reviewer[first][c].preference, by_reviewer[second][c].preference)]
-        entry = {"reviewers": [first, second], "shared": len(shared), "excluded_for_abstention": len(shared) - len(rows),
-                 "preference": pairwise.agreement(rows, [0, 1, 2], weighted=False, seed=study.seed), "criteria": {}}
+        coded = [(family[c], pairwise.CODES[by_reviewer[first][c].preference], pairwise.CODES[by_reviewer[second][c].preference])
+                 for c in shared if "cannot_judge" not in (by_reviewer[first][c].preference, by_reviewer[second][c].preference)]
+        entry: dict = {"reviewers": [first, second], "shared": len(shared), "excluded_for_abstention": len(shared) - len(coded),
+                 "preference": pairwise.agreement(coded, [0, 1, 2], weighted=False, seed=study.seed), "criteria": {}}
         for criterion in study.criteria:
             scale = list(range(criterion["scale_min"], criterion["scale_max"] + 1))
             scored = [(family[c], by_reviewer[first][c].scores[criterion["key"]][side],
@@ -254,7 +257,7 @@ def report(session: Session, config: dict) -> dict:
                                          exact_agreement=min(exact) if exact else None,
                                          kappa=min(kappas) if kappas and None not in kappas else None)
 
-    scores = {}
+    scores: dict[str, dict] = {}
     for criterion in study.criteria:
         for side in ("a", "b"):
             values = [r.scores[criterion["key"]][side] for r in labels if r.scores]
@@ -306,13 +309,13 @@ def _judge_section(session: Session, study: PairStudy, run_id: UUID, reference: 
     consistent = {case_id: v[False] for case_id, v in verdicts.items()
                   if v.get(False) is not None and v.get(False) == v.get(True)}
     shared = sorted(set(consistent) & set(reference))
-    rows = [(family[c], pairwise.CODES[consistent[c]], pairwise.CODES[reference[c]]) for c in shared]
+    rows = [(family[c], pairwise.CODES[required(consistent[c])], pairwise.CODES[reference[c]]) for c in shared]
     return {
         "judge_run_id": str(run.id), "checksum": run.checksum,
         "evidence": "simulated judge" if run.profile.get("adapter") == "mock-judge" else "model judge",
         "position": pairwise.position_effect(ordered),
         "agreement_with_reference": pairwise.agreement(rows, [0, 1, 2], weighted=False, seed=study.seed),
-        "self_preference": pairwise.self_preference([(family[c], consistent[c], reference[c]) for c in shared], own,
+        "self_preference": pairwise.self_preference([(family[c], required(consistent[c]), reference[c]) for c in shared], own,
                                                     seed=study.seed) if own else None,
         "note": "Only cases where the judge chose the same candidate in both orders are compared with the reference.",
     }

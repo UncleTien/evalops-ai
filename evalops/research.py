@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 
 from evalops import budget, calibration, diagnosis, pairwise_service, pareto, stats
 from evalops import release as rel
-from evalops.database import DatasetVersion
+from evalops.database import (
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import digest
 from evalops.execution import Attempt, Experiment, Job, WorkItem
 from evalops.experiments import DomainError, intact_cases
@@ -27,12 +30,12 @@ from evalops.workspace_models import JudgeAttempt, JudgeRun, RubricVersion
 
 def _evidence(session: Session, experiment_id: UUID) -> tuple[Experiment, dict]:
     evidence = rel.build_evidence(session, experiment_id)  # refuses unfinished and paused experiments
-    return session.get(Experiment, experiment_id), evidence
+    return required(session.get(Experiment, experiment_id)), evidence
 
 
 def _cases(session: Session, experiment: Experiment) -> dict[str, dict]:
     version = session.get(DatasetVersion, experiment.dataset_version_id)
-    return intact_cases(version)
+    return intact_cases(required(version))
 
 
 # ---- T07 -------------------------------------------------------------------------------------------------------------
@@ -56,7 +59,7 @@ def paired_result(session: Session, config: dict) -> dict:
     metrics = config["metrics"]
     if any(m not in baseline["scoring"]["metrics"] for m in metrics) or config["primary_metric"] not in metrics:
         raise DomainError(422, "metric_not_run")
-    families = {case_id: case["source_family"] for case_id, case in _cases(session, experiment).items()}
+    families = {case_id: case["source_family"] for case_id, case in _cases(session, required(experiment)).items()}
     results = {m: stats.paired(baseline, candidate, m, families=families, cluster=config["cluster"], seed=config["seed"],
                                resamples=config["resamples"]) for m in metrics}
     adjusted = stats.holm({m: r["mcnemar_p"] for m, r in results.items() if r["mcnemar_p"] is not None})
@@ -95,6 +98,7 @@ def pareto_result(session: Session, config: dict) -> dict:
         if _cohort(manifest) != reference:
             points.append(point | {"excluded_reason": "incompatible_cohort"})
             continue
+        job = required(job)
         if job.state != "COMPLETED" or job.completion != "COMPLETE":
             points.append(point | {"excluded_reason": "incomplete_run"})
             continue
@@ -115,7 +119,7 @@ def pareto_result(session: Session, config: dict) -> dict:
         point["cost_provenance"] = "unknown" if unknown else ledger["cost_class"]
         latencies = list(session.scalars(select(Attempt.latency_ms).where(
             Attempt.experiment_id == experiment.id, Attempt.target_status == "OK", Attempt.latency_ms.is_not(None))))
-        point["latency_p95_ms"] = pareto.percentile_rank(latencies, 0.95)
+        point["latency_p95_ms"] = pareto.percentile_rank([v for v in latencies if v is not None], 0.95)
         point["latency_n"] = len(latencies)
         point["latency_provenance"] = "simulated" if manifest["target"]["mode"] == "mock" else "measured-wall"
         point["evidence_digest"] = evidence["evidence_digest"]
@@ -175,9 +179,9 @@ def diagnosis_result(session: Session, config: dict) -> dict:
             {"stage": row.stage, "status": row.status, "evidence_pointer": row.evidence_pointer,
              "trace_id": row.trace_id, "observed_at": row.observed_at})
     users: dict[str, set[UUID]] = {}
-    for attempt_id, rows in records.items():
-        for row in rows:
-            users.setdefault(row["trace_id"], set()).add(attempt_id)
+    for attempt_id, stage_rows in records.items():
+        for stage_row in stage_rows:
+            users.setdefault(stage_row["trace_id"], set()).add(attempt_id)
     windows = {a.id: (a.created_at, a.settled_at or a.created_at) for a in session.scalars(
         select(Attempt).where(Attempt.experiment_id == experiment_id))}
     cases, attributions = [], {}
@@ -186,9 +190,10 @@ def diagnosis_result(session: Session, config: dict) -> dict:
         if item.repeat_index != 0:
             continue  # one episode per case: the registered diagnostic unit
         outcome = diagnosis.black_box(item.state, item.evaluation or [])
-        trace = records.get(item.final_attempt_id, [])
+        final = item.final_attempt_id
+        trace = records.get(final, []) if final else []
         aware = diagnosis.attribute(
-            trace, outcome=outcome, window=windows.get(item.final_attempt_id),
+            trace, outcome=outcome, window=windows.get(final) if final else None,
             foreign_traces={t for t, ids in users.items() if ids - {item.final_attempt_id}})
         attributions[item.case_id] = aware
         cases.append({"case_id": item.case_id, "attempt_id": str(item.final_attempt_id) if item.final_attempt_id else None,
@@ -216,7 +221,7 @@ def create_study(session: Session, *, name: str, judge_run_id: UUID, seed: int, 
     if run.pair_experiment_id is not None:
         raise DomainError(409, "pairwise_run_has_no_scores")
     experiment = session.get(Experiment, run.experiment_id)
-    families = {case_id: c["source_family"] for case_id, c in _cases(session, experiment).items()}
+    families = {case_id: c["source_family"] for case_id, c in _cases(session, required(experiment)).items()}
     rows = session.execute(select(WorkItem.id, WorkItem.case_id).join(JudgeAttempt, JudgeAttempt.work_item_id == WorkItem.id)
                            .where(JudgeAttempt.judge_run_id == run.id, WorkItem.final_attempt_id.is_not(None))
                            .order_by(WorkItem.case_id, WorkItem.repeat_index)).all()
@@ -236,7 +241,8 @@ def _study(session: Session, study_id: UUID) -> tuple[CalibrationStudy, JudgeRun
     if study is None:
         raise DomainError(404, "study_not_found")
     run = session.get(JudgeRun, study.judge_run_id)
-    return study, run, session.get(RubricVersion, run.rubric_id)
+    run = required(run)
+    return study, run, required(session.get(RubricVersion, run.rubric_id))
 
 
 def labelled(session: Session, study_id: UUID, reviewer: str) -> set[str]:
@@ -248,15 +254,15 @@ def assignment(session: Session, study_id: UUID, reviewer: str) -> dict:
     """Blinded: only input, reference and output, in a reviewer-specific order. No target, judge or other labels."""
     study, run, rubric = _study(session, study_id)
     experiment = session.get(Experiment, run.experiment_id)
-    cases = _cases(session, experiment)
+    cases = _cases(session, required(experiment))
     done = labelled(session, study_id, reviewer)
     by_id = {item["work_item_id"]: item for item in study.items}
     pending = [i for i in calibration.blind_order(list(by_id), study.seed, reviewer) if i not in done]
     items = []
     for item_id in pending[:20]:
-        work = session.get(WorkItem, UUID(item_id))
+        work = required(session.get(WorkItem, UUID(item_id)))
         case = cases[work.case_id]
-        output = session.get(Attempt, work.final_attempt_id).output
+        output = required(session.get(Attempt, work.final_attempt_id)).output
         items.append({"work_item_id": item_id, "input": case["input"], "reference": case["expected"], "output": output})
     return {"study_id": study_id, "name": study.name, "total": len(study.items), "labelled": len(done),
             "remaining": len(pending), "items": items,
@@ -308,7 +314,7 @@ def calibration_result(session: Session, config: dict) -> dict:
             events.append({"reviewer": row.reviewer, "case_id": case_of[str(row.work_item_id)],
                            "work_item_id": str(row.work_item_id), "score": row.score, "comment": row.comment,
                            "labelled_at": row.created_at.isoformat()})
-    judge_scores = {i: a.score for i, a in judged.items() if a.status == "SCORED"}
+    judge_scores = {i: required(a.score) for i, a in judged.items() if a.status == "SCORED"}
     reviewers = {}
     for reviewer, scores in sorted(labels.items()):
         pairs = [(scores[i["work_item_id"]], judge_scores[i["work_item_id"]]) for i in items
@@ -346,10 +352,10 @@ def judge_consistency_result(session: Session, config: dict) -> dict:
         raise DomainError(409, "judge_runs_not_comparable")
     if first.pair_experiment_id is not None or second.pair_experiment_id is not None:
         raise DomainError(409, "pairwise_run_has_no_scores")
-    rubrics = [session.get(RubricVersion, r.rubric_id) for r in (first, second)]
+    rubrics = [required(session.get(RubricVersion, r.rubric_id)) for r in (first, second)]
     if (rubrics[0].scale_min, rubrics[0].scale_max) != (rubrics[1].scale_min, rubrics[1].scale_max):
         raise DomainError(409, "judge_scales_differ")
-    scores = [{a.work_item_id: a.score for a in session.scalars(select(JudgeAttempt).where(
+    scores = [{a.work_item_id: required(a.score) for a in session.scalars(select(JudgeAttempt).where(
         JudgeAttempt.judge_run_id == run.id, JudgeAttempt.status == "SCORED"))} for run in (first, second)]
     shared = sorted(set(scores[0]) & set(scores[1]), key=str)
     pairs = [(scores[0][i], scores[1][i]) for i in shared]

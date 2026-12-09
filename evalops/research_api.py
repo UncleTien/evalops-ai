@@ -5,7 +5,11 @@ A reviewer who still owes blind labels for a judge run cannot read that run's op
 
 import json
 from datetime import UTC
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Literal,
+    get_args,
+)
 from uuid import UUID, uuid4
 
 from fastapi import Depends, Query, Request, Response
@@ -15,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from evalops import erasure, feedback, pairwise_service, research
+from evalops.database import required
 from evalops.datasets import Contract, Key, Text
 from evalops.diagnosis import STAGES
 from evalops.evaluation import Metric
@@ -33,7 +38,7 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=1_000_000)]
 Id = Annotated[UUID, Field(strict=False)]
 Stage = Literal["retrieval", "context", "generation", "tool", "parser"]
-assert set(STAGES) == set(Stage.__args__)
+assert set(STAGES) == set(get_args(Stage))
 
 
 class StabilityRequest(Contract):
@@ -192,12 +197,12 @@ def _reviewer_may_read(session: Session, row: AnalysisReport, actor: str, role: 
         return True
     if row.kind == "pairwise":
         pair = session.get(PairStudy, UUID(row.config["study_id"]))
-        return not pairwise_service.owes_labels(session, pair, actor)
+        return not pairwise_service.owes_labels(session, required(pair), actor)
     hidden = research.hidden_judge_runs(session, actor)
     if row.kind == "judge-consistency":
         return not hidden & {UUID(row.config["first_run_id"]), UUID(row.config["second_run_id"])}
     study = session.get(CalibrationStudy, UUID(row.config["study_id"]))
-    return study.judge_run_id not in hidden
+    return required(study).judge_run_id not in hidden
 
 
 def _policy_view(row: FeedbackPolicy) -> dict:
@@ -456,7 +461,7 @@ def register(router, db_dependency, actor_of) -> None:
         if body.confirm != "erase-content":
             raise DomainError(422, "confirmation_required")
         with session.begin():
-            return erasure.erase(session, item_id, actor=actor_of(request)[0], reason=feedback.redact(body.reason)[0],
+            return erasure.erase(session, item_id, actor=actor_of(request)[0], reason=required(feedback.redact(body.reason)[0]),
                                  source="request")
 
     @router.post("/feedback/proposals", status_code=201)

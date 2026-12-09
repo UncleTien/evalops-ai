@@ -15,7 +15,10 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from evalops import approvals, budget
-from evalops.database import DatasetVersion
+from evalops.database import (
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import Case, Contract, digest, parse_json
 from evalops.execution import Attempt, Experiment, Job, WorkItem
 from evalops.llm_gateway import LlmTarget, LlmTargetSpec, authorize_llm, input_upper_bound, resolve_cost
@@ -87,7 +90,7 @@ def _candidates(session: Session, experiment_id: UUID) -> list[tuple[WorkItem, s
     items = session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment_id)
                             .order_by(WorkItem.repeat_index, WorkItem.case_id)).all()
     outputs = dict(session.execute(select(Attempt.id, Attempt.output).where(Attempt.experiment_id == experiment_id)).all())
-    return [(item, outputs.get(item.final_attempt_id)) for item in items]
+    return [(item, outputs.get(item.final_attempt_id) if item.final_attempt_id else None) for item in items]
 
 
 def _units(session: Session, experiment_id: UUID, pair_experiment_id: UUID | None) -> list[tuple]:
@@ -113,7 +116,7 @@ def estimate(session: Session, experiment_id: UUID, profile: dict, pair_experime
     experiment = session.get(Experiment, experiment_id)
     if experiment is not None:
         from evalops.experiments import intact_cases
-        intact_cases(session.get(DatasetVersion, experiment.dataset_version_id))
+        intact_cases(required(session.get(DatasetVersion, experiment.dataset_version_id)))
     units = _units(session, experiment_id, pair_experiment_id)
     judged = sum(1 for unit in units if unit[3] is not None)
     each = budget.worst_case_attempt_micro(price_table(spec), MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS)
@@ -134,7 +137,7 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
     experiment = session.get(Experiment, experiment_id)
     if experiment is None:
         raise DomainError(404, "experiment_not_found")
-    if session.get(Job, experiment_id).state not in ("COMPLETED", "CANCELLED", "INTERRUPTED", "FAILED"):
+    if required(session.get(Job, experiment_id)).state not in ("COMPLETED", "CANCELLED", "INTERRUPTED", "FAILED"):
         raise DomainError(409, "experiment_not_finished")
     rubric = session.get(RubricVersion, rubric_id)
     if rubric is None:
@@ -150,7 +153,7 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
             raise DomainError(404, "experiment_not_found")
         if pair.id == experiment.id or pair.manifest["dataset"]["checksum"] != experiment.manifest["dataset"]["checksum"]:
             raise DomainError(409, "pair_runs_not_comparable")
-        if session.get(Job, pair.id).state not in ("COMPLETED", "CANCELLED", "INTERRUPTED", "FAILED"):
+        if required(session.get(Job, pair.id)).state not in ("COMPLETED", "CANCELLED", "INTERRUPTED", "FAILED"):
             raise DomainError(409, "experiment_not_finished")
         if perturbation != "none":
             raise DomainError(422, "perturbation_not_supported_for_pairs")
@@ -251,7 +254,7 @@ def _scripted(spec: ScriptedJudge, case_id: str, rubric: RubricVersion, request:
     kind = spec.cases.get(case_id, spec.default)
     if kind in ("first", "longer", "tie"):
         shown = json.loads(request.prompt)
-        choice = kind
+        choice: str = kind
         if kind == "longer":  # a position-independent rule, so swapping the order must not change the candidate chosen
             first, second = len(shown["first"]), len(shown["second"])
             choice = "first" if first > second else "second" if second > first else "tie"
@@ -273,7 +276,7 @@ def safe_rationale(text: str) -> str:
     from evalops.experiments import DomainError  # imported late, as elsewhere here, to avoid an import cycle
     from evalops.feedback import redact
     try:
-        return redact(text)[0]
+        return required(redact(text)[0])
     except DomainError:
         return "[withheld: credential-like content]"
 
@@ -323,7 +326,7 @@ def _judge_one(sessions: sessionmaker, run_id: UUID, fence: int, item_id: UUID, 
                                                         JudgeAttempt.work_item_id == item_id,
                                                         JudgeAttempt.swapped == swapped)):
             return "done"
-        rubric = session.get(RubricVersion, run.rubric_id)
+        rubric = required(session.get(RubricVersion, run.rubric_id))
         session.expunge(rubric)  # read after the transaction: keep the loaded values
         spec = parse_profile(run.profile)
         table = price_table(spec)
@@ -336,7 +339,7 @@ def _judge_one(sessions: sessionmaker, run_id: UUID, fence: int, item_id: UUID, 
             session.add(attempt)
             return "done"
         document = (_document(rubric, case, output, run.perturbation) if run.pair_experiment_id is None
-                    else _pair_document(rubric, case, output, second))
+                    else _pair_document(rubric, case, output, required(second)))
         stale = (approvals.problem(session, run.approval_id) if run.approval_id is not None
                  else "budget_approval_required" if provenance_of(spec) == "llm-real-inference" else None)
         open_budget = run.cap_micro - run.reserved_micro - run.spent_micro - run.held_micro - run.overrun_micro
@@ -449,7 +452,7 @@ def run_once(sessions: sessionmaker) -> bool:
 
 
 def view(session: Session, run: JudgeRun) -> dict:
-    rubric = session.get(RubricVersion, run.rubric_id)
+    rubric = required(session.get(RubricVersion, run.rubric_id))
     rows = session.execute(select(JudgeAttempt, WorkItem.case_id, WorkItem.repeat_index)
                            .join(WorkItem, WorkItem.id == JudgeAttempt.work_item_id)
                            .where(JudgeAttempt.judge_run_id == run.id).order_by(WorkItem.repeat_index, WorkItem.case_id)).all()

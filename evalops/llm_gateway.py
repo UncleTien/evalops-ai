@@ -11,7 +11,12 @@ import re
 import time
 from collections.abc import Callable
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Literal,
+    cast,
+)
+from urllib.parse import SplitResult
 
 import httpx
 from pydantic import Field, field_validator
@@ -98,7 +103,7 @@ def _listed(name: str) -> set[str]:
     return {item.strip() for item in os.getenv(name, "").split(",")}
 
 
-def _authorize(spec: LlmTargetSpec) -> tuple[object, str]:
+def _authorize(spec: LlmTargetSpec) -> tuple[SplitResult, str]:
     url = _parse_endpoint(spec.endpoint)
     if (
         spec.endpoint not in _listed(_APPROVED_ENDPOINTS)
@@ -236,7 +241,7 @@ class LlmTarget:
         try:
             return asyncio.run(self._send(request, time.monotonic()))
         except _DispatchFenceError as exc:
-            raise exc.__cause__ from None
+            raise cast(BaseException, exc.__cause__) from None
 
     def lookup_receipt(self, attempt_id: str) -> TargetResponse | None:
         return None
@@ -245,7 +250,7 @@ class LlmTarget:
         deadline = started + request.attempt_timeout_ms / 1000
         status = code = output = usage = None
         meta: dict = {"requested_model": self.spec.model, "requested_routing": routing(self.spec)}
-        outcome = "OK"
+        outcome: Literal["OK", "ERROR", "TIMEOUT"] = "OK"
         dispatch_started = False
         try:
             async with asyncio.timeout(deadline - time.monotonic()):

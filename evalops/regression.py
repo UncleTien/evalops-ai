@@ -4,7 +4,13 @@ No database, no clock, no randomness. The same two snapshots always give the sam
 aggregates reuse the T01 `aggregate`. Statistics beyond counts and deltas (T07) are out of scope.
 """
 
-from evalops.evaluation import Result, aggregate
+from typing import cast
+
+from evalops.evaluation import (
+    Metric,
+    Result,
+    aggregate,
+)
 
 EVIDENCE_VERSION = "1"
 VALID = ("PASS", "FAIL")
@@ -70,7 +76,7 @@ def _aggregate(evidence: dict, metric: str) -> dict | None:
         return None
     parsed = [Result.model_validate({k: v for k, v in r.items() if k not in ("repeat_index", "item_state")})
               for r in rows]
-    return aggregate(metric, parsed).model_dump(mode="json")
+    return aggregate(cast(Metric, metric), parsed).model_dump(mode="json")
 
 
 def _classify(b: dict, c: dict) -> str:
@@ -119,7 +125,8 @@ def compare_metric(base: dict, cand: dict, metric: str) -> dict:
     eligible = [p for p in pairs if p["classification"] not in ("not_applicable", "unmatched")]
     valid_pairs = [p for p in eligible if p["classification"] in ("regressed", "recovered", "still_pass", "still_fail")]
     n = len(valid_pairs)
-    b_agg, c_agg = _aggregate(base, metric), _aggregate(cand, metric)
+    # Both sides ran this metric, so neither aggregate is empty.
+    b_agg, c_agg = cast(dict, _aggregate(base, metric)), cast(dict, _aggregate(cand, metric))
     paired_delta = (counts["recovered"] - counts["regressed"]) / n if n else None
     return {
         "metric": metric, "run_in_candidate": True, "run_in_baseline": True, "comparable": True,

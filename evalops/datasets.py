@@ -9,7 +9,12 @@ import re
 import unicodedata
 from collections.abc import Iterator
 from fractions import Fraction
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Any,
+    Literal,
+    cast,
+)
 
 import rfc8785
 from jsonschema import Draft202012Validator, validators
@@ -81,7 +86,7 @@ def parse_json(text: str) -> JsonValue:
     return value
 
 
-def digest(value: JsonValue) -> str:
+def digest(value: Any) -> str:
     return hashlib.sha256(rfc8785.dumps(value)).hexdigest()
 
 
@@ -230,7 +235,7 @@ def _decode_csv(text: str) -> Iterator[tuple[int, JsonValue | Issue]]:
         if len(cells) != len(headers):
             yield row, Issue(code="invalid_csv_row", row=row)
             continue
-        values = dict(zip(headers, cells, strict=False))  # width is validated by the caller
+        values: dict[str, Any] = dict(zip(headers, cells, strict=False))  # width is validated by the caller
         for key in optional & values.keys():
             if values[key] == "":
                 del values[key]
@@ -327,7 +332,7 @@ def prepare_import(request: DatasetImport) -> PreparedImport:
         "title": request.title,
         "metadata": request.metadata,
         "review_status": "UNREVIEWED",
-        "cases": sorted(rows, key=lambda item: item["id"]),
+        "cases": sorted(rows, key=lambda item: cast(dict, item)["id"]),
     }
     result.checksum = digest(result.manifest)
     return result

@@ -9,10 +9,12 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from typing import cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from evalops import erasure
@@ -51,7 +53,7 @@ def purge_expired(session: Session) -> int:
         "expected_answer = NULL "
         "WHERE expires_at <= now() AND status <> 'EXPIRED'"))
     erasure.cascade_expired(session)
-    return done.rowcount
+    return cast(CursorResult, done).rowcount
 
 
 def sampled(source_digest: str, percent: int) -> bool:
@@ -85,7 +87,7 @@ def ingest(session: Session, *, policy_id: UUID, source_ref: str, consent_ref: s
         return {"stored": False, "reason": "duplicate"}
     today = session.scalar(select(func.count()).select_from(FeedbackItem).where(
         FeedbackItem.policy_id == policy_id, FeedbackItem.created_at > func.now() - text("interval '1 day'")))
-    if today >= policy.daily_limit:
+    if (today or 0) >= policy.daily_limit:
         raise DomainError(429, "daily_limit_reached")
     cleaned = [redact(v) for v in (input_text, output_text, context)]
     item = FeedbackItem(

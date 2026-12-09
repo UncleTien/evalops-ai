@@ -11,7 +11,11 @@ from sqlalchemy import func, insert, or_, select, text
 from sqlalchemy.orm import Session
 
 from evalops import budget, telemetry_export
-from evalops.database import DatasetVersion, verify_integrity
+from evalops.database import (
+    DatasetVersion,
+    required,
+    verify_integrity,
+)
 from evalops.datasets import SCORING_SPEC_VERSION, SUITE, Case, Contract, Key, digest
 from evalops.evaluation import METRIC_TASK, Evidence, Metric, Result, aggregate, evaluate
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
@@ -40,8 +44,8 @@ class DomainError(Exception):
 
 
 class TargetSpec(Contract):
-    adapter: Literal["scripted-mock"] = ADAPTER
-    adapter_version: Literal["1"] = ADAPTER_VERSION
+    adapter: Literal["scripted-mock"] = "scripted-mock"
+    adapter_version: Literal["1"] = "1"
     scenario: Scenario
     receipt_lookup: bool = True
 
@@ -176,7 +180,7 @@ def estimate_for(request: ExperimentRequest, case_count: int) -> dict:
     items = case_count * request.execution.repeats
     llm = isinstance(request.target, LlmTargetSpec)
     http = isinstance(request.target, (HttpTargetSpec, LlmTargetSpec))
-    evaluation_only = http and not llm and request.target.budget_mode == "evaluation-only"
+    evaluation_only = isinstance(request.target, HttpTargetSpec) and request.target.budget_mode == "evaluation-only"
     max_attempts = 1 if http else request.execution.max_attempts
     worst_total = items * max_attempts * per_attempt
     cap = request.budget.cap_micro_usd
@@ -190,7 +194,8 @@ def estimate_for(request: ExperimentRequest, case_count: int) -> dict:
         "can_dispatch_one_attempt": cap >= per_attempt,
         "price_table": table.as_dict(), "actual_billed_micro": None if evaluation_only or llm else 0,
         **({"pricing_snapshot": request.target.pricing.model_dump(mode="json"),
-            "input_bound": "bytes plus framing, conservative for byte-level tokenizers"} if llm else {}),
+            "input_bound": "bytes plus framing, conservative for byte-level tokenizers"}
+           if isinstance(request.target, LlmTargetSpec) else {}),
     }
 
 
@@ -223,7 +228,7 @@ def build_manifest(request: ExperimentRequest, version: DatasetVersion, cases: l
     applicable = {m for m in request.metrics if any(METRIC_TASK[m] == case.task_type for case in cases)}
     if applicable != set(request.metrics):
         raise DomainError(422, "metric_without_applicable_cases")
-    prompt = {"template": request.prompt_template,
+    prompt: dict = {"template": request.prompt_template,
               "digest": hashlib.sha256(request.prompt_template.encode()).hexdigest()}
     if request.prompt is not None:
         if "{context}" in request.prompt.template and any(not case.context for case in cases):
@@ -338,7 +343,7 @@ def create_experiment(session: Session, request: ExperimentRequest, idempotency_
     return experiment, True
 
 
-def missing_evaluation(case: Case, metrics: list[str]) -> list[dict]:
+def missing_evaluation(case: Case, metrics: list[Metric]) -> list[dict]:
     """Evidence for work that never produced output. Same T01 evaluator, MISSING evidence."""
     return [evaluate(m, case, Evidence(status="MISSING")).model_dump(mode="json") for m in metrics]
 
@@ -349,8 +354,8 @@ def cancel_experiment(session: Session, experiment_id: UUID, cases: dict[str, Ca
     if job is None:
         raise DomainError(404, "experiment_not_found")
     if job.state == "QUEUED":
-        experiment = session.get(Experiment, experiment_id)
-        version = session.get(DatasetVersion, experiment.dataset_version_id)
+        experiment = required(session.get(Experiment, experiment_id))
+        version = required(session.get(DatasetVersion, experiment.dataset_version_id))
         # Cancelling must not depend on re-validating the dataset: parse the pinned cases without the integrity gate.
         by_id = cases or {c["id"]: Case.model_validate({k: v for k, v in c.items() if k != "content_digest"})
                           for c in version.manifest["cases"]}
@@ -364,8 +369,8 @@ def cancel_experiment(session: Session, experiment_id: UUID, cases: dict[str, Ca
         job.cancel_requested_at = func.now()
     elif job.state == "PAUSED":
         # A paused experiment holds no lease. Its pending cases never ran, so they are cancelled, not failed.
-        experiment = session.get(Experiment, experiment_id)
-        version = session.get(DatasetVersion, experiment.dataset_version_id)
+        experiment = required(session.get(Experiment, experiment_id))
+        version = required(session.get(DatasetVersion, experiment.dataset_version_id))
         by_id = cases or {c["id"]: Case.model_validate({k: v for k, v in c.items() if k != "content_digest"})
                           for c in version.manifest["cases"]}
         metrics = experiment.manifest["scoring"]["metrics"]
@@ -434,7 +439,7 @@ def _case_filter(experiment_id: UUID, status: str | None, query: str | None) -> 
 
 
 def case_count(session: Session, experiment_id: UUID, *, status: str | None = None, query: str | None = None) -> int:
-    return session.scalar(select(func.count()).select_from(WorkItem).where(*_case_filter(experiment_id, status, query)))
+    return required(session.scalar(select(func.count()).select_from(WorkItem).where(*_case_filter(experiment_id, status, query))))
 
 
 def case_evidence(session: Session, experiment_id: UUID, *, limit: int, offset: int, http: bool = False,
@@ -518,7 +523,7 @@ def report(session: Session, experiment_id: UUID, *, limit: int = 100, offset: i
         "suite": SUITE, "evidence_class": experiment.manifest["evidence_class"],
         "evaluator": {"version": EVALUATOR_VERSION, "scoring_spec_version": SCORING_SPEC_VERSION,
                       "metrics": experiment.manifest["scoring"]["metrics"]},
-        "job": job_view(job), "progress": progress(session, experiment_id), "budget": ledger,
+        "job": job_view(required(job)), "progress": progress(session, experiment_id), "budget": ledger,
         "telemetry": telemetry_export.summary(session, experiment_id),
         "aggregates": aggregates(session, experiment),
         **({"checkpoint": view} if (view := checkpoint_view(session, experiment)) is not None else {}),
@@ -554,7 +559,7 @@ def checkpoint_blockers(session: Session, experiment: Experiment) -> list[str]:
     stale = approvals.dispatch_problem(session, experiment.manifest, experiment.id)
     if stale is not None:  # resuming would only block every pending case: renew the approval first
         blockers.append("approval_invalid")
-    account = session.get(BudgetAccount, experiment.id)
+    account = required(session.get(BudgetAccount, experiment.id))
     if account.overrun_micro > 0 or account.spent_micro + account.held_micro + account.overrun_micro > account.cap_micro:
         blockers.append("overrun")
     attempts = session.scalars(select(Attempt).where(Attempt.experiment_id == experiment.id,
@@ -582,7 +587,7 @@ def checkpoint_view(session: Session, experiment: Experiment) -> dict | None:
     checkpoint = session.get(DispatchCheckpoint, experiment.id)
     if checkpoint is None:
         return None
-    job = session.get(Job, experiment.id)
+    job = required(session.get(Job, experiment.id))
     used = dispatched_count(session, experiment.id)
     pending = session.scalar(select(func.count()).where(WorkItem.experiment_id == experiment.id,
                                                         WorkItem.state == "PENDING")) or 0
@@ -626,7 +631,7 @@ def resume_checkpoint(session: Session, experiment_id: UUID, *, actor: str, reas
     used = dispatched_count(session, experiment_id)
     if used != expected_dispatched:
         raise DomainError(409, "checkpoint_state_changed")
-    experiment = session.get(Experiment, experiment_id)
+    experiment = required(session.get(Experiment, experiment_id))
     if approval_id is not None:
         from evalops import approvals
         waiting = session.scalar(select(func.count()).where(WorkItem.experiment_id == experiment_id,
@@ -680,7 +685,7 @@ def acknowledge_attempt(session: Session, experiment_id: UUID, attempt_id: UUID,
     if attempt.state == "AMBIGUOUS" or attempt.cost_provenance == "UNKNOWN":
         raise DomainError(409, "attempt_is_held_use_reconcile")
     meta = attempt.response_meta or {}
-    experiment = session.get(Experiment, experiment_id)
+    experiment = required(session.get(Experiment, experiment_id))
     evidence_missing = (experiment.manifest["target"]["mode"] == "llm" and attempt.target_status == "OK"
                         and (not meta.get("returned_model") or attempt.usage is None))
     if attempt.target_status not in ("ERROR", "TIMEOUT") and not evidence_missing:

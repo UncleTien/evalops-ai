@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from evalops.database import required
 from evalops.datasets import digest
 from evalops.workspace_models import BudgetApproval, BudgetRevocation, ExperimentApproval
 
@@ -76,7 +77,7 @@ def check(session: Session, approval_id: UUID | None, *, scope: str, subject_dig
     reason = problem(session, approval_id)
     if reason is not None:
         raise _error(403, reason)
-    row = session.get(BudgetApproval, approval_id)
+    row = required(session.get(BudgetApproval, approval_id))
     if row.scope != scope or row.subject_digest != subject_digest:
         raise _error(403, "budget_approval_scope_mismatch")
     if row.estimate_digest != estimate_digest:

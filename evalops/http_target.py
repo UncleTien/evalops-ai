@@ -11,12 +11,17 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Literal,
+    cast,
+)
 from urllib.parse import SplitResult, urlsplit
 
 import httpx
 from pydantic import Field, field_validator
 
+from evalops.database import required
 from evalops.datasets import Case, Contract, Key, parse_json
 from evalops.targets import TargetRequest, TargetResponse, Usage
 from evalops.telemetry import live_secrets
@@ -140,7 +145,7 @@ def authorize_target(spec: HttpTargetSpec) -> None:
 
 async def _resolve(url: SplitResult) -> str:
     if url.scheme == "http":
-        return url.hostname
+        return required(url.hostname)
     if not _DNS_SLOTS.acquire(blocking=False):
         raise HttpTargetError("http_dns_failed")
     lookup = _DNS_POOL.submit(socket.getaddrinfo, url.hostname, url.port or 443, type=socket.SOCK_STREAM)
@@ -200,7 +205,8 @@ def _request_body(spec: HttpTargetSpec, request: TargetRequest) -> bytes:
 
 
 def _status_class(code: int) -> _StatusClass:
-    return {2: "2xx", 3: "3xx", 4: "4xx", 5: "5xx"}.get(code // 100, "other")
+    classes: dict[int, _StatusClass] = {2: "2xx", 3: "3xx", 4: "4xx", 5: "5xx"}
+    return classes.get(code // 100, "other")
 
 
 async def _read_body(response: httpx.Response) -> bytearray:
@@ -243,8 +249,8 @@ def _normalize(
             if not isinstance(reported, dict):
                 raise ValueError
             usage = Usage(
-                input_tokens=reported.get("input_tokens"),
-                output_tokens=reported.get("output_tokens"),
+                input_tokens=cast(int, reported.get("input_tokens")),  # Usage is strict and rejects anything else
+                output_tokens=cast(int, reported.get("output_tokens")),
                 provenance="simulated" if spec.budget_mode == "fixture-accounted" else "reported",
             )
         return output, usage
@@ -270,7 +276,7 @@ class HttpTarget:
         try:
             return asyncio.run(self._send(request, case, time.monotonic()))
         except _DispatchFenceError as exc:
-            raise exc.__cause__ from None
+            raise cast(BaseException, exc.__cause__) from None
 
     async def _send(self, request: TargetRequest, case: Case, started: float) -> TargetResponse:
         deadline = started + request.attempt_timeout_ms / 1000
@@ -278,7 +284,7 @@ class HttpTarget:
         code = None
         output = None
         usage = None
-        outcome = "OK"
+        outcome: Literal["OK", "ERROR", "TIMEOUT"] = "OK"
         dispatch_started = False
         try:
             async with asyncio.timeout(deadline - time.monotonic()):

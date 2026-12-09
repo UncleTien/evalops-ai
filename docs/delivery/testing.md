@@ -5,6 +5,7 @@ All tests are keyless. Pytest removes provider, telemetry and target settings be
 ```sh
 set -a; . ./.env; set +a
 .venv/bin/ruff check .
+.venv/bin/mypy                                                                   # type check of evalops/
 export EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)"   # a new empty evalops_test_* database
 .venv/bin/python -m pytest -q --cov=evalops --cov-report=term                    # unit, integration and system audit
 .venv/bin/python -m alembic check
@@ -24,6 +25,8 @@ The browser tests use the installed Google Chrome (`channel: "chrome"` in `web/p
 | Browser | `web/e2e/` | import to export journeys, both target kinds against stand-ins, roles, states, keyboard, narrow screen |
 | Performance | `scripts/measure_performance.py` | descriptive measurements, no threshold |
 
-Python has no static type checker configured; the web app is type checked by `npm run build`.
+mypy checks the whole `evalops/` package in CI with its default (not strict) settings; only `jsonschema`, which ships no types, is excused. Tests, scripts and migrations are not type checked. `required()` marks values that a foreign key or an earlier check guarantees and fails loudly otherwise. The web app is type checked by `npm run build`.
+
+`scripts/ci_release_gate.py --out gate-evidence` writes its reports to `gate-evidence/`. CI uploads that folder as an artifact and Git ignores it; do not commit it.
 
 Stand-ins and fixtures show how the platform behaves. They are never evidence about a model or an application.

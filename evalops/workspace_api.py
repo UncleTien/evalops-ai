@@ -4,6 +4,7 @@ budget approvals, analytics, settings, audit and restricted export. Mounted on t
 import html
 import json
 import os
+import typing
 from datetime import UTC
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -17,7 +18,11 @@ from sqlalchemy.orm import Session
 
 from evalops import approvals, judge, telemetry_export
 from evalops import experiments as xp
-from evalops.database import Dataset, DatasetVersion
+from evalops.database import (
+    Dataset,
+    DatasetVersion,
+    required,
+)
 from evalops.datasets import Contract, Key, digest
 from evalops.execution import Attempt, BudgetAccount, Experiment, Job, WorkItem
 from evalops.http_target import HttpTargetSpec
@@ -50,7 +55,7 @@ def _at(value):
 
 def _page(session: Session, statement, limit: int, offset: int) -> tuple[list, int]:
     total = session.scalar(select(func.count()).select_from(statement.order_by(None).subquery()))
-    return list(session.execute(statement.limit(limit).offset(offset)).all()), total
+    return list(session.execute(statement.limit(limit).offset(offset)).all()), total or 0
 
 
 class PromptRequest(Contract):
@@ -126,7 +131,7 @@ def validate_profile(mode: str, profile: dict) -> dict:
     """A saved target holds configuration and secret references only, validated by the same contract as a run."""
     model = {"mock": xp.TargetSpec, "http": HttpTargetSpec, "llm": LlmTargetSpec}[mode]
     try:
-        return model.model_validate(profile).model_dump(mode="json")
+        return typing.cast(type[Contract], model).model_validate(profile).model_dump(mode="json")
     except ValidationError:
         raise _error(422, "invalid_target_profile") from None
 
@@ -207,7 +212,8 @@ def _run_summary(session: Session, experiment: Experiment, job: Job, account: Bu
     by_provenance: dict[str, int] = {}
     for attempt in attempts:
         if attempt.cost_micro is not None:
-            by_provenance[attempt.cost_provenance] = by_provenance.get(attempt.cost_provenance, 0) + attempt.cost_micro
+            kind = required(attempt.cost_provenance)
+            by_provenance[kind] = by_provenance.get(kind, 0) + attempt.cost_micro
         reconciled = (attempt.reconciliation or {}).get("actual_micro")
         if reconciled is not None:  # recorded money, in the same class the ledger uses
             kind = "RECONCILED" if experiment.manifest["target"]["mode"] == "llm" else "SIMULATED"
@@ -251,7 +257,7 @@ def case_detail(session: Session, experiment_id: UUID, work_item_id: UUID) -> di
     if experiment is None or item is None or item.experiment_id != experiment_id:
         raise _error(404, "case_not_found")
     version = session.get(DatasetVersion, experiment.dataset_version_id)
-    case = xp.intact_cases(version)[item.case_id]
+    case = xp.intact_cases(required(version))[item.case_id]
     attempts = session.scalars(select(Attempt).where(Attempt.work_item_id == item.id).order_by(Attempt.attempt_no)).all()
     external = experiment.manifest["target"]["mode"] in ("http", "llm")
     reviews = session.scalars(select(ReviewEvent).where(ReviewEvent.work_item_id == item.id)
@@ -470,9 +476,9 @@ def register(router, db_dependency, actor_of) -> None:
             raise _error(404, "prompt_not_found")
         if "{context}" in row.template and not body.context:
             raise _error(422, "prompt_missing_context")
-        from evalops.datasets import Case
+        from evalops.datasets import AnswerKey, Case
         case = Case(id="preview", task_type="qa", input=body.input, context=body.context or None,
-                    expected={"answers": ["preview"]}, split="test", source_family="preview")
+                    expected=AnswerKey(answers=["preview"]), split="test", source_family="preview")
         return {"system": row.system, "user": xp.render_prompt(row.template, case), "checksum": row.checksum}
 
     def target_view(row: TargetVersion) -> dict:

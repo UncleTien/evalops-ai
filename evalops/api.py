@@ -9,7 +9,10 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
-from typing import Annotated
+from typing import (
+    Annotated,
+    cast,
+)
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request, Response
@@ -28,7 +31,14 @@ from evalops import budget as ledger
 from evalops import experiments as xp
 from evalops import release as rel
 from evalops import telemetry_export
-from evalops.database import Dataset, DatasetVersion, Settings, add_version, verify_integrity
+from evalops.database import (
+    Dataset,
+    DatasetVersion,
+    Settings,
+    add_version,
+    required,
+    verify_integrity,
+)
 from evalops.datasets import (
     SCORING_SPEC_VERSION,
     SUITE,
@@ -180,9 +190,9 @@ def import_dataset(body: DatasetImport, response: Response, session: Db) -> dict
     prepared = prepare_import(body)
     if prepared.errors:
         raise ApiError(422, "dataset_invalid", prepared.errors)
-    result = {
+    result: dict = {
         "valid": True, "checksum": prepared.checksum, "warnings": prepared.warnings,
-        "case_count": len(prepared.manifest["cases"]), "suite": SUITE,
+        "case_count": len(cast(list, required(prepared.manifest)["cases"])), "suite": SUITE,
     }
     if body.mode == "commit":
         with session.begin():
@@ -297,7 +307,7 @@ def _experiment_summary(session: Session, experiment: Experiment) -> dict:
     return {
         "id": experiment.id, "manifest_checksum": experiment.manifest_checksum, "manifest": experiment.manifest,
         "evidence_class": experiment.manifest["evidence_class"], "created_at": experiment.created_at.astimezone(UTC),
-        "job": xp.job_view(session.get(Job, experiment.id)), "progress": xp.progress(session, experiment.id),
+        "job": xp.job_view(required(session.get(Job, experiment.id))), "progress": xp.progress(session, experiment.id),
         "budget": {k: v for k, v in ledger.ledger_view(session, experiment.id).items() if k != "events"},
         **({"checkpoint": view} if (view := xp.checkpoint_view(session, experiment)) is not None else {}),
     }
@@ -457,7 +467,7 @@ def resume_checkpoint(experiment_id: UUID, body: ResumeRequest, idempotency_key:
             expected_dispatched=body.expected_dispatched, key=idempotency_key, approval_id=body.approval_id)
         response.status_code = 202 if created else 200
         session.flush()
-        return {"resume_no": record.resume_no, "created": created, "job": xp.job_view(session.get(Job, experiment_id)),
+        return {"resume_no": record.resume_no, "created": created, "job": xp.job_view(required(session.get(Job, experiment_id))),
                 "checkpoint": xp.checkpoint_view(session, experiment)}
 
 
@@ -538,7 +548,7 @@ def get_approval(approval_id: UUID, session: Db) -> dict:
 
 def _compare(session: Session, body: GateRequest, policy: GatePolicy) -> dict:
     approval = session.get(BaselineApproval, body.baseline_approval_id) if body.baseline_approval_id else rel.current_approval(
-        session, body.scope_key)
+        session, required(body.scope_key))  # the contract requires exactly one reference
     if approval is None:
         raise ApiError(404, "baseline_not_found")
     from evalops.gates import evaluate_gate

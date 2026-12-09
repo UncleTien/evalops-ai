@@ -5,7 +5,12 @@ INCONCLUSIVE. Otherwise PASS. An empty policy is invalid. No model or network is
 """
 
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import (
+    Annotated,
+    Any,
+    Literal,
+    cast,
+)
 
 from pydantic import Field, model_validator
 
@@ -173,7 +178,8 @@ def _check(rule, comparison: dict, candidate: dict) -> dict:
     def ordered(actual_value, threshold, expected, actual, *, minimum: bool) -> dict:
         if actual_value is None:
             return _unavailable(rule, "evidence_unavailable", expected, actual)
-        ok = _d(actual_value) >= Decimal(repr(threshold)) if minimum else _d(actual_value) <= Decimal(repr(threshold))
+        value = cast(Decimal, _d(actual_value))
+        ok = value >= Decimal(repr(threshold)) if minimum else value <= Decimal(repr(threshold))
         return _out(rule, "PASS" if ok else "FAIL", "within_threshold" if ok else ("below_minimum" if minimum else "above_maximum"),
                     expected, actual)
 
@@ -250,7 +256,7 @@ def evaluate_gate(baseline: dict, candidate: dict, policy: GatePolicy, *, baseli
     base = {"policy_checksum": policy_checksum(policy), "policy": {
         "policy_key": policy.policy_key, "version": policy.version, "kind": policy.kind,
         "approved_by": policy.approved_by}}
-    report = {
+    report: dict[str, Any] = {
         "gate_version": GATE_VERSION, "baseline": baseline_meta, "candidate": {
             "experiment_id": candidate["experiment_id"], "manifest_checksum": candidate["manifest_checksum"],
             "evidence_digest": candidate["evidence_digest"], "job": candidate["job"],

@@ -67,6 +67,13 @@ class Settings:
                    tuple((name.strip(), token.strip()) for name, _, token in pairs))
 
 
+def required[T](value: T | None) -> T:
+    """A row or value that a foreign key or an earlier check guarantees. Fails loudly if that is ever false."""
+    if value is None:
+        raise LookupError("a referenced row or value is missing")
+    return value
+
+
 class Base(DeclarativeBase):
     pass
 

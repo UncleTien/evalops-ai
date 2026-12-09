@@ -18,6 +18,10 @@ import os
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import (
+    Any,
+    cast,
+)
 from uuid import UUID
 
 from sqlalchemy import text
@@ -77,7 +81,8 @@ def live_secrets() -> list[str]:
 def sanitize(attributes: dict, secrets: list[str] | None = None) -> tuple[dict, int]:
     """Returns (safe attributes, number of redactions). Unknown keys, nested values and wrong types are dropped."""
     secrets = live_secrets() if secrets is None else secrets
-    safe, redactions = {}, 0
+    safe: dict[str, Any] = {}
+    redactions = 0
     for key, value in attributes.items():
         expected = ALLOWED.get(key)
         if expected is None or isinstance(value, (dict, list, tuple, set)) or value is None:
@@ -141,7 +146,7 @@ class Recorder:
              status: str | None = None) -> str:
         """Create an observation (idempotent) and return its id. Passing `end` records a closed span or an event."""
         oid = observation_id(kind, experiment_id, *key)
-        name, status = clean_text(name, 80), clean_text(status, 48)
+        name, status = cast(str, clean_text(name, 80)), clean_text(status, 48)  # a given name stays a string
         start = start or now()
         if end is not None:  # a span recorded with both ends carries its real measured duration
             micros = max(int((end - start).total_seconds() * 1_000_000), 0)
