@@ -102,4 +102,4 @@ Pure methods with hand-derived oracles → additive migration → services and A
 5. Push permission, so that GitHub Actions can run.
 6. Owner acceptance testing.
 
-One more item needs a decision before pushing: three Gitleaks false positives in history will fail the secret scan. Fingerprints, versions and options are in the [acceptance report](../testing/final_acceptance_report.md#secret-scan-findings).
+Secret scan: three Gitleaks false positives in history were allowed by exact fingerprint in `9df782c`, with the owner's approval. Gitleaks 8.24.3 then reported 0 findings locally (full history of 72 commits, push range of 25), and a planted control string was still detected. The Secrets job has not run on GitHub for this branch. Details are in the [acceptance report](../testing/final_acceptance_report.md#secret-scan-findings).

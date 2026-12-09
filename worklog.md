@@ -288,3 +288,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Verification on `378d77b`** — Fresh clone and empty volume: 666 passed, 0 skipped, 91% coverage, 23 browser tests, typecheck, build, Ruff, docs, `alembic check`, audits, demo and gate steps. Linux arm64 container: 666 passed. Temporary volumes removed. The development database was only read.
 - **Secret scan** — Gitleaks 8.24.3: 2 findings in the push range, 3 in history, none a secret, none new. Not remediated: needs an owner decision.
 - **Statuses** — Unchanged. Nothing marked DONE. No push, no provider traffic, USD 0. Downloads: development packages and container images.
+
+## Secret-scan false positives allowed (2026-12-09)
+
+- **Authorization** — The owner approved option (a): exactly the three verified fingerprints, no broader exclusion, no push.
+- **Change** — `9df782ca7bc72ae9fb21cb2c2400695260b3eb69` adds the three fingerprints, taken from the scan output, to `.gitleaksignore`. Nothing else changed in that commit.
+- **Scan** — Gitleaks 8.24.3 offline. Before: 3 findings in full history, 2 in the push range. After: 0 in full history (72 commits) and 0 in the push range (25 commits). A made-up API-key-like string in a throwaway clone was still detected.
+- **Correction** — This supersedes the entry above where it says the findings were not remediated.
+- **Not verified** — GitHub Actions has not run for this branch, so the Secrets job is not claimed to pass. Pytest and Playwright were not rerun on `9df782c`; the latest full run is on `eb588b7`.
+- **Statuses** — Unchanged. Nothing marked DONE. No push or merge.

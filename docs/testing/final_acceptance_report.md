@@ -55,6 +55,8 @@ python scripts/ci_release_gate.py setup | gate pass | telemetry | gate critical-
 
 There were no tables before migration. The only file left behind in the clone was the untracked `gate-evidence/` output.
 
+The same procedure was repeated on `eb588b7` (documentation on top of `378d77b`): 666 passed, 23 browser tests. That is the latest full run. Pytest and the browser tests were **not** run on `9df782c`, which changes `.gitleaksignore` only.
+
 The Python steps of CI (documentation check, Ruff, migrations, lockfile, full suite) were also run on `378d77b` in a `python:3.13-slim` Linux container on arm64: 666 passed. GitHub's runner is x86_64, and the web build was not repeated on Linux. **GitHub Actions has not run for this branch.**
 
 A backup and restore drill from the previous round (`pg_dump -Fc`, `pg_restore`) kept revision, rows and triggers; it was not repeated.
@@ -65,12 +67,13 @@ A backup and restore drill from the previous round (`pg_dump -Fc`, `pg_restore`)
 |---|---|
 | pip-audit, npm audit | no known vulnerability |
 | Values of local secrets in tracked files or commits | none of 5 found (history on 2026-12-08, the new staged changes on 2026-12-09) |
-| Gitleaks 8.24.3 (the version the CI action uses), offline, push range of 23 commits | **2 findings**: the Security job is expected to fail |
-| Gitleaks 8.24.3, offline, full history of 70 commits | **3 findings** |
+| Gitleaks 8.24.3 (the version the CI action uses), offline, push range of 25 commits at `9df782c` | 0 findings |
+| Gitleaks 8.24.3, offline, full history of 72 commits at `9df782c` | 0 findings |
+| Control: a made-up API-key-like string committed in a throwaway clone | still detected (1 finding) |
 
 ## Secret-scan findings
 
-All three are rule `generic-api-key` on made-up test text. None is a credential. Each literal is already changed in later commits and exists only in history.
+Before `9df782c` the scan reported 2 findings in the push range and 3 in full history. All three are rule `generic-api-key` on made-up test text. None is a credential. Each literal is already changed in later commits and exists only in history.
 
 | Fingerprint | What it is | Published |
 |---|---|---|
@@ -78,12 +81,12 @@ All three are rule `generic-api-key` on made-up test text. None is a credential.
 | `7cabbf3264a7220718dab9955a61a26b0c1c5d82:web/e2e/analysis.spec.ts:generic-api-key:127` | a rubric key | no |
 | `5d5db751bff83ff11755d13b70cac5958bf2269d:tests/test_t06_pilot_rehearsal.py:generic-api-key:120` | a dataset key | yes, on `origin/feat/t06-real-llm-gateway` |
 
-No ignore rule was added, scanning was not changed and history was not rewritten. Owner options: (a) allow exactly these fingerprints in `.gitleaksignore` (two for the push, three for a full-history scan; not tested); (b) publish a new branch of fresh commits that never contain the first two, which loses the detailed history; (c) accept a failing Secrets job.
+With the owner's approval of 2026-12-09, exactly these three fingerprints were added to `.gitleaksignore` in commit `9df782c`. No path, rule or pattern exclusion was added, scanning was not otherwise changed and history was not rewritten. The two older entries for commit `e1679f7` are unchanged. The [T06 acceptance summary](t06_acceptance_summary.md) says that the file holds only those two entries and that none was added for `5d5db75`: that was true for the T06 round and is superseded here.
 
 ## Pre-push readiness
 
 - `origin/main` and `origin/feat/t06-real-llm-gateway` are ancestors of the branch: it can be pushed as a new branch without rewriting anything. No upstream is configured, no merge commits.
-- Not ready for a green run: the secret scan, as above.
+- Secret scan: no finding locally at `9df782c`. The Secrets job on GitHub has **not** run, so it is not claimed to pass.
 - Expected workflows on push: CI, Evaluation gate, Security. Browser tests are not part of CI.
 - Unverified on GitHub: x86_64 Linux, the runner's preinstalled Node version, job duration within the 20-minute limit.
 - Push, merge, release and deployment were not performed.
@@ -92,12 +95,12 @@ No ignore rule was added, scanning was not changed and history was not rewritten
 
 - **Critical:** none known.
 - **Major:** none known open in code. External verification (real provider, real application, human review) is missing.
-- **Minor:** the secret-scan findings; a judge run over a corrupted dataset would stop the worker loop instead of failing the run (found by reading, not reproduced); `gate-evidence/` is not ignored by Git; items listed as PARTIAL above; no Python type checking.
+- **Minor:** a judge run over a corrupted dataset would stop the worker loop instead of failing the run (found by reading, not reproduced); `gate-evidence/` is not ignored by Git; items listed as PARTIAL above; no Python type checking.
 
 ## Owner decisions pending
 
-Pilot approval; ADR-07 methods; T08 rubric, labels, thresholds and the [proposed studies](../designs/task-08.md); T10 privacy policy including [promoted copies](../designs/task-10.md); T11 [assistant scope](../designs/task-11.md); the secret-scan option; push permission; acceptance testing of the workspace.
+Pilot approval; ADR-07 methods; T08 rubric, labels, thresholds and the [proposed studies](../designs/task-08.md); T10 privacy policy including [promoted copies](../designs/task-10.md); T11 [assistant scope](../designs/task-11.md); push permission; acceptance testing of the workspace.
 
 ## External verification blocked
 
-Real model inference and billing, a real external application, real human labels, GitHub Actions for this branch, independent review.
+Real model inference and billing, a real external application, real human labels, GitHub Actions for this branch (including the Secrets job), independent review.
