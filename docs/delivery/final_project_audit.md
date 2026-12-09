@@ -1,6 +1,6 @@
 # Final project audit
 
-Audit of the repository on branch `feat/t12-functional-workspace`, 2026-12-08, code build `b29552b`. Statuses here use DONE, PARTIAL, MISSING, BROKEN, BLOCKED and NEEDS_REVIEW to describe what exists. Task statuses with their own rules are in the [task plan](../TASK_PLAN.md): only the owner marks a task DONE.
+Audit of the repository on branch `feat/t12-functional-workspace`, 2026-12-08, updated by the pre-acceptance verification of 2026-12-09, code build `378d77b`. Statuses here use DONE, PARTIAL, MISSING, BROKEN, BLOCKED and NEEDS_REVIEW to describe what exists. Task statuses with their own rules are in the [task plan](../TASK_PLAN.md): only the owner marks a task DONE.
 
 ## Architecture overview
 
@@ -57,6 +57,18 @@ Nothing is known to be BROKEN: that statement is limited to what the [acceptance
 
 The review in this round was done by the same assistant that wrote the code. **It is not an independent review.** Earlier rounds used separate AI reviewer agents. No human or third party has reviewed the code.
 
+## Pre-acceptance verification (2026-12-09)
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| Minor | Diagnosis cited only the last record pointer of a stage, so a conflicting trace showed one side, depending on arrival order | Fixed, rules `diag-v2`, tested over every stage combination |
+| Minor | The paired view showed the mean-score interval under the pass-rate difference and hid pairs, coverage and exclusions; the stability view hid denominators | Fixed, browser assertions added |
+| Minor | Migration 0010 had no recovery procedure for a database with a reused judge approval | Documented with a tested script; the migration is unchanged |
+| Limitation | Feedback proposed into a dataset version cannot be erased, even from a draft | Pinned by a test, owner decision needed ([T10](../designs/task-10.md)) |
+| Minor, open | A judge run over a dataset that fails its integrity check would stop the worker loop | Not fixed: needs a corrupted database, found by reading only |
+
+Added checks: independent oracles for T07, T09 and T11, and a sweep of every published route for authentication and reviewer permissions. Architecture review covered state transitions, the budget ledger, recovery, leases, idempotency, permissions, blind review, audit, expiry, export and integrity through the existing tests and targeted reading. It was done by the assistant that wrote the code and is not independent.
+
 ## Technical debt
 
 - No static type checker for Python (Ruff only). The web app is type checked.
@@ -90,4 +102,4 @@ Pure methods with hand-derived oracles → additive migration → services and A
 5. Push permission, so that GitHub Actions can run.
 6. Owner acceptance testing.
 
-One more item needs a decision before pushing: a local run of gitleaks 8.30.1 reports three false positives in tests: a dataset key, a rubric key and a made-up string used to test redaction. Two are in unpushed commits (`7cabbf3`, `eb6d87a`; both literals are changed in later commits but remain in history) and may fail the secret scan on the first push. The third is in a commit already on `origin/feat/t06-real-llm-gateway`. History was not rewritten and no ignore rule was added.
+One more item needs a decision before pushing: three Gitleaks false positives in history will fail the secret scan. Fingerprints, versions and options are in the [acceptance report](../testing/final_acceptance_report.md#secret-scan-findings).

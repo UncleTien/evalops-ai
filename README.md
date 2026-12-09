@@ -88,7 +88,7 @@ EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)" .venv/bin
 (cd web && npx playwright test)
 ```
 
-On code build `b29552b`: 652 tests passed (91% statement coverage, including a black-box system audit with an independent scoring oracle) and 23 browser tests passed, locally. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
+On code build `378d77b`: 666 tests passed (91% coverage, including a black-box system audit with an independent scoring oracle) and 23 browser tests passed, locally. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
 
 ## Status and limitations
 

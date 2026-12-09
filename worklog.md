@@ -279,3 +279,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **External actions and cost** — No provider request, no push. USD 0. Downloaded the gitleaks container image; pip-audit and npm audit queried advisory databases.
 - **Correction** — A scan after the documentation commit found a third gitleaks false positive: a made-up string in a redaction test (unpushed commit `eb6d87a`). The literal is assembled at run time from now on. The earlier line saying two is superseded.
 - **Final clean verification** — Fresh clone of `caa7f1b` with a new empty volume (separate Compose project): migration to `0012_t10_receipt`, `alembic check`, web build, 652 passed, Ruff, docs check, demo, 23 browser tests. Temporary container and volume removed; the development volume was not touched.
+
+## Pre-acceptance verification and hardening (2026-12-09)
+
+- **Authorization** — The owner's final verification instruction: verify and fix within scope, keyless, no provider, push, merge, dataset freeze, deployment or reset of user data.
+- **Start** — HEAD `624e4eb`, clean. It had not had a full run of its own; one was done first on a fresh clone with an empty database: 652 passed, 23 browser tests.
+- **Changes** — Code `378d77b`: diagnosis evidence pointers (`diag-v2`), uncertainty display, independent oracles, route permission sweep, migration 0010 recovery script and test, retention limitation test, T07 to T11 review notes and proposals.
+- **Verification on `378d77b`** — Fresh clone and empty volume: 666 passed, 0 skipped, 91% coverage, 23 browser tests, typecheck, build, Ruff, docs, `alembic check`, audits, demo and gate steps. Linux arm64 container: 666 passed. Temporary volumes removed. The development database was only read.
+- **Secret scan** — Gitleaks 8.24.3: 2 findings in the push range, 3 in history, none a secret, none new. Not remediated: needs an owner decision.
+- **Statuses** — Unchanged. Nothing marked DONE. No push, no provider traffic, USD 0. Downloads: development packages and container images.

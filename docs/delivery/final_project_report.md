@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-EvalOps AI is a solo-built platform for evaluating LLM systems and deciding whether a candidate may replace an approved baseline. This report describes branch `feat/t12-functional-workspace`, code build `b29552b`.
+EvalOps AI is a solo-built platform for evaluating LLM systems and deciding whether a candidate may replace an approved baseline. This report describes branch `feat/t12-functional-workspace`, code build `378d77b`.
 
 **Evidence level: keyless only.** No real model or real external application has been evaluated, and no benchmark has been run.
 
@@ -51,7 +51,7 @@ Server-side roles, constant-time token comparison, egress deny by default, secre
 
 ## 12. Testing results
 
-652 pytest tests passed with 91% statement coverage, 23 browser tests passed, Ruff and migration checks clean, dependency audits clean, empty-database and clean-clone verification done. All local. [Acceptance report](../testing/final_acceptance_report.md).
+666 pytest tests passed with 91% coverage, 23 browser tests passed, Ruff and migration checks clean, dependency audits clean, empty-database and clean-clone verification done. All local. [Acceptance report](../testing/final_acceptance_report.md).
 
 ## 13. Performance
 

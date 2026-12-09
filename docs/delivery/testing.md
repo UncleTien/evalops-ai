@@ -19,7 +19,7 @@ The browser tests use the installed Google Chrome (`channel: "chrome"` in `web/p
 |---|---|---|
 | Contracts and oracles | `tests/test_*.py` without the postgres mark | parsing, scoring, pricing, adapters, with hand-written expected values |
 | PostgreSQL integration | `tests/test_t0*.py`, `tests/test_t12_workspace.py` | state machines, ledger, concurrency, recovery, approvals, reviews, judge, studies |
-| Statistical oracles | `tests/test_t07_t11_methods.py` | hand-derived intervals, tests, agreement, attribution and dominance |
+| Statistical oracles | `tests/test_t07_t11_methods.py`, `tests/test_research_oracles.py` | hand-derived values, and independent definitions checked by enumeration |
 | Black-box system audit | `tests/system/` | real API and worker processes over HTTP and CLI, independent scoring oracle, killed worker, telemetry outage, security boundaries, migrations |
 | Browser | `web/e2e/` | import to export journeys, both target kinds against stand-ins, roles, states, keyboard, narrow screen |
 | Performance | `scripts/measure_performance.py` | descriptive measurements, no threshold |

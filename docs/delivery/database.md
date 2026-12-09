@@ -53,7 +53,7 @@ set -a; . ./.env; set +a
 | `0002_t02` | experiments, jobs, attempts, ledger |
 | `0003_t03` to `0005_t041` | baselines and gates, observations, export hardening |
 | `0006_t06` to `0008_t06_checkpoint` | provider cost provenance, overrun, dispatch checkpoint |
-| `0009_t12_workspace`, `0010_t12_review` | workspace records, judge, approvals |
+| `0009_t12_workspace`, `0010_t12_review` | workspace records, judge, approvals. 0010 can refuse an obsolete development database, see [recovery](limitations.md#migration-0010-and-duplicated-judge-approvals) |
 | `0011_t07_t11` | analyses, stage evidence, calibration, feedback, judge perturbation, attempt index |
 | `0012_t10_receipt` | submission receipts |
 
