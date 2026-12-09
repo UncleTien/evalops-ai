@@ -29,4 +29,6 @@ mypy checks the whole `evalops/` package in CI with its default (not strict) set
 
 `scripts/ci_release_gate.py --out gate-evidence` writes its reports to `gate-evidence/`. CI uploads that folder as an artifact and Git ignores it; do not commit it.
 
+`tests/test_t08_judge_config.py` covers deterministic hashing and what changes a checksum, references-only profiles, the lifecycle and database guards, runs that reference the exact snapshot, tampering and code drift before anything is sent, concurrent freezes, a failed freeze transaction, held-out access, audit and exposure rules, history replay after supersession and the pairwise report. `tests/test_t06_migrations.py` rolls `0015` back and forward on an isolated database. Cases and labels are synthetic and the judge is the scripted mock.
+
 Stand-ins and fixtures show how the platform behaves. They are never evidence about a model or an application.

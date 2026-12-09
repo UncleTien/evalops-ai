@@ -16,6 +16,7 @@ erDiagram
   work_item ||--o{ review_event : reviewed_by
   experiment ||--o{ judge_run : judged_by
   judge_run ||--o{ judge_attempt : scores
+  judge_config ||--o{ judge_run : frozen_for
   judge_run ||--o{ calibration_study : studied_by
   calibration_study ||--o{ calibration_label : collects
   attempt ||--o{ stage_evidence : traced_by
@@ -35,6 +36,7 @@ erDiagram
 - Budget and judge accounts change only through ledger events; oversubscription is refused by constraint.
 - Job, attempt, checkpoint and feedback states move only along allowed transitions.
 - Reviews, approvals, audit events, analyses, stage records, labels, adjudications, studies, policies and receipts are append-only. The one exception is an audited redaction of a content column (ADR-18).
+- A judge configuration moves only `DRAFT` to `FROZEN` to `SUPERSEDED`, its content and checksum are immutable from the freeze on, its freeze and supersede times come from the database clock, and at most one version per key is `FROZEN`. A judge run's configuration columns and a settled judge opinion cannot change, and a run that names a configuration must match a frozen one.
 - Feedback content can only be removed, never rewritten, and a row is never deleted.
 
 A database superuser can disable triggers. They protect against application bugs and ordinary access, not against an administrator.
@@ -62,6 +64,7 @@ set -a; . ./.env; set +a
 | `0012_t10_receipt` | submission receipts |
 | `0013_t10_erasure` | `content_erasure` audit records, guards that admit only audited redaction (ADR-18). Downgrade refused after any erasure |
 | `0014_t08_pairwise` | pairwise studies, labels, adjudications, both-orders judge columns. Downgrade refused once a study or pairwise judge run exists |
+| `0015_t08_judge_config` | frozen judge configurations, guards on judge runs and settled opinions, run reference columns. Downgrade refused once a configuration exists |
 
 Migrations apply in order and only add. A downgrade is refused once it would discard evidence: roll forward, or restore a backup. For a new migration, add models, import the module in `migrations/env.py`, write the revision with its guards and a refusing downgrade, update `HEAD` in `tests/test_t06_migrations.py`, and run `alembic check`.
 

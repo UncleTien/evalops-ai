@@ -318,3 +318,19 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Verification on `6a22f02`** — Fresh clone and empty volume: 701 passed, 0 skipped, 92% coverage, 25 browser tests, typecheck, build, Ruff, mypy, docs, `alembic check` at `0014_t08_pairwise`, audits, demo and gate steps. Linux arm64 container: 701 passed. Gitleaks 8.24.3 offline: 0 findings. Temporary volume removed.
 - **Statuses** — Unchanged: T06, T08, T10, T11, T12, T13, T14 BLOCKED; T07, T09 WAITING_CONFIRMATION. Acceptance of this round is pending. Nothing marked DONE.
 - **External actions and cost** — No provider request, no push. USD 0. Downloads: development packages and container images; pip-audit and npm audit queried advisory databases.
+
+## T08 judge configuration freeze (2026-12-09)
+
+- **Authorization** — The owner's task for the judge configuration freeze and final head verification: implement locally, test, document, commit locally. No push, merge, rebase, reset, deployment, live provider request, spend, credential change, pilot dataset import or freeze, or access to real held-out labels.
+- **Head check** — Branch `feat/t12-functional-workspace`, HEAD `02554f4`, clean tree, 45 commits ahead of `origin/main`, never pushed. `6a22f02..02554f4` is one commit that changes eight Markdown files only; no code, configuration, migration or dependency. The test figures of `6a22f02` therefore apply to the executable code at `02554f4`. The documentation check and the tests that read documents were rerun on `02554f4` and passed.
+
+| Commit | What and why | Main files | Tests | Limits left |
+|---|---|---|---|---|
+| `6954a81` | Frozen judge configurations, run reference and validation before sending, held-out rules and audit (ADR-20, migration `0015`) | `judge_config.py`, `judge.py`, `research.py`, `research_api.py`, `0015_t08_judge_config.py` | `test_t08_judge_config.py`, `test_t06_migrations.py` | Orders work only; see the design |
+| `3a2191d` | Configuration states and choices in the web app; the calibration journey freezes first | `insight.tsx`, `experiments.tsx`, `analysis.tsx`, `pairs.tsx`, `analysis.spec.ts` | 25 browser tests | Chrome only |
+
+- **Found by the audit** — `judge_run` had no database guard; a queued run used the prompt of the moment; the split could be re-chosen after answers were visible; held-out reports were readable by reviewers and unrecorded.
+- **Corrections during the work** — A first set of tests used a wrong pricing field and omitted a required abstention reason. An erasure fixture failed intermittently because its random case could fall in the held-out split; it now asks for no held-out items. Erased cases share one placeholder text, so they are matched by family only. Two overlapping verification runs clobbered each other and were stopped; only their own temporary container and volume were removed.
+- **Verification on `3a2191d`** — Fresh clone and empty volume: 715 passed, 0 skipped, 92% coverage, 25 browser tests, typecheck, build, Ruff, mypy, documentation check, lock check, `alembic check` at `0015`, demo, gate steps, pip-audit and npm audit clean. The first clean browser run failed with a 60-second timeout in a setup test (11 passed, 13 not run); the rerun passed 25 of 25. Cause not isolated.
+- **Statuses** — Unchanged. T08 stays BLOCKED. Nothing marked DONE. Not independently validated, no approved rubric, no human labels.
+- **External actions and cost** — No provider request, no push. USD 0. Downloads: development packages and the PostgreSQL image; advisory databases were queried.

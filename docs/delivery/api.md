@@ -74,6 +74,11 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 | `POST` | `/v1/gate-reports/{report_id}/replay` | owner, reviewer |
 | `GET` | `/v1/gate-reports/{report_id}/view` | owner, reviewer |
 | `POST` | `/v1/gates/evaluate` | owner |
+| `POST` | `/v1/judge-configs` | owner |
+| `GET` | `/v1/judge-configs` | owner |
+| `GET` | `/v1/judge-configs/{config_id}` | owner |
+| `POST` | `/v1/judge-configs/{config_id}/freeze` | owner |
+| `POST` | `/v1/judge-configs/{config_id}/revise` | owner |
 | `POST` | `/v1/judge-runs` | owner |
 | `POST` | `/v1/judge-runs/estimate` | owner, reviewer |
 | `POST` | `/v1/judge-runs/{run_id}/cancel` | owner |
@@ -104,5 +109,6 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 - **Stage evidence** accepts records only for attempts of that experiment with the application identity `target_id@revision` from its manifest.
 - **Calibration** assignment returns input, reference and output only. A label belongs to the token and cannot be changed.
 - **Pairwise studies** compare two finished runs over one dataset. Reviewers label, abstain and adjudicate; only the owner creates studies and reads the decision history. A judge run with `pair_experiment_id` answers each case in both orders.
+- **Judge configurations** (`/v1/judge-configs`, owner only, reads included): create a draft (the server builds the snapshot), `revise` a draft, `freeze` with `expected_checksum`, list and read with `state` (`DRAFT`, `FROZEN`, `SUPERSEDED`), `problem` (set when the stored snapshot or the running code no longer matches) and the provider-returned model names. `POST /v1/judge-runs` takes `judge_config_id` instead of `rubric_id`, `profile` and `perturbation`. Without it the run is exploratory. A calibration study for a frozen run takes its seed and held-out share from the configuration. A calibration report that shows held-out labels needs a frozen run (409 `held_out_requires_frozen_judge_config`, `held_out_labels_seen_before_freeze`, `split_differs_from_frozen_config`) and is readable only by the owner (403 `held_out_owner_only`). Access, denial and refusal are audit events (`held_out_access`, `held_out_denied`, `held_out_refused`).
 - **Erasure** (`/v1/feedback/items/{id}/erasure`) previews the scope with `GET`; `POST` needs the owner and `confirm: erase-content`.
 - **Feedback** stores nothing without a policy, a consent reference and a rights confirmation.

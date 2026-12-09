@@ -692,6 +692,21 @@
     "title": "FeedbackRequest",
     "type": "object"
    },
+   "FreezeJudgeConfigRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "expected_checksum": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Expected Checksum",
+      "type": "string"
+     }
+    },
+    "required": [
+     "expected_checksum"
+    ],
+    "title": "FreezeJudgeConfigRequest",
+    "type": "object"
+   },
    "FreezeRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1052,6 +1067,121 @@
     "title": "JudgeApprovalRequest",
     "type": "object"
    },
+   "JudgeConfigInputs": {
+    "additionalProperties": false,
+    "description": "What an owner chooses. Prompts, templates, versions and limits are added by the server.",
+    "properties": {
+     "held_out_percent": {
+      "default": 30,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Held Out Percent",
+      "type": "integer"
+     },
+     "mode": {
+      "default": "single",
+      "enum": [
+       "single",
+       "pairwise"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "perturbation": {
+      "default": "none",
+      "enum": [
+       "none",
+       "verbose"
+      ],
+      "title": "Perturbation",
+      "type": "string"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "rubric_id": {
+      "format": "uuid",
+      "title": "Rubric Id",
+      "type": "string"
+     },
+     "split_seed": {
+      "default": 20260101,
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Split Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rubric_id",
+     "profile"
+    ],
+    "title": "JudgeConfigInputs",
+    "type": "object"
+   },
+   "JudgeConfigRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "config_key": {
+      "maxLength": 80,
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+      "title": "Config Key",
+      "type": "string"
+     },
+     "held_out_percent": {
+      "default": 30,
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Held Out Percent",
+      "type": "integer"
+     },
+     "mode": {
+      "default": "single",
+      "enum": [
+       "single",
+       "pairwise"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "perturbation": {
+      "default": "none",
+      "enum": [
+       "none",
+       "verbose"
+      ],
+      "title": "Perturbation",
+      "type": "string"
+     },
+     "profile": {
+      "additionalProperties": true,
+      "title": "Profile",
+      "type": "object"
+     },
+     "rubric_id": {
+      "format": "uuid",
+      "title": "Rubric Id",
+      "type": "string"
+     },
+     "split_seed": {
+      "default": 20260101,
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Split Seed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rubric_id",
+     "profile",
+     "config_key"
+    ],
+    "title": "JudgeConfigRequest",
+    "type": "object"
+   },
    "JudgeRunRequest": {
     "additionalProperties": false,
     "properties": {
@@ -1078,6 +1208,18 @@
       "title": "Experiment Id",
       "type": "string"
      },
+     "judge_config_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Judge Config Id"
+     },
      "pair_experiment_id": {
       "anyOf": [
        {
@@ -1100,20 +1242,32 @@
       "type": "string"
      },
      "profile": {
-      "additionalProperties": true,
-      "title": "Profile",
-      "type": "object"
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Profile"
      },
      "rubric_id": {
-      "format": "uuid",
-      "title": "Rubric Id",
-      "type": "string"
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rubric Id"
      }
     },
     "required": [
      "experiment_id",
-     "rubric_id",
-     "profile",
      "cap_micro_usd"
     ],
     "title": "JudgeRunRequest",
@@ -2602,11 +2756,17 @@
     "additionalProperties": false,
     "properties": {
      "held_out_percent": {
-      "default": 30,
-      "maximum": 100.0,
-      "minimum": 0.0,
-      "title": "Held Out Percent",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 100.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Held Out Percent"
      },
      "judge_run_id": {
       "format": "uuid",
@@ -2620,11 +2780,17 @@
       "type": "string"
      },
      "seed": {
-      "default": 20260101,
-      "maximum": 2147483647.0,
-      "minimum": 0.0,
-      "title": "Seed",
-      "type": "integer"
+      "anyOf": [
+       {
+        "maximum": 2147483647.0,
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Seed"
      }
     },
     "required": [
@@ -7110,6 +7276,328 @@
      }
     },
     "summary": "Evaluate Gate Route"
+   }
+  },
+  "/v1/judge-configs": {
+   "get": {
+    "operationId": "list_configs_v1_judge_configs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 1000000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Configs V1 Judge Configs Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Configs"
+   },
+   "post": {
+    "operationId": "create_config_v1_judge_configs_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeConfigRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Config V1 Judge Configs Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Config"
+   }
+  },
+  "/v1/judge-configs/{config_id}": {
+   "get": {
+    "operationId": "get_config_v1_judge_configs__config_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "config_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Config Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Config V1 Judge Configs  Config Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Config"
+   }
+  },
+  "/v1/judge-configs/{config_id}/freeze": {
+   "post": {
+    "operationId": "freeze_config_v1_judge_configs__config_id__freeze_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "config_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Config Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FreezeJudgeConfigRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Freeze Config V1 Judge Configs  Config Id  Freeze Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Freeze Config"
+   }
+  },
+  "/v1/judge-configs/{config_id}/revise": {
+   "post": {
+    "operationId": "revise_config_v1_judge_configs__config_id__revise_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "config_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Config Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JudgeConfigInputs"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Revise Config V1 Judge Configs  Config Id  Revise Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revise Config"
    }
   },
   "/v1/judge-runs": {

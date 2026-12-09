@@ -30,7 +30,7 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 | A11 | Refused destinations never connect, typed errors | Transport doubles and loopback | `test_http_target.py`, `test_t05_*` | PASS | No real application |
 | A12 | Pinned prompt and model, normalized usage and errors | Stand-in written from provider documentation | `test_llm_gateway.py`, `test_t06_*` | PASS (keyless), BLOCKED (real contract) | Billing, routing and privacy unverified |
 | A13 | Flaky, consistent and infrastructure cases told apart; Wilson, McNemar, Holm and seeded bootstrap match known values; assumptions reported; replayable | Hand-derived oracles and stored-report replay | `test_research_oracles.py`, `test_t07_t11_methods.py`, `test_t07_t11_workflow.py` | PASS (mock) | Method choice awaits owner approval. No sample-size planning |
-| A14 | Typed advisory judge, authenticated append-only review, blind labels, held-out split, swapped pairs, agreement matches oracle | Role, blinding, immutability, agreement and pairwise tests; browser | `test_t08_methods.py`, `test_t08_workflow.py`, calibration tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (human evidence) | Scripted judge and synthetic labels only. No approved rubric or thresholds. Locking the judge before held-out labels is not enforced |
+| A14 | Typed advisory judge, authenticated append-only review, blind labels, held-out split, swapped pairs, agreement matches oracle | Role, blinding, immutability, agreement and pairwise tests; browser | `test_t08_methods.py`, `test_t08_workflow.py`, calibration tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (human evidence) | Scripted judge and synthetic labels only. No approved rubric or thresholds. The judge configuration freeze (ADR-20) was added after this build, see the section at the end |
 | A15 | Injected faults map to the right stage; partial or conflicting traces abstain | Synthetic RAG application end to end | diagnosis test: 5 of 5 attributions correct, 2 abstentions, 0 wrong | PASS (synthetic) | Rules and faults were written by the same author, so the score shows rule behavior, not diagnostic accuracy on real systems |
 | A16 | No ingestion without policy and consent; limit enforced; expiry removes content; only reviewed items reach a draft | Policy, privacy, expiry, erasure and trigger tests; browser | `test_t10_erasure.py`, feedback tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (real policy) | Pattern-based redaction. Erasure does not reach exports, backups or provider copies |
 | A17 | Incompatible or unknown-cost runs excluded with reason; dominance and ties match fixtures; core works without an assistant | Oracle and API tests | pareto tests | PARTIAL | Assistant not built. No real cohort |
@@ -94,8 +94,31 @@ With the owner's approval of 2026-12-09, exactly these three fingerprints were a
 
 ## Owner decisions pending
 
-Pilot approval; ADR-07 methods; ADR-18 erasure semantics (product and legal); ADR-19 pairwise method, rubrics and thresholds, and people to label; T10 privacy and retention policy; T11 [assistant scope](../designs/task-11.md); push permission; acceptance testing of the workspace.
+Pilot approval; ADR-07 methods; ADR-18 erasure semantics (product and legal); ADR-19 pairwise method, rubrics and thresholds, and people to label; ADR-20 freeze rules (exploratory runs allowed, exposure rule, owner-only held-out reports, no cap on configurations per held-out set); T10 privacy and retention policy; T11 [assistant scope](../designs/task-11.md); push permission; acceptance testing of the workspace.
 
 ## External verification blocked
 
 Real model inference and billing, a real external application, real human labels, GitHub Actions for this branch (including the Secrets job), independent review.
+
+## T08 judge configuration freeze (2026-12-09, ADR-20)
+
+Code build `3a2191d` (commits `6954a81`, `3a2191d`) on `feat/t12-functional-workspace`, not pushed. The build and results table above describe `6a22f02` and are unchanged.
+
+| Check | Result |
+|---|---|
+| Fresh clone, empty database, new secrets | pytest 715 passed, 0 failed, 0 skipped, 92% coverage of `evalops/`. Browser 25 passed. TypeScript check, build, Ruff, mypy (38 files), documentation check, `uv lock --check`, `alembic check` at `0015_t08_judge_config`, demo and the five gate steps clean. pip-audit and npm audit: no known vulnerability |
+| New tests | `test_t08_judge_config.py` (13 tests) and a `0015` rollback test on an isolated database. Existing assertions were not weakened. One existing erasure fixture now asks for `held_out_percent: 0`, because it tests erasure and its random case could land in the held-out split |
+| First clean browser run | Failed: the setup test of `targets.spec.ts` timed out after 60 seconds, 11 passed and 13 did not run. It followed two overlapping verification runs that I had stopped. A second clean run passed 25 of 25. The cause was not isolated, so intermittent slowness cannot be excluded |
+| Not run | GitHub Actions. Any external request except package and image downloads and advisory queries |
+
+**Acceptance states, kept apart.**
+
+| State | Now |
+|---|---|
+| Configuration freeze implemented | Yes |
+| Configuration freeze tested | Yes, synthetic fixtures and the scripted judge only |
+| Judge independently validated | No |
+| Human rubric approved | No |
+| Human labels available | No |
+
+The freeze orders the work. It does not show that any judge is accurate or unbiased. T08 stays BLOCKED.

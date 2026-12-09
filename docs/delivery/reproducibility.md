@@ -5,7 +5,7 @@
 | Python dependencies | `uv.lock` (`uv sync --locked`) |
 | Web dependencies | `web/package-lock.json` (`npm ci`) |
 | Database | `postgres:16.15-alpine` by digest in `docker-compose.yml` |
-| Schema | Alembic revisions up to `0014_t08_pairwise` |
+| Schema | Alembic revisions up to `0015_t08_judge_config` |
 | Datasets, manifests, policies, reports | canonical SHA-256 checksums stored with each record |
 | CI actions | pinned by commit SHA |
 

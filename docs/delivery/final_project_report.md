@@ -75,7 +75,7 @@ Run the approved pilot; collect blind human labels and set thresholds; build the
 
 The required product path (T01 to T05 accepted; T06 and T12 to T14 implemented keyless) and the core of T07 to T11 are implemented and locally verified. It is not classified higher because:
 
-- T08 has the swapped-pair, position, self-preference and adjudication mechanisms (ADR-19), exercised only with a scripted judge and synthetic labels. It needs an approved rubric, thresholds and human labels.
+- T08 has the swapped-pair, position, self-preference and adjudication mechanisms (ADR-19), exercised only with a scripted judge and synthetic labels. Its judge configuration is frozen and checksummed before held-out labels open (ADR-20, added after the build above). It still needs an approved rubric, thresholds, independent validation and human labels.
 - The optional assistant of T11 was not built. It needs separate approval.
 - Packaged deployment does not exist.
 

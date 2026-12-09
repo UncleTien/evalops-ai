@@ -95,7 +95,7 @@ Reviewed by the assistant that wrote the changes. Not independent.
 
 ## Missing functions
 
-- T08: locking the judge configuration before held-out labels are evaluated. Real labels, rubric anchors and thresholds are owner inputs.
+- T08: real labels, rubric anchors and thresholds are owner inputs. Locking the judge configuration before held-out labels are evaluated was added on 2026-12-09 (ADR-20, see the section below).
 - T09: standard trace context propagation to the application. Records are joined by the attempt id sent as the idempotency key.
 - T10: analysis of sampling bias beyond sampled and not-sampled counts.
 - T11: the optional read-only assistant.
@@ -119,3 +119,11 @@ Pure methods with hand-derived oracles → additive migration → services and A
 6. Owner acceptance testing.
 
 Secret scan: three Gitleaks false positives in history were allowed by exact fingerprint in `9df782c`, with the owner's approval. Gitleaks 8.24.3 then reported 0 findings locally (full history of 72 commits, push range of 25), and a planted control string was still detected. The Secrets job has not run on GitHub for this branch. Details are in the [acceptance report](../testing/final_acceptance_report.md#secret-scan-findings).
+
+## Judge configuration freeze round (2026-12-09)
+
+| Severity | Finding | Resolution | Commit |
+|---|---|---|---|
+| Major | Judge run profile, rubric and checksum could be rewritten in the database; a queued run used the prompt of the moment and the worker never checked its checksum | Immutable run identity and settled opinions; the worker validates the frozen snapshot against the running code before sending | `6954a81` |
+| Gap | The judge configuration was not frozen before held-out labels were opened; the split could be re-chosen after answers were visible; held-out reports were readable by reviewers and unrecorded | Versioned frozen configurations, frozen split, exposure rule, owner-only held-out reports, audit events (ADR-20, migration `0015`) | `6954a81`, `3a2191d` |
+| Limit | Exposure is read from stored calibration reports only; pairwise has no held-out split; near-duplicates, direct database reads and the labellers' own knowledge are outside the control | Documented in the [design](../designs/task-08.md#judge-configuration-freeze-2026-12-09-adr-20) | |

@@ -88,7 +88,7 @@ EVALOPS_TEST_DATABASE_URL="$(.venv/bin/python scripts/new_test_db.py)" .venv/bin
 (cd web && npx playwright test)
 ```
 
-On code build `6a22f02`: 701 tests passed (92% coverage of `evalops/`, including a black-box system audit with an independent scoring oracle) and 25 browser tests passed, locally, with Ruff and mypy clean. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
+On code build `3a2191d`: 715 tests passed (92% coverage of `evalops/`, including a black-box system audit with an independent scoring oracle) and 25 browser tests passed (the first clean browser run timed out in a setup test and the rerun passed, see the acceptance report), locally, with Ruff and mypy clean. These figures are keyless and were not run on GitHub for this branch. See the [testing guide](docs/delivery/testing.md) and [acceptance report](docs/testing/final_acceptance_report.md). The earlier accepted Core Engine also has a [recorded CI run](https://github.com/UncleTien/evalops-ai/actions/runs/47782628725) and a controlled metadata-only [Langfuse export](docs/testing/langfuse_integration_plan.md#t042-execution-record).
 
 ## Status and limitations
 
@@ -98,7 +98,7 @@ On code build `6a22f02`: 701 tests passed (92% coverage of `evalops/`, including
 | Model gateway (T06) | Implemented, keyless verified. Live pilot blocked on owner approval |
 | Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on the real pilot |
 | Stability and paired uncertainty (T07), trace diagnosis (T09) | Implemented on mock and synthetic evidence, awaiting acceptance |
-| Judge and human evaluation (T08), online feedback (T10), trade-offs (T11) | Built and keyless verified. Not accepted: no approved rubric, thresholds or data policy, no human labels, no real cohort. The optional assistant is not built |
+| Judge and human evaluation (T08), online feedback (T10), trade-offs (T11) | Built and keyless verified, including a frozen judge configuration that must precede held-out evaluation. Not accepted: no approved rubric, thresholds or data policy, no independent judge validation, no human labels, no real cohort. The optional assistant is not built |
 
 Read the [known limitations](docs/delivery/limitations.md) before relying on any result.
 
