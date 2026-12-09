@@ -32,6 +32,12 @@ class Settings:
     operator_token: str
     reviewer_token: str | None = None
     reviewer_name: str = "reviewer"
+    # Further (name, token) pairs, so agreement between several people can be measured.
+    additional_reviewers: tuple[tuple[str, str], ...] = ()
+
+    def reviewers(self) -> tuple[tuple[str, str], ...]:
+        first = ((self.reviewer_name, self.reviewer_token),) if self.reviewer_token else ()
+        return first + self.additional_reviewers
 
     def __post_init__(self) -> None:
         validate_database_url(self.database_url)
@@ -42,11 +48,23 @@ class Settings:
             raise ValueError("The reviewer token must differ from the operator token")
         if not 1 <= len(self.reviewer_name.strip()) <= 80 or self.reviewer_name == "owner":
             raise ValueError("EVALOPS_REVIEWER_NAME must name the reviewer and cannot be 'owner'")
+        names, tokens = [], [self.operator_token]
+        for name, token in self.reviewers():
+            if not 1 <= len(name.strip()) <= 80 or name in ("owner", "retention"):
+                raise ValueError("Every reviewer needs a name of at most 80 characters that is not reserved")
+            if len(token) < 32 or any(ch.isspace() for ch in token):
+                raise ValueError("Every reviewer needs a dedicated token of at least 32 characters")
+            names.append(name)
+            tokens.append(token)
+        if len(set(names)) != len(names) or len(set(tokens)) != len(tokens):
+            raise ValueError("Reviewer names and tokens must each be unique")
 
     @classmethod
     def from_env(cls) -> "Settings":
+        pairs = [entry.partition("=") for entry in os.environ.get("EVALOPS_ADDITIONAL_REVIEWERS", "").split(";") if entry.strip()]
         return cls(database_url(), os.environ.get("EVALOPS_OPERATOR_TOKEN", ""),
-                   os.environ.get("EVALOPS_REVIEWER_TOKEN") or None, os.environ.get("EVALOPS_REVIEWER_NAME") or "reviewer")
+                   os.environ.get("EVALOPS_REVIEWER_TOKEN") or None, os.environ.get("EVALOPS_REVIEWER_NAME") or "reviewer",
+                   tuple((name.strip(), token.strip()) for name, _, token in pairs))
 
 
 class Base(DeclarativeBase):

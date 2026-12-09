@@ -6,14 +6,22 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import budget, calibration, diagnosis, pareto, stats
+from evalops import budget, calibration, diagnosis, pairwise_service, pareto, stats
 from evalops import release as rel
 from evalops.database import DatasetVersion
 from evalops.datasets import digest
 from evalops.execution import Attempt, Experiment, Job, WorkItem
 from evalops.experiments import DomainError, intact_cases
 from evalops.regression import compatibility
-from evalops.research_models import AnalysisReport, CalibrationLabel, CalibrationStudy, StageEvidence
+from evalops.research_models import (
+    AnalysisReport,
+    CalibrationLabel,
+    CalibrationStudy,
+    PairAdjudication,
+    PairLabel,
+    PairStudy,
+    StageEvidence,
+)
 from evalops.workspace_models import JudgeAttempt, JudgeRun, RubricVersion
 
 
@@ -205,6 +213,8 @@ def create_study(session: Session, *, name: str, judge_run_id: UUID, seed: int, 
         raise DomainError(404, "judge_run_not_found")
     if run.state != "COMPLETED":
         raise DomainError(409, "judge_run_not_finished")
+    if run.pair_experiment_id is not None:
+        raise DomainError(409, "pairwise_run_has_no_scores")
     experiment = session.get(Experiment, run.experiment_id)
     families = {case_id: c["source_family"] for case_id, c in _cases(session, experiment).items()}
     rows = session.execute(select(WorkItem.id, WorkItem.case_id).join(JudgeAttempt, JudgeAttempt.work_item_id == WorkItem.id)
@@ -272,10 +282,14 @@ def hidden_judge_runs(session: Session, reviewer: str) -> set[UUID]:
     experiment is hidden: another run scores the same outputs."""
     owed = [study.judge_run_id for study in session.scalars(select(CalibrationStudy))
             if len(labelled(session, study.id, reviewer)) < len(study.items)]
-    if not owed:
+    experiments = set(session.scalars(select(JudgeRun.experiment_id).where(JudgeRun.id.in_(owed))))
+    for pair in session.scalars(select(PairStudy)):
+        if pairwise_service.owes_labels(session, pair, reviewer):
+            experiments |= {pair.experiment_a, pair.experiment_b}
+    if not experiments:
         return set()
-    experiments = select(JudgeRun.experiment_id).where(JudgeRun.id.in_(owed))
-    return set(session.scalars(select(JudgeRun.id).where(JudgeRun.experiment_id.in_(experiments))))
+    return set(session.scalars(select(JudgeRun.id).where(
+        JudgeRun.experiment_id.in_(experiments) | JudgeRun.pair_experiment_id.in_(experiments))))
 
 
 def calibration_result(session: Session, config: dict) -> dict:
@@ -330,6 +344,8 @@ def judge_consistency_result(session: Session, config: dict) -> dict:
         raise DomainError(404, "judge_run_not_found")
     if first.experiment_id != second.experiment_id or "COMPLETED" != first.state or "COMPLETED" != second.state:
         raise DomainError(409, "judge_runs_not_comparable")
+    if first.pair_experiment_id is not None or second.pair_experiment_id is not None:
+        raise DomainError(409, "pairwise_run_has_no_scores")
     rubrics = [session.get(RubricVersion, r.rubric_id) for r in (first, second)]
     if (rubrics[0].scale_min, rubrics[0].scale_max) != (rubrics[1].scale_min, rubrics[1].scale_max):
         raise DomainError(409, "judge_scales_differ")
@@ -351,16 +367,16 @@ def judge_consistency_result(session: Session, config: dict) -> dict:
 
 # ---- stored artifacts ------------------------------------------------------------------------------------------------
 BUILDERS = {"stability": stability_result, "paired": paired_result, "pareto": pareto_result,
-            "diagnosis": diagnosis_result, "calibration": calibration_result,
+            "diagnosis": diagnosis_result, "calibration": calibration_result, "pairwise": pairwise_service.report,
             "judge-consistency": judge_consistency_result}
 
 
-CUTOFFS = {"diagnosis": ("stage_cutoff", StageEvidence.id), "calibration": ("label_cutoff", CalibrationLabel.id)}
+CUTOFFS = {"diagnosis": (("stage_cutoff", StageEvidence.id),), "calibration": (("label_cutoff", CalibrationLabel.id),),
+           "pairwise": (("label_cutoff", PairLabel.id), ("adjudication_cutoff", PairAdjudication.id))}
 
 
 def create_report(session: Session, kind: str, config: dict, actor: str) -> AnalysisReport:
-    if kind in CUTOFFS:
-        name, column = CUTOFFS[kind]
+    for name, column in CUTOFFS.get(kind, ()):
         config = config | {name: session.scalar(select(func.max(column))) or 0}
     result = BUILDERS[kind](session, config)
     row = AnalysisReport(id=uuid4(), kind=kind, config=config, result=result, digest=digest(result), created_by=actor)

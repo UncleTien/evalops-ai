@@ -22,6 +22,40 @@
     "title": "AcknowledgeRequest",
     "type": "object"
    },
+   "AdjudicationRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "case_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+     },
+     "preference": {
+      "enum": [
+       "left",
+       "right",
+       "tie",
+       "cannot_judge"
+      ],
+      "title": "Preference",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "case_id",
+     "preference",
+     "reason"
+    ],
+    "title": "AdjudicationRequest",
+    "type": "object"
+   },
    "ApprovalRequest": {
     "additionalProperties": false,
     "properties": {
@@ -315,6 +349,27 @@
      "experiment_id"
     ],
     "title": "DiagnosisRequest",
+    "type": "object"
+   },
+   "ErasureRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm": {
+      "title": "Confirm",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason",
+     "confirm"
+    ],
+    "title": "ErasureRequest",
     "type": "object"
    },
    "EvaluationRequest": {
@@ -950,6 +1005,18 @@
       "title": "Experiment Id",
       "type": "string"
      },
+     "pair_experiment_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pair Experiment Id"
+     },
      "profile": {
       "additionalProperties": true,
       "title": "Profile",
@@ -1010,6 +1077,18 @@
       "format": "uuid",
       "title": "Experiment Id",
       "type": "string"
+     },
+     "pair_experiment_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Pair Experiment Id"
      },
      "perturbation": {
       "default": "none",
@@ -1536,6 +1615,194 @@
      "type"
     ],
     "title": "NoCriticalRegression",
+    "type": "object"
+   },
+   "PairLabelRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "case_id": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Case Id",
+      "type": "string"
+     },
+     "comment": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comment"
+     },
+     "preference": {
+      "enum": [
+       "left",
+       "right",
+       "tie",
+       "cannot_judge"
+      ],
+      "title": "Preference",
+      "type": "string"
+     },
+     "scores": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/SideScores"
+      },
+      "maxProperties": 8,
+      "propertyNames": {
+       "maxLength": 80
+      },
+      "title": "Scores",
+      "type": "object"
+     }
+    },
+    "required": [
+     "case_id",
+     "preference"
+    ],
+    "title": "PairLabelRequest",
+    "type": "object"
+   },
+   "PairReportRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "judge_family_candidate": {
+      "anyOf": [
+       {
+        "enum": [
+         "a",
+         "b"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Judge Family Candidate"
+     },
+     "judge_run_id": {
+      "anyOf": [
+       {
+        "format": "uuid",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Judge Run Id"
+     },
+     "study_id": {
+      "format": "uuid",
+      "title": "Study Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "study_id"
+    ],
+    "title": "PairReportRequest",
+    "type": "object"
+   },
+   "PairStudyRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "experiment_a": {
+      "format": "uuid",
+      "title": "Experiment A",
+      "type": "string"
+     },
+     "experiment_b": {
+      "format": "uuid",
+      "title": "Experiment B",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 120,
+      "minLength": 3,
+      "title": "Name",
+      "type": "string"
+     },
+     "rubric_ids": {
+      "items": {
+       "format": "uuid",
+       "type": "string"
+      },
+      "maxItems": 8,
+      "minItems": 1,
+      "title": "Rubric Ids",
+      "type": "array"
+     },
+     "seed": {
+      "default": 20260101,
+      "maximum": 2147483647.0,
+      "minimum": 0.0,
+      "title": "Seed",
+      "type": "integer"
+     },
+     "thresholds": {
+      "$ref": "#/components/schemas/PairThresholds"
+     }
+    },
+    "required": [
+     "name",
+     "experiment_a",
+     "experiment_b",
+     "rubric_ids"
+    ],
+    "title": "PairStudyRequest",
+    "type": "object"
+   },
+   "PairThresholds": {
+    "additionalProperties": false,
+    "description": "Set by the owner when the study is created. There are no defaults.",
+    "properties": {
+     "min_exact_agreement": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Exact Agreement"
+     },
+     "min_items_with_two_labels": {
+      "anyOf": [
+       {
+        "maximum": 500.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Items With Two Labels"
+     },
+     "min_kappa": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": -1.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min Kappa"
+     }
+    },
+    "title": "PairThresholds",
     "type": "object"
    },
    "PairedRequest": {
@@ -2152,6 +2419,25 @@
      "default"
     ],
     "title": "Scenario",
+    "type": "object"
+   },
+   "SideScores": {
+    "additionalProperties": false,
+    "properties": {
+     "left": {
+      "title": "Left",
+      "type": "integer"
+     },
+     "right": {
+      "title": "Right",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "left",
+     "right"
+    ],
+    "title": "SideScores",
     "type": "object"
    },
    "StabilityRequest": {
@@ -2794,6 +3080,64 @@
      }
     },
     "summary": "Analyse Paired"
+   }
+  },
+  "/v1/analyses/pairwise": {
+   "post": {
+    "operationId": "analyse_pairwise_v1_analyses_pairwise_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairReportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Analyse Pairwise V1 Analyses Pairwise Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Analyse Pairwise"
    }
   },
   "/v1/analyses/pareto": {
@@ -5967,6 +6311,130 @@
     "summary": "Decide"
    }
   },
+  "/v1/feedback/items/{item_id}/erasure": {
+   "get": {
+    "operationId": "erasure_preview_v1_feedback_items__item_id__erasure_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Erasure Preview V1 Feedback Items  Item Id  Erasure Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erasure Preview"
+   },
+   "post": {
+    "operationId": "erase_item_v1_feedback_items__item_id__erasure_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ErasureRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Erase Item V1 Feedback Items  Item Id  Erasure Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erase Item"
+   }
+  },
   "/v1/feedback/policies": {
    "get": {
     "operationId": "list_policies_v1_feedback_policies_get",
@@ -6971,6 +7439,432 @@
      }
     },
     "summary": "Overview"
+   }
+  },
+  "/v1/pair-studies": {
+   "get": {
+    "operationId": "list_pair_studies_v1_pair_studies_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Pair Studies V1 Pair Studies Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Pair Studies"
+   },
+   "post": {
+    "operationId": "create_pair_study_v1_pair_studies_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairStudyRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Pair Study V1 Pair Studies Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Pair Study"
+   }
+  },
+  "/v1/pair-studies/{study_id}/adjudications": {
+   "post": {
+    "operationId": "pair_adjudicate_v1_pair_studies__study_id__adjudications_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdjudicationRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Pair Adjudicate V1 Pair Studies  Study Id  Adjudications Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair Adjudicate"
+   }
+  },
+  "/v1/pair-studies/{study_id}/assignment": {
+   "get": {
+    "operationId": "pair_assignment_v1_pair_studies__study_id__assignment_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Pair Assignment V1 Pair Studies  Study Id  Assignment Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair Assignment"
+   }
+  },
+  "/v1/pair-studies/{study_id}/disputes": {
+   "get": {
+    "operationId": "pair_disputes_v1_pair_studies__study_id__disputes_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Pair Disputes V1 Pair Studies  Study Id  Disputes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair Disputes"
+   }
+  },
+  "/v1/pair-studies/{study_id}/events": {
+   "get": {
+    "operationId": "pair_events_v1_pair_studies__study_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Pair Events V1 Pair Studies  Study Id  Events Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair Events"
+   }
+  },
+  "/v1/pair-studies/{study_id}/labels": {
+   "post": {
+    "operationId": "pair_label_v1_pair_studies__study_id__labels_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "study_id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "title": "Study Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairLabelRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Pair Label V1 Pair Studies  Study Id  Labels Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair Label"
    }
   },
   "/v1/prompt-versions/{version_id}/preview": {

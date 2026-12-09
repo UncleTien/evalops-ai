@@ -12,7 +12,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0013_t10_erasure"
+HEAD = "0014_t08_pairwise"
 
 
 def revision(env):
@@ -150,4 +150,24 @@ def test_0013_rollback_restores_the_original_guards_and_is_refused_after_an_eras
                            json={"reason": "rollback test", "confirm": "erase-content"}).status_code == 201
     with pytest.raises(RuntimeError, match="0013_t10_erasure downgrade refused"):
         command.downgrade(env.config, "0012_t10_receipt")
+    assert revision(env) == HEAD
+
+
+def test_0014_rolls_back_when_empty_and_is_refused_once_a_pair_study_exists(env):
+    command.downgrade(env.config, "0013_t10_erasure")
+    assert env.sql("SELECT to_regclass('pair_study')")[0][0] is None
+    command.upgrade(env.config, "head")
+    command.check(env.config)
+
+    runs = []
+    for _ in range(2):
+        created = env.create(env.body({"default": [{"kind": "correct"}]}, metrics=["exact-match"]))["id"]
+        env.run(created)
+        runs.append(created)
+    rubric = env.client.post("/v1/rubrics", json={"rubric_key": "rollback", "criteria": "text", "scale_min": 1,
+                                                  "scale_max": 5, "pass_score": 4}).json()["id"]
+    assert env.client.post("/v1/pair-studies", json={"name": "rollback", "experiment_a": runs[0],
+                                                     "experiment_b": runs[1], "rubric_ids": [rubric]}).status_code == 201
+    with pytest.raises(RuntimeError, match="0014_t08_pairwise downgrade refused"):
+        command.downgrade(env.config, "0013_t10_erasure")
     assert revision(env) == HEAD

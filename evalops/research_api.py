@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import erasure, feedback, research
+from evalops import erasure, feedback, pairwise_service, research
 from evalops.datasets import Contract, Key, Text
 from evalops.diagnosis import STAGES
 from evalops.evaluation import Metric
@@ -25,6 +25,7 @@ from evalops.research_models import (
     FeedbackItem,
     FeedbackPolicy,
     FeedbackReceipt,
+    PairStudy,
 )
 from evalops.workspace_models import AuditEvent
 
@@ -135,6 +136,47 @@ class ErasureRequest(Contract):
     confirm: str
 
 
+class PairThresholds(Contract):
+    """Set by the owner when the study is created. There are no defaults."""
+
+    min_items_with_two_labels: int | None = Field(default=None, ge=1, le=500)
+    min_exact_agreement: float | None = Field(default=None, ge=0, le=1, strict=False)
+    min_kappa: float | None = Field(default=None, ge=-1, le=1, strict=False)
+
+
+class PairStudyRequest(Contract):
+    name: Annotated[str, Field(min_length=3, max_length=120)]
+    experiment_a: Id
+    experiment_b: Id
+    rubric_ids: list[Id] = Field(min_length=1, max_length=8)
+    thresholds: PairThresholds = Field(default_factory=PairThresholds)
+    seed: int = Field(default=20260101, ge=0, le=2**31 - 1)
+
+
+class SideScores(Contract):
+    left: int
+    right: int
+
+
+class PairLabelRequest(Contract):
+    case_id: Annotated[str, Field(min_length=1, max_length=80)]
+    preference: Literal["left", "right", "tie", "cannot_judge"]
+    scores: dict[Annotated[str, Field(max_length=80)], SideScores] = Field(default_factory=dict, max_length=8)
+    comment: Annotated[str, Field(max_length=500)] | None = None
+
+
+class AdjudicationRequest(Contract):
+    case_id: Annotated[str, Field(min_length=1, max_length=80)]
+    preference: Literal["left", "right", "tie", "cannot_judge"]
+    reason: Annotated[str, Field(min_length=3, max_length=500)]
+
+
+class PairReportRequest(Contract):
+    study_id: Id
+    judge_run_id: Id | None = None
+    judge_family_candidate: Literal["a", "b"] | None = None
+
+
 def _at(value):
     return value.astimezone(UTC).isoformat() if value else None
 
@@ -146,8 +188,11 @@ def _report_view(row: AnalysisReport, *, full: bool = True) -> dict:
 
 
 def _reviewer_may_read(session: Session, row: AnalysisReport, actor: str, role: str) -> bool:
-    if role == "owner" or row.kind not in ("calibration", "judge-consistency"):
+    if role == "owner" or row.kind not in ("calibration", "judge-consistency", "pairwise"):
         return True
+    if row.kind == "pairwise":
+        pair = session.get(PairStudy, UUID(row.config["study_id"]))
+        return not pairwise_service.owes_labels(session, pair, actor)
     hidden = research.hidden_judge_runs(session, actor)
     if row.kind == "judge-consistency":
         return not hidden & {UUID(row.config["first_run_id"]), UUID(row.config["second_run_id"])}
@@ -249,6 +294,65 @@ def register(router, db_dependency, actor_of) -> None:
                 json.loads(json.dumps(_report_view(row), default=str)),
                 headers={"Content-Disposition": f'attachment; filename="evalops-{row.kind}-{row.id}.json"',
                          "Cache-Control": "no-store"})
+
+    @router.post("/analyses/pairwise", status_code=201)
+    def analyse_pairwise(body: PairReportRequest, request: Request, session: Db) -> dict:
+        return create("pairwise", body, request, session)
+
+    # ---- blind pairwise studies ------------------------------------------------------------------------------
+    def pair_view(session: Session, row: PairStudy, actor: str, role: str) -> dict:
+        view = {"id": row.id, "name": row.name, "items": len(row.items), "thresholds": row.thresholds,
+                "criteria": [{k: c[k] for k in ("rubric_id", "key", "version")} for c in row.criteria],
+                "labelled_by_you": len(pairwise_service.labelled_by(session, row.id, actor)),
+                "created_by": row.created_by, "created_at": _at(row.created_at)}
+        if role == "owner":  # reviewers are not told which runs are being compared
+            view |= {"experiment_a": row.experiment_a, "experiment_b": row.experiment_b}
+        return view
+
+    @router.post("/pair-studies", status_code=201)
+    def create_pair_study(body: PairStudyRequest, request: Request, session: Db) -> dict:
+        with session.begin():
+            thresholds = body.thresholds.model_dump(exclude_none=True)
+            row = pairwise_service.create_study(
+                session, name=body.name, experiment_a=body.experiment_a, experiment_b=body.experiment_b,
+                rubric_ids=body.rubric_ids, thresholds=thresholds, seed=body.seed, actor=actor_of(request)[0])
+            session.refresh(row)
+            return pair_view(session, row, *actor_of(request))
+
+    @router.get("/pair-studies")
+    def list_pair_studies(request: Request, session: Db, limit: Limit = 50) -> dict:
+        rows = session.scalars(select(PairStudy).order_by(PairStudy.created_at.desc()).limit(limit))
+        return {"studies": [pair_view(session, r, *actor_of(request)) for r in rows]}
+
+    @router.get("/pair-studies/{study_id}/assignment")
+    def pair_assignment(study_id: UUID, request: Request, session: Db) -> dict:
+        return pairwise_service.assignment(session, study_id, actor_of(request)[0])
+
+    @router.post("/pair-studies/{study_id}/labels", status_code=201)
+    def pair_label(study_id: UUID, body: PairLabelRequest, request: Request, session: Db) -> dict:
+        actor = actor_of(request)[0]
+        with session.begin():
+            pairwise_service.add_label(session, study_id, case_id=body.case_id, preference=body.preference,
+                                       scores={k: v.model_dump() for k, v in body.scores.items()},
+                                       comment=body.comment, reviewer=actor)
+            return {"labelled": len(pairwise_service.labelled_by(session, study_id, actor))}
+
+    @router.get("/pair-studies/{study_id}/disputes")
+    def pair_disputes(study_id: UUID, request: Request, session: Db) -> dict:
+        return pairwise_service.disputes(session, study_id, actor_of(request)[0])
+
+    @router.post("/pair-studies/{study_id}/adjudications", status_code=201)
+    def pair_adjudicate(study_id: UUID, body: AdjudicationRequest, request: Request, session: Db) -> dict:
+        with session.begin():
+            pairwise_service.adjudicate(session, study_id, case_id=body.case_id, preference=body.preference,
+                                        reason=body.reason, actor=actor_of(request)[0])
+            return {"adjudicated": body.case_id}
+
+    @router.get("/pair-studies/{study_id}/events")
+    def pair_events(study_id: UUID, request: Request, session: Db) -> dict:
+        if actor_of(request)[1] != "owner":
+            raise DomainError(403, "owner_required")
+        return pairwise_service.events(session, study_id)
 
     # ---- stage evidence --------------------------------------------------------------------------------------
     @router.post("/experiments/{experiment_id}/stage-evidence", status_code=201)

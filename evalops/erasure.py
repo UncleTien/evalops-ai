@@ -14,7 +14,15 @@ from sqlalchemy.orm import Session
 from evalops.database import DatasetVersion
 from evalops.execution import Attempt, Experiment, Job, MockProviderReceipt, WorkItem
 from evalops.experiments import DomainError
-from evalops.research_models import AnalysisReport, CalibrationLabel, ContentErasure, FeedbackItem
+from evalops.research_models import (
+    AnalysisReport,
+    CalibrationLabel,
+    ContentErasure,
+    FeedbackItem,
+    PairAdjudication,
+    PairLabel,
+    PairStudy,
+)
 from evalops.workspace_models import JudgeAttempt, JudgeRun, ReviewEvent
 
 ERASED = "[erased]"
@@ -33,10 +41,10 @@ def _scope(session: Session, case_id: str) -> dict:
         Experiment.dataset_version_id.in_([v.id for v in versions]))).all()
     items = session.scalars(select(WorkItem.id).where(WorkItem.experiment_id.in_(experiments),
                                                       WorkItem.case_id == case_id)).all()
-    active = bool(session.scalar(select(Job.experiment_id).where(Job.experiment_id.in_(experiments),
-                                                                 Job.state.in_(ACTIVE_JOBS)).limit(1))
-                  or session.scalar(select(JudgeRun.id).where(JudgeRun.experiment_id.in_(experiments),
-                                                              JudgeRun.state.in_(("QUEUED", "RUNNING"))).limit(1)))
+    judging = JudgeRun.experiment_id.in_(experiments) | JudgeRun.pair_experiment_id.in_(experiments)
+    active = bool(
+        session.scalar(select(Job.experiment_id).where(Job.experiment_id.in_(experiments), Job.state.in_(ACTIVE_JOBS)).limit(1))
+        or session.scalar(select(JudgeRun.id).where(judging, JudgeRun.state.in_(("QUEUED", "RUNNING"))).limit(1)))
     return {"versions": versions, "experiments": experiments, "work_items": items, "active": active}
 
 
@@ -101,6 +109,13 @@ def erase(session: Session, item_id: UUID, *, actor: str, reason: str, source: s
         review.rationale = ERASED
     for label in session.scalars(select(CalibrationLabel).where(CalibrationLabel.work_item_id.in_(ids))):
         label.comment = None
+    studies = select(PairStudy.id).where(PairStudy.experiment_a.in_(scope["experiments"])
+                                         | PairStudy.experiment_b.in_(scope["experiments"]))
+    for pair_label in session.scalars(select(PairLabel).where(PairLabel.study_id.in_(studies), PairLabel.case_id == case_id)):
+        pair_label.comment = None
+    for ruling in session.scalars(select(PairAdjudication).where(PairAdjudication.study_id.in_(studies),
+                                                                 PairAdjudication.case_id == case_id)):
+        ruling.reason = ERASED
     wanted = {str(i) for i in ids}
     for report in session.scalars(select(AnalysisReport).where(AnalysisReport.kind == "calibration")):
         events = report.result.get("label_events", [])

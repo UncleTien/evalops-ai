@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PYTHON = sys.executable
 OWNER = "e2e-owner-token-local-only-0000000000"
 REVIEWER = "e2e-reviewer-token-local-only-00000000"
+SECOND_REVIEWER = "e2e-second-reviewer-token-local-only-0"
 
 
 def main() -> None:
@@ -21,7 +22,7 @@ def main() -> None:
     environment = {k: v for k, v in os.environ.items()
                    if not k.startswith(("EVALOPS_LLM_", "EVALOPS_LANGFUSE_", "EVALOPS_TELEMETRY_", "EVALOPS_HTTP_TARGET_"))}
     environment.update(EVALOPS_DATABASE_URL=url, EVALOPS_OPERATOR_TOKEN=OWNER, EVALOPS_REVIEWER_TOKEN=REVIEWER,
-                       EVALOPS_REVIEWER_NAME="alex")
+                       EVALOPS_REVIEWER_NAME="alex", EVALOPS_ADDITIONAL_REVIEWERS=f"sam={SECOND_REVIEWER}")
     # Loopback fixtures for both external target kinds. Budget approval is forced on so the whole path is exercised.
     fixture = "http://127.0.0.1:8766"
     environment.update(

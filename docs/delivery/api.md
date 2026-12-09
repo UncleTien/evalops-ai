@@ -13,6 +13,7 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 | `POST` | `/v1/analyses/diagnosis` | owner |
 | `POST` | `/v1/analyses/judge-consistency` | owner |
 | `POST` | `/v1/analyses/paired` | owner |
+| `POST` | `/v1/analyses/pairwise` | owner |
 | `POST` | `/v1/analyses/pareto` | owner |
 | `POST` | `/v1/analyses/stability` | owner |
 | `GET` | `/v1/analyses/{report_id}` | owner, reviewer |
@@ -24,8 +25,8 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 | `POST` | `/v1/baselines` | owner |
 | `GET` | `/v1/baselines` | owner, reviewer |
 | `GET` | `/v1/baselines/{scope_key}` | owner, reviewer |
-| `POST` | `/v1/budget-approvals` | owner |
 | `GET` | `/v1/budget-approvals` | owner, reviewer |
+| `POST` | `/v1/budget-approvals` | owner |
 | `POST` | `/v1/budget-approvals/judge` | owner |
 | `POST` | `/v1/budget-approvals/{approval_id}/revoke` | owner |
 | `POST` | `/v1/calibration-studies` | owner |
@@ -60,6 +61,8 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 | `POST` | `/v1/feedback/items` | owner |
 | `GET` | `/v1/feedback/items` | owner, reviewer |
 | `POST` | `/v1/feedback/items/{item_id}/decision` | owner, reviewer |
+| `GET` | `/v1/feedback/items/{item_id}/erasure` | owner, reviewer |
+| `POST` | `/v1/feedback/items/{item_id}/erasure` | owner |
 | `POST` | `/v1/feedback/policies` | owner |
 | `GET` | `/v1/feedback/policies` | owner, reviewer |
 | `POST` | `/v1/feedback/proposals` | owner |
@@ -77,20 +80,29 @@ State-changing creation of experiments and checkpoint resumes require an `Idempo
 | `POST` | `/v1/llm-targets/validate` | owner |
 | `GET` | `/v1/me` | owner, reviewer |
 | `GET` | `/v1/overview` | owner, reviewer |
+| `POST` | `/v1/pair-studies` | owner |
+| `GET` | `/v1/pair-studies` | owner, reviewer |
+| `POST` | `/v1/pair-studies/{study_id}/adjudications` | owner, reviewer |
+| `GET` | `/v1/pair-studies/{study_id}/assignment` | owner, reviewer |
+| `GET` | `/v1/pair-studies/{study_id}/disputes` | owner, reviewer |
+| `GET` | `/v1/pair-studies/{study_id}/events` | owner |
+| `POST` | `/v1/pair-studies/{study_id}/labels` | owner, reviewer |
 | `POST` | `/v1/prompt-versions/{version_id}/preview` | owner, reviewer |
-| `POST` | `/v1/prompts` | owner |
 | `GET` | `/v1/prompts` | owner, reviewer |
+| `POST` | `/v1/prompts` | owner |
 | `POST` | `/v1/reviews` | owner, reviewer |
-| `POST` | `/v1/rubrics` | owner |
 | `GET` | `/v1/rubrics` | owner, reviewer |
+| `POST` | `/v1/rubrics` | owner |
 | `GET` | `/v1/settings` | owner, reviewer |
-| `POST` | `/v1/targets` | owner |
 | `GET` | `/v1/targets` | owner, reviewer |
+| `POST` | `/v1/targets` | owner |
 | `POST` | `/v1/targets/{target_id}/validate` | owner |
 
 ## Study endpoints (T07 to T11)
 
-- **Analyses** create a stored report from finished evidence: `stability`, `paired`, `pareto`, `diagnosis`, `calibration`, `judge-consistency`. `replay` rebuilds it and compares digests. A reviewer cannot read judge-based reports while they still owe blind labels.
+- **Analyses** create a stored report from finished evidence: `stability`, `paired`, `pareto`, `diagnosis`, `calibration`, `judge-consistency`, `pairwise`. `replay` rebuilds it and compares digests. A reviewer cannot read judge-based reports while they still owe blind labels.
 - **Stage evidence** accepts records only for attempts of that experiment with the application identity `target_id@revision` from its manifest.
 - **Calibration** assignment returns input, reference and output only. A label belongs to the token and cannot be changed.
+- **Pairwise studies** compare two finished runs over one dataset. Reviewers label, abstain and adjudicate; only the owner creates studies and reads the decision history. A judge run with `pair_experiment_id` answers each case in both orders.
+- **Erasure** (`/v1/feedback/items/{id}/erasure`) previews the scope with `GET`; `POST` needs the owner and `confirm: erase-content`.
 - **Feedback** stores nothing without a policy, a consent reference and a rights confirmation.

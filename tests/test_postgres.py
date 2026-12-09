@@ -75,7 +75,9 @@ def test_migration_tables_and_guards_exist(pg):
     with engine.connect() as connection:
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == ScriptDirectory.from_config(
             Config(str(Path(__file__).parents[1] / "alembic.ini"))).get_current_head()  # the T01 revision stays in the chain
-        assert connection.scalar(text("SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'dataset_version_guard_%'")) == 2
+        # 0013 (ADR-18) split the row guard so that only an audited redaction of the content column can pass.
+        guards = connection.scalars(text("SELECT tgname FROM pg_trigger WHERE tgname LIKE 'dataset_version_guard_%' ORDER BY 1"))
+        assert guards.all() == ["dataset_version_guard_rows", "dataset_version_guard_truncate", "dataset_version_guard_writes"]
 
 
 def test_preview_commit_freeze_retrieve_and_evaluate(pg):

@@ -70,6 +70,14 @@ def used_everywhere(env, draft):
     post(env.client, f"/v1/calibration-studies/{study}/labels",
          {"work_item_id": work_item, "score": 4, "comment": SECRET_ANSWER})
     report = post(env.client, "/v1/analyses/calibration", {"study_id": study, "split": "all"})["id"]
+    second = env.create(env.body({"default": [{"kind": "correct"}]}, metrics=["exact-match"],
+                                 version_id=draft["version_id"]))["id"]
+    env.run(second)
+    pair = post(env.client, "/v1/pair-studies", {"name": "erasure pairs", "experiment_a": experiment,
+                                                 "experiment_b": second, "rubric_ids": [rubric]})["id"]
+    case_id = env.client.get(f"/v1/pair-studies/{pair}/assignment").json()["items"][0]["case_id"]
+    post(env.client, f"/v1/pair-studies/{pair}/labels",
+         {"case_id": case_id, "preference": "cannot_judge", "comment": SECRET_ANSWER})
     return experiment, work_item, report
 
 
@@ -96,10 +104,10 @@ def test_a_deletion_request_reaches_every_copy_and_excludes_the_version(env, rev
     item, draft = promoted(env)
     experiment, work_item, report = used_everywhere(env, draft)
     assert {"dataset_version.manifest", "attempt.output", "judge_attempt.rationale", "review_event.rationale",
-            "calibration_label.comment", "analysis_report.result", "feedback_item.input"} <= leftovers(env)
+            "calibration_label.comment", "pair_label.comment", "analysis_report.result", "feedback_item.input"} <= leftovers(env)
     path = f"/v1/feedback/items/{item}/erasure"
     preview = env.client.get(path).json()
-    assert (preview["dataset_versions"], preview["experiments"], preview["work_items"]) == (1, 1, 1)
+    assert (preview["dataset_versions"], preview["experiments"], preview["work_items"]) == (1, 2, 2)
     assert preview["blocked_by_active_run"] is False and "downloaded exports" in preview["out_of_reach"]
     body = {"reason": "the person asked for deletion", "confirm": "erase-content"}
     assert code(reviewer, path, body) == (403, "owner_required")

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { get, token } from "./api";
 import { Analysis, Calibration, Feedback } from "./pages/analysis";
 import { Analytics, Overview, Settings } from "./pages/insight";
+import { Pairs } from "./pages/pairs";
 import { Datasets, Prompts, Targets } from "./pages/assets";
 import { ExperimentDetail, Experiments, NewExperiment } from "./pages/experiments";
 import { Baselines, Comparisons, Gates } from "./pages/release";
@@ -18,7 +19,7 @@ const NAV: [string, [string, string][]][] = [
   ["Assets", [["datasets", "Datasets"], ["targets", "Targets"], ["prompts", "Prompts"]]],
   ["Run", [["experiments", "Experiments"]]],
   ["Release", [["baselines", "Baselines"], ["comparisons", "Comparisons"], ["gates", "Quality gates"]]],
-  ["Study", [["analysis", "Analysis"], ["calibration", "Calibration"], ["feedback", "Feedback"]]],
+  ["Study", [["analysis", "Analysis"], ["calibration", "Calibration"], ["pairs", "Pairwise"], ["feedback", "Feedback"]]],
   ["", [["settings", "Settings"]]],
 ];
 
@@ -77,6 +78,7 @@ function Page({ parts }: { parts: string[] }) {
     case "gates": return <Gates reportId={id} />;
     case "analysis": return <Analysis key={id} id={id} />;
     case "calibration": return <Calibration key={id} id={id} />;
+    case "pairs": return <Pairs key={id} id={id} />;
     case "feedback": return <Feedback />;
     case "settings": return <Settings />;
     default: return <p className="empty">Unknown page.</p>;

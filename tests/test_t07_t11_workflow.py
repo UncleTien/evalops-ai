@@ -378,6 +378,7 @@ def test_every_route_needs_a_credential_and_the_reviewer_can_write_only_judgemen
     writable = sorted({path for method, path in routes if method == "POST"
                        and reviewer.post(path, json={}).status_code != 403})
     allowed = re.compile(r"^/v1/(reviews|calibration-studies/[^/]+/labels|feedback/items/[^/]+/decision|comparisons"
+                         r"|pair-studies/[^/]+/(labels|adjudications)"
                          r"|experiments/estimate|judge-runs/estimate|prompt-versions/[^/]+/preview"
                          r"|gate-reports/[^/]+/replay|analyses/[^/]+/replay)$")
     assert writable and all(allowed.match(path) for path in writable), writable

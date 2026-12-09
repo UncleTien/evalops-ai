@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const OWNER = "e2e-owner-token-local-only-0000000000";
 const REVIEWER = "e2e-reviewer-token-local-only-00000000";
+const SECOND_REVIEWER = "e2e-second-reviewer-token-local-only-0";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const RAG = path.join(ROOT, "examples", "rag_reference");
 const STAGE_LOG = path.join(ROOT, "web", "test-results", "rag-stages.jsonl");
@@ -212,12 +213,95 @@ test("feedback is submitted by the owner, decided by the reviewer and proposed a
   await expect(page.getByRole("table", { name: "Feedback items" })).toContainText("PROMOTED");
 });
 
+test("an erasure request removes the content and retires the dataset version that held it", async ({ page, request }) => {
+  await signIn(page);
+  await open(page, "feedback", "Feedback");
+  const table = page.getByRole("table", { name: "Feedback items" });
+  await table.getByRole("button", { name: "Erase…" }).click();
+  await expect(table.getByText("Reaches 1 dataset version(s)")).toBeVisible();
+  await page.getByLabel(/Erasure reason for/).fill("the person asked for deletion");
+  await page.getByRole("button", { name: "Erase content…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Erase", exact: true }).click();
+  await expect(table).toContainText("EXPIRED");
+  await expect(table).toContainText("removed");
+  await expect(table).not.toContainText("Room four");
+
+  const datasets = await (await request.get("/v1/datasets", { headers: auth })).json();
+  expect(JSON.stringify(datasets)).not.toContain("Room 4");
+});
+
+test("people compare two runs blind, a third person settles the dispute and the judge is run in both orders", async ({ page, request }) => {
+  await api(request, "/v1/rubrics", { rubric_key: "e2e-pair", criteria: "Answers the question.", scale_min: 1, scale_max: 5, pass_score: 4 });
+  await signIn(page);
+  await open(page, "pairs", "Pairwise review");
+  await page.getByLabel("Study name").fill("e2e pair study");
+  await chooseRun(page, "Run A", ids.base);
+  await chooseRun(page, "Run B", ids.cand);
+  await page.getByRole("checkbox", { name: /e2e-pair v1/ }).check();
+  await page.getByLabel("Minimum doubly labelled cases").fill("30");
+  await page.getByRole("button", { name: "Create study" }).click();
+  const link = page.getByRole("link", { name: "e2e pair study" });
+  await expect(link).toBeVisible();
+  const href = (await link.getAttribute("href"))!;
+
+  const label = async (done: number, total: number, preference: string) => {
+    await expect(page.getByText(`${done} of ${total} labelled by you.`)).toBeVisible();
+    await page.getByLabel("Preference").first().selectOption(preference);
+    if (preference === "cannot_judge") await page.getByLabel("Comment").fill("outside my knowledge");
+    else for (const side of ["left", "right"]) await page.getByLabel(`e2e-pair: ${side} score`).fill("4");
+    await page.getByRole("button", { name: "Save label" }).click();
+  };
+  const items = (await (await request.get("/v1/pair-studies", { headers: auth })).json()).studies[0].items as number;
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, REVIEWER);
+  await page.goto(`/${href}`);
+  await expect(page.getByText("Run A is")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create pairwise report" })).toHaveCount(0);
+  for (let done = 0; done < items; done++) await label(done, items, done === 1 ? "cannot_judge" : "tie");
+  await expect(page.getByText("Nothing left for you to label")).toBeVisible();
+
+  // The second reviewer disagrees on every case: "left" against the first reviewer's tie.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page, SECOND_REVIEWER);
+  await page.goto(`/${href}`);
+  await label(0, items, "left");
+  await expect(page.getByText(`1 of ${items} labelled by you.`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await signIn(page);
+  await page.goto(`/${href}`);
+  const adjudication = page.getByRole("region", { name: "Adjudication" });
+  await expect(adjudication.getByRole("button", { name: "Record decision" })).toBeVisible();
+  await adjudication.getByLabel("Preference").selectOption("tie");
+  await adjudication.getByLabel("Reason").fill("both answers are equivalent");
+  await adjudication.getByRole("button", { name: "Record decision" }).click();
+  await expect(adjudication.getByText("0 case(s) waiting for you.")).toBeVisible();
+
+  await page.getByLabel("Mock behaviour").selectOption("first");
+  await page.getByRole("button", { name: "Run simulated judge" }).click();
+  await expect(page.getByRole("table", { name: "Pairwise judge runs" })).toContainText("COMPLETED", { timeout: 30_000 });
+  const runs = await (await request.get(`/v1/experiments/${ids.base}/judge-runs`, { headers: auth })).json();
+  const judged = runs.runs.find((r: { pair_experiment_id: string }) => r.pair_experiment_id === ids.cand);
+  await page.getByLabel("Include judge run").selectOption(judged.id);
+  await page.getByRole("button", { name: "Show decision history" }).click();
+  await expect(page.getByRole("table", { name: "Decision history" })).toContainText("adjudication");
+  await page.getByRole("button", { name: "Create pairwise report" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pairwise review" })).toBeVisible();
+  await expect(page.locator("dd .badge").filter({ hasText: "INSUFFICIENT" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Judge in both orders" })).toContainText("simulated judge");
+  await expect(page.getByRole("table", { name: "Agreement between reviewers" })).toContainText("alex and sam");
+  expect(problems).toEqual([]);
+});
+
 test("the study pages fit a narrow screen without errors", async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, "analysis", "Analysis");
   const first = await page.getByRole("table", { name: "Saved reports" }).getByRole("link").first().getAttribute("href");
-  for (const hash of ["#/analysis", first!, "#/calibration", "#/feedback"]) {
+  await page.goto("/#/pairs");
+  const pair = await page.getByRole("link", { name: "e2e pair study" }).getAttribute("href");
+  for (const hash of ["#/analysis", first!, "#/calibration", "#/feedback", "#/pairs", pair!]) {
     await page.goto(`/${hash}`);
     await expect(page.locator("main h1")).toBeVisible();
     await page.waitForLoadState("networkidle");

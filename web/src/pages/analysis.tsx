@@ -2,11 +2,12 @@ import { useState } from "react";
 import { download, get, post } from "../api";
 import { useOwner } from "../main";
 import { Async, Badge, Confirm, Field, Json, num, Pager, short, Table, usd, useAction, useLoad, when } from "../ui";
+import { PairwiseResult } from "./pairs";
 
 const METRICS = ["exact-match", "normalized-exact-match", "schema-validity", "field-accuracy"];
 const KINDS: Record<string, string> = {
   stability: "Stability over repeats", paired: "Paired comparison", pareto: "Trade-offs (Pareto)",
-  diagnosis: "Stage diagnosis", calibration: "Judge agreement", "judge-consistency": "Judge consistency",
+  diagnosis: "Stage diagnosis", calibration: "Judge agreement", "judge-consistency": "Judge consistency", pairwise: "Pairwise review",
 };
 const FINISHED = ["COMPLETED", "CANCELLED", "INTERRUPTED", "FAILED"];
 
@@ -17,7 +18,7 @@ const useRuns = () => useLoad(async () => {
 
 const runLabel = (r: any) => `${r.name} · ${r.target} · ${short(r.id)}`;
 
-function Select({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; hint?: string }) {
+export function Select({ label, value, onChange, options, hint }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; hint?: string }) {
   return (
     <Field label={label} hint={hint}>
       <select value={value} onChange={(e) => onChange(e.target.value)} required>
@@ -46,7 +47,7 @@ function NewAnalysis({ onDone }: { onDone: () => void }) {
   const judges = useJudgeRuns(kind === "judge-consistency" ? form.experiment : "");
   const set = (key: string, value: string | number) => setForm((old) => ({ ...old, [key]: value }));
   const options: [string, string][] = ((runs.data as any[]) ?? []).map((r) => [r.id, runLabel(r)]);
-  const judgeOptions: [string, string][] = ((judges.data as any[]) ?? []).map((r) => [r.id, judgeLabel(r)]);
+  const judgeOptions: [string, string][] = ((judges.data as any[]) ?? []).filter((r) => !r.pair_experiment_id).map((r) => [r.id, judgeLabel(r)]);
   const body = () => {
     if (kind === "stability") return { experiment_id: form.experiment, metric: form.metric };
     if (kind === "paired") return {
@@ -144,6 +145,7 @@ const Limits = ({ items }: { items?: string[] }) => (items?.length ? <p classNam
 
 function Result({ report }: { report: any }) {
   const r = report.result;
+  if (report.kind === "pairwise") return <PairwiseResult r={r} />;
   if (report.kind === "stability")
     return (
       <>
@@ -392,7 +394,7 @@ export function Calibration({ id }: { id?: string }) {
             <div className="row">
               <Field label="Study name"><input required minLength={3} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Select label="Run" value={form.experiment} onChange={(v) => setForm({ ...form, experiment: v, judge: "" })} options={((runs.data as any[]) ?? []).map((r) => [r.id, runLabel(r)])} />
-              <Select label="Judge run" value={form.judge} onChange={(v) => setForm({ ...form, judge: v })} options={((judges.data as any[]) ?? []).filter((r) => r.state === "COMPLETED").map((r) => [r.id, judgeLabel(r)])} />
+              <Select label="Judge run" value={form.judge} onChange={(v) => setForm({ ...form, judge: v })} options={((judges.data as any[]) ?? []).filter((r) => r.state === "COMPLETED" && !r.pair_experiment_id).map((r) => [r.id, judgeLabel(r)])} />
               <Field label="Held out percent" hint="By source family"><input type="number" min={0} max={100} value={form.held} onChange={(e) => setForm({ ...form, held: Number(e.target.value) })} /></Field>
               <button className="primary" disabled={!form.judge || action.busy}>Create study</button>
             </div>

@@ -138,6 +138,7 @@ class JudgeRun(Base):
     lease_expires_at: Mapped[datetime | None] = mapped_column(TS)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     perturbation: Mapped[str] = mapped_column(String(12), default="none")
+    pair_experiment_id: Mapped[UUID | None] = mapped_column(_fk("experiment.id"))  # set for pairwise runs
     cap_micro: Mapped[int] = mapped_column(BigInteger)
     reserved_micro: Mapped[int] = mapped_column(BigInteger, default=0)
     spent_micro: Mapped[int] = mapped_column(BigInteger, default=0)
@@ -150,13 +151,15 @@ class JudgeRun(Base):
 
 class JudgeAttempt(Base):
     __tablename__ = "judge_attempt"
-    __table_args__ = (UniqueConstraint("judge_run_id", "work_item_id", name="uq_judge_attempt_item"),)
+    __table_args__ = (UniqueConstraint("judge_run_id", "work_item_id", "swapped", name="uq_judge_attempt_item"),)
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     judge_run_id: Mapped[UUID] = mapped_column(_fk("judge_run.id"))
     work_item_id: Mapped[UUID] = mapped_column(_fk("work_item.id"))
     state: Mapped[str] = mapped_column(String(12))
     status: Mapped[str | None] = mapped_column(String(20))
     score: Mapped[int | None] = mapped_column(Integer)
+    swapped: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    preference: Mapped[str | None] = mapped_column(String(4))
     rationale: Mapped[str | None] = mapped_column(Text)
     evidence_refs: Mapped[list | None] = mapped_column(JSONB)
     usage: Mapped[dict | None] = mapped_column(JSONB)

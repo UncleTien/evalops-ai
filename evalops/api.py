@@ -86,7 +86,8 @@ READ_ONLY_POSTS = re.compile(
     r"gate-reports/[^/]+/replay|analyses/[^/]+/replay)$")
 # Reviewers record human judgement only: reviews, blind labels and feedback decisions.
 REVIEWER_WRITES = re.compile(
-    r"^/v1/(reviews|calibration-studies/[^/]+/labels|feedback/items/[^/]+/decision)$")
+    r"^/v1/(reviews|calibration-studies/[^/]+/labels|feedback/items/[^/]+/decision|"
+    r"pair-studies/[^/]+/(labels|adjudications))$")
 
 
 def authorize(request: Request, authorization: Annotated[str | None, Header()] = None) -> None:
@@ -95,10 +96,13 @@ def authorize(request: Request, authorization: Annotated[str | None, Header()] =
     state = request.app.state
     presented = value.encode()
     owner = hmac.compare_digest(presented, state.operator_token)
-    reviewer = state.reviewer_token is not None and hmac.compare_digest(presented, state.reviewer_token)
+    reviewer = None
+    for name, token in state.reviewers:  # every entry is compared, so timing does not depend on which one matched
+        if hmac.compare_digest(presented, token):
+            reviewer = name
     if scheme.lower() != "bearer" or not (owner or reviewer):
         raise ApiError(401, "operator_token_required")
-    request.state.actor, request.state.role = ("owner", "owner") if owner else (state.reviewer_name, "reviewer")
+    request.state.actor, request.state.role = ("owner", "owner") if owner else (reviewer, "reviewer")
     path = request.url.path
     if not owner and request.method not in ("GET", "HEAD") and not (
             READ_ONLY_POSTS.match(path) or REVIEWER_WRITES.match(path)):
@@ -614,8 +618,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="EvalOps AI", version="0.2.0", lifespan=lifespan)
     app.state.session_factory = sessionmaker(engine)
     app.state.operator_token = settings.operator_token.encode()
-    app.state.reviewer_token = settings.reviewer_token.encode() if settings.reviewer_token else None
-    app.state.reviewer_name = settings.reviewer_name
+    app.state.reviewers = tuple((name, token.encode()) for name, token in settings.reviewers())
 
     @app.middleware("http")
     async def audit_and_headers(request: Request, call_next):

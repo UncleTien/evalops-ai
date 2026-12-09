@@ -21,6 +21,10 @@ erDiagram
   attempt ||--o{ stage_evidence : traced_by
   feedback_policy ||--o{ feedback_item : stores
   feedback_policy ||--o{ feedback_receipt : counts
+  experiment ||--o{ pair_study : compared_in
+  pair_study ||--o{ pair_label : collects
+  pair_study ||--o{ pair_adjudication : settles
+  feedback_item ||--o| content_erasure : erased_by
 ```
 
 `analysis_report` stores each analysis with its configuration, result and digest. `audit_event`, `prompt_version`, `target_version`, `rubric_version`, `budget_approval`, `observation` and `dispatch_checkpoint` complete the schema.
@@ -30,7 +34,7 @@ erDiagram
 - Frozen datasets and experiment manifests cannot change.
 - Budget and judge accounts change only through ledger events; oversubscription is refused by constraint.
 - Job, attempt, checkpoint and feedback states move only along allowed transitions.
-- Reviews, approvals, audit events, analyses, stage records, labels, studies, policies and receipts are append-only.
+- Reviews, approvals, audit events, analyses, stage records, labels, adjudications, studies, policies and receipts are append-only. The one exception is an audited redaction of a content column (ADR-18).
 - Feedback content can only be removed, never rewritten, and a row is never deleted.
 
 A database superuser can disable triggers. They protect against application bugs and ordinary access, not against an administrator.
@@ -53,10 +57,11 @@ set -a; . ./.env; set +a
 | `0002_t02` | experiments, jobs, attempts, ledger |
 | `0003_t03` to `0005_t041` | baselines and gates, observations, export hardening |
 | `0006_t06` to `0008_t06_checkpoint` | provider cost provenance, overrun, dispatch checkpoint |
-| `0013_t10_erasure` | `content_erasure` audit records, guards that admit only audited redaction (ADR-18). Downgrade refused after any erasure |
 | `0009_t12_workspace`, `0010_t12_review` | workspace records, judge, approvals. 0010 can refuse an obsolete development database, see [recovery](limitations.md#migration-0010-and-duplicated-judge-approvals) |
 | `0011_t07_t11` | analyses, stage evidence, calibration, feedback, judge perturbation, attempt index |
 | `0012_t10_receipt` | submission receipts |
+| `0013_t10_erasure` | `content_erasure` audit records, guards that admit only audited redaction (ADR-18). Downgrade refused after any erasure |
+| `0014_t08_pairwise` | pairwise studies, labels, adjudications, both-orders judge columns. Downgrade refused once a study or pairwise judge run exists |
 
 Migrations apply in order and only add. A downgrade is refused once it would discard evidence: roll forward, or restore a backup. For a new migration, add models, import the module in `migrations/env.py`, write the revision with its guards and a refusing downgrade, update `HEAD` in `tests/test_t06_migrations.py`, and run `alembic check`.
 

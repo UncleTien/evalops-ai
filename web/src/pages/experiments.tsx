@@ -448,15 +448,15 @@ function Judge({ id }: { id: string }) {
       <Async load={runs}>
         {(data: any) => (
           <>
-            {data.hidden_until_labelled > 0 && <p className="stale">{data.hidden_until_labelled} judge run(s) hidden until you finish your <a href="#/calibration">blind labels</a>.</p>}
+            {data.hidden_until_labelled > 0 && <p className="stale">{data.hidden_until_labelled} judge run(s) hidden until you finish your blind labels (<a href="#/calibration">calibration</a> or <a href="#/pairs">pairwise</a>).</p>}
             {!data.runs.length && !data.hidden_until_labelled && <p className="empty">No judge run for this experiment.</p>}
             {data.runs.map((r: any) => (
               <section key={r.id}>
-                <h3>{r.rubric.key} v{r.rubric.version} · {r.model ?? r.adapter} <Badge value={r.state} /></h3>
-                <p><Evidence value={r.evidence_class} /> Scored {r.coverage.scored} of {r.coverage.attempted}; {r.coverage.passing} at or above {r.rubric.pass_score}. Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)}, overrun {usd(r.budget.overrun_micro)} of {usd(r.budget.cap_micro)}.</p>
+                <h3>{r.rubric.key} v{r.rubric.version} · {r.model ?? r.adapter}{r.pair_experiment_id ? " · pairwise against " + r.pair_experiment_id.slice(0, 12) : ""} <Badge value={r.state} /></h3>
+                <p><Evidence value={r.evidence_class} /> {r.pair_experiment_id ? `Answered ${r.coverage.scored} of ${r.coverage.attempted} calls.` : `Scored ${r.coverage.scored} of ${r.coverage.attempted}; ${r.coverage.passing} at or above ${r.rubric.pass_score}.`} Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)}, overrun {usd(r.budget.overrun_micro)} of {usd(r.budget.cap_micro)}.</p>
                 {owner && ["QUEUED", "RUNNING"].includes(r.state) && <button onClick={() => void action.run(async () => { await post(`/judge-runs/${r.id}/cancel`, {}); runs.reload(); })}>Cancel judge run</button>}
-                <Table caption="Judge results" head={["Case", "Status", "Score", "Rationale", "Evidence"]}
-                  rows={r.results.map((x: any) => [x.case_id, <Badge value={x.status} />, x.score ?? "—", x.rationale ?? "—", (x.evidence_refs ?? []).join(", ")])} />
+                <Table caption="Judge results" head={["Case", "Status", r.pair_experiment_id ? "Order and choice" : "Score", "Rationale", "Evidence"]}
+                  rows={r.results.map((x: any) => [x.case_id, <Badge value={x.status} />, r.pair_experiment_id ? `${x.swapped ? "B first" : "A first"}: ${x.preference ?? "—"}` : x.score ?? "—", x.rationale ?? "—", (x.evidence_refs ?? []).join(", ")])} />
               </section>
             ))}
           </>

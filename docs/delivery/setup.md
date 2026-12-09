@@ -22,6 +22,8 @@ set -a; . ./.env; set +a
 
 Open <http://127.0.0.1:8000/> and sign in with the value of `EVALOPS_OPERATOR_TOKEN` (owner) or `EVALOPS_REVIEWER_TOKEN` (reviewer) from your `.env`. Tokens are kept for the browser tab only.
 
+Agreement studies need at least two reviewers. Add more as `EVALOPS_ADDITIONAL_REVIEWERS="name=token;other=token"`, each token at least 32 characters and different from every other token. Restart the API after a change.
+
 ## Migrations
 
 `alembic upgrade head` applies them in order. `alembic check` confirms the models match the schema. A downgrade is refused once it would discard evidence (provider cost records, overruns, checkpoints, reviews, approvals, analyses, labels, feedback). Roll forward, or restore a backup taken before the upgrade:

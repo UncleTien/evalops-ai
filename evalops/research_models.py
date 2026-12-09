@@ -59,6 +59,48 @@ class ContentErasure(Base):
     created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
 
 
+class PairStudy(Base):
+    """T08 blind comparison of two runs of one dataset version. Guards live in migration 0014."""
+
+    __tablename__ = "pair_study"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(String(120))
+    experiment_a: Mapped[UUID] = mapped_column(_fk("experiment.id"))
+    experiment_b: Mapped[UUID] = mapped_column(_fk("experiment.id"))
+    criteria: Mapped[list] = mapped_column(JSONB)
+    thresholds: Mapped[dict] = mapped_column(JSONB)
+    items: Mapped[list] = mapped_column(JSONB)
+    seed: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class PairLabel(Base):
+    __tablename__ = "pair_label"
+    __table_args__ = (UniqueConstraint("study_id", "case_id", "reviewer", name="uq_pair_label"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    study_id: Mapped[UUID] = mapped_column(_fk("pair_study.id"))
+    case_id: Mapped[str] = mapped_column(String(80))
+    reviewer: Mapped[str] = mapped_column(String(120))
+    preference: Mapped[str] = mapped_column(String(12))
+    swapped: Mapped[bool] = mapped_column(Boolean)
+    scores: Mapped[dict] = mapped_column(JSONB)
+    comment: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
+class PairAdjudication(Base):
+    __tablename__ = "pair_adjudication"
+    __table_args__ = (UniqueConstraint("study_id", "case_id", name="uq_pair_adjudication"),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    study_id: Mapped[UUID] = mapped_column(_fk("pair_study.id"))
+    case_id: Mapped[str] = mapped_column(String(80))
+    adjudicator: Mapped[str] = mapped_column(String(120))
+    preference: Mapped[str] = mapped_column(String(12))
+    reason: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(TS, server_default=func.now())
+
+
 class CalibrationStudy(Base):
     __tablename__ = "calibration_study"
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

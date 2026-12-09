@@ -98,6 +98,7 @@ class ExperimentApprovalRequest(Contract):
 
 
 class JudgeApprovalRequest(Contract):
+    pair_experiment_id: UUID | None = Field(default=None, strict=False)
     experiment_id: UUID = Field(strict=False)
     rubric_id: UUID = Field(strict=False)
     profile: dict
@@ -112,6 +113,7 @@ class RevokeRequest(Contract):
 
 
 class JudgeRunRequest(Contract):
+    pair_experiment_id: UUID | None = Field(default=None, strict=False)
     experiment_id: UUID = Field(strict=False)
     rubric_id: UUID = Field(strict=False)
     profile: dict
@@ -541,7 +543,7 @@ def register(router, db_dependency, actor_of) -> None:
     @router.post("/judge-runs/estimate")
     def judge_estimate(body: JudgeRunRequest, session: Db) -> dict:
         try:
-            return judge.estimate(session, body.experiment_id, body.profile)
+            return judge.estimate(session, body.experiment_id, body.profile, body.pair_experiment_id)
         except ValidationError:
             raise _error(422, "invalid_judge_profile") from None
 
@@ -550,7 +552,8 @@ def register(router, db_dependency, actor_of) -> None:
         with session.begin():
             run = judge.create_run(session, experiment_id=body.experiment_id, rubric_id=body.rubric_id,
                                    profile=body.profile, cap_micro=body.cap_micro_usd, approval_id=body.approval_id,
-                                   actor=actor_of(request)[0], perturbation=body.perturbation)
+                                   actor=actor_of(request)[0], perturbation=body.perturbation,
+                                   pair_experiment_id=body.pair_experiment_id)
             session.refresh(run)
             return judge.view(session, run)
 
@@ -604,9 +607,12 @@ def register(router, db_dependency, actor_of) -> None:
                 profile = judge.parse_profile(body.profile).model_dump(mode="json")
             except ValidationError:
                 raise _error(422, "invalid_judge_profile") from None
-            estimated = judge.estimate(session, body.experiment_id, profile)
+            pair = session.get(Experiment, body.pair_experiment_id) if body.pair_experiment_id else None
+            if body.pair_experiment_id and pair is None:
+                raise _error(404, "subject_not_found")
+            estimated = judge.estimate(session, body.experiment_id, profile, body.pair_experiment_id)
             row = approvals.create(
-                session, scope="judge", subject_digest=judge.subject_digest(experiment, rubric, profile),
+                session, scope="judge", subject_digest=judge.subject_digest(experiment, rubric, profile, pair),
                 estimate_digest=digest(estimated), cap_micro=body.cap_micro_usd,
                 max_requests=max(estimated["judgeable"], 1), actor=actor_of(request)[0], reason=body.reason,
                 hours=body.valid_hours)

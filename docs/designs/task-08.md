@@ -43,18 +43,29 @@ Against A14, the T08 requirement and the [evaluation protocol](../evaluation/eva
 | Uncertainty on agreement measures | Not built. Point values and coverage only |
 | Judge configuration locked before held-out labels are evaluated | Not enforced. The owner can report on either split at any time |
 
-## Proposal awaiting owner approval (not implemented)
+## Pairwise evaluation (2026-12-09, ADR-19)
 
-It adds a judge mode, tables and a reviewer identity model, so it changes the contract and needs approval and an ADR.
+This closes the engineering rows of the table above. The owner rows (approved rubric and thresholds, real human labels) stay open.
 
-**Position swap.** A pairwise judge run takes two finished experiments of one compatibility cohort. Each shared case is judged twice, as (A, B) and as (B, A), with the verdict `first`, `second` or `tie`, mapped back to the experiment. Report: swap consistency (same mapped verdict in both orders, ties included), tie rate, and the share of non-tie verdicts that chose the first position with a Wilson interval. A failed or invalid call leaves the pair incomplete and counted. Cost is two calls per case and repeat, with its own approval.
+| Item | Now |
+| --- | --- |
+| Criterion-specific scores | A study takes one to eight rubric versions. Every non-abstaining label scores both sides on each |
+| Pairwise A/B swap with ties | Reviewers get a balanced half of the sides swapped. The judge answers each case in both orders; a tie is a valid answer |
+| Abstention | `cannot_judge` with a required reason and no scores |
+| Adjudication | A case whose labels differ, decided once, with a reason, by an identity that did not label it |
+| Several reviewers | `EVALOPS_REVIEWER_*` plus `EVALOPS_ADDITIONAL_REVIEWERS` |
+| Uncertainty | Source-family cluster bootstrap for exact agreement and kappa, with `small_sample` and too-few-units limitations |
+| Thresholds | Optional, per study, set by the owner at creation. `NO_THRESHOLD_SET`, `MET`, `NOT_MET` or `INSUFFICIENT`, judged on the weakest reviewer pair |
+| Self-preference | Judge rate minus human-reference rate for the candidate the operator declares as the judge's family, with interval and exact McNemar |
+| Audit | Decision history for the owner; reports pin label and adjudication cutoffs and replay |
+| Judge configuration locked before held-out labels | Still not enforced |
 
-**Self-preference.** Needs outputs from the judge's own model family and from at least one other family, identities hidden from judge and reviewers, and blind human pairwise labels on the same pairs. Measure the judge's preference rate for its own family minus the human rate, paired by case, with a source-family cluster bootstrap interval and an exact McNemar test on the discordant pairs. Without the human reference, a preference cannot be separated from better quality.
+**Reference rule.** Two or more identical usable labels are `agreed`. A disagreement stays `unresolved` until adjudicated. One label is `single_reviewer` and is not used as a reference.
 
-**Adjudication.** At least two blind reviewers with separate credentials, and an adjudicator who is neither. Append-only adjudication event: item, adjudicator, score, reason. Human-human agreement is computed on the labels as first given. The adjudicated score is only the reference for judge agreement.
+**What a reviewer cannot see on these pages:** which run produced a side, other labels, comments, judge opinions and the report, until every case is labelled. A reviewer with read access can still look outputs up in run reports, so blinding relies on the reviewer not doing that. The owner is never blind.
 
-**Data requirements.** Approved rubric, permissioned outputs, split by source family fixed before labelling, number of cases chosen before looking at results. For scale only: at an observed agreement of 0.8 the Wilson 95% half-width is about 0.14 with 30 independent cases, 0.08 with 100 and 0.055 with 200.
+**Data and cost.** Items are the cases with an output in both runs at repeat 0. A pairwise judge run makes two calls per case and needs its own approval for a real provider. Only the scripted mock judge has been run.
 
-**Limitations that would remain.** Kappa depends on label prevalence. Verbosity padding is a single fixed template. A study describes one judge model, prompt, rubric and data domain, and a provider can change a model behind the same name.
+**Method limits.** Kappa depends on prevalence. The Wilson interval on first-position share treats the two calls of a case as independent. Self-preference measures a difference, not its cause. All labels used in tests are synthetic.
 
-**Owner decisions.** Rubric and anchors, scale, thresholds, number of cases and reviewers, who adjudicates, which model families, budget.
+**Owner decisions still open.** Rubrics and anchors, thresholds, number of cases and reviewers, who adjudicates, which model families, budget.

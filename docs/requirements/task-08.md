@@ -19,3 +19,7 @@
 ## T00.1 refinement
 
 P1 adds blinded held-out agreement, reliability and bias studies to Basic Judge/Human Review already required at T12.
+
+## Pairwise scope (2026-12-09)
+
+Pairwise preference, per-criterion scores, abstention, adjudication, agreement uncertainty, owner-set thresholds and a both-orders judge were added under the owner's completion instruction. See ADR-19 and the [design](../designs/task-08.md#pairwise-evaluation-2026-12-09-adr-19). Acceptance still needs an approved rubric and real human labels.
