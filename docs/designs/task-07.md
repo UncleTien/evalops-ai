@@ -27,3 +27,9 @@ Use T12 evidence contract with repeat index and pinned aggregation versions.
 Implemented: `evalops/stats.py`, `research.py`; reports `stability` and `paired` with seed, Holm, coverage and replay.
 
 **Open** — ADR-07 methods await approval. No sample-size planning. No paid repeats. Evidence: [final acceptance report](../testing/final_acceptance_report.md).
+
+## Verification (review of 2026-12-09)
+
+Checked against independent definitions in `tests/test_research_oracles.py`: Wilson bounds against the score equation, McNemar against enumeration of every discordant sequence, Holm against the step-down procedure, the seeded bootstrap against the exact resampling distribution, and every three-repeat status pattern. A display defect was fixed: the bootstrap interval of the mean score difference appeared under the difference in pass rate, without the number of pairs, coverage or exclusions.
+
+**Assumptions the owner is asked to approve with ADR-07.** Pass per case is a strict majority of all planned repeats (a case with an unscored repeat is excluded, which biases the result if failures are not random). The interval is a percentile bootstrap, omitted under 5 independent units, and can have zero width. Wilson and McNemar assume independent cases even when source families are shared. Holm covers only the metrics of one report. No power or sample-size planning. A later cost reconciliation changes the evidence digest, so replay of an older report then reports a difference.

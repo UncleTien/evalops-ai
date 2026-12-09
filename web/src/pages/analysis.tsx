@@ -148,11 +148,16 @@ function Result({ report }: { report: any }) {
     return (
       <>
         <dl>
-          <dt>Flaky rate</dt><dd>{num(r.flaky_rate)}</dd>
-          <dt>All-repeats pass rate</dt><dd>{num(r.all_pass_rate)}</dd>
+          <dt>Flaky rate</dt><dd>{num(r.flaky_rate)} (over {r.flaky_denominator} cases with at least two scored repeats)</dd>
+          <dt>All-repeats pass rate</dt><dd>{num(r.all_pass_rate)} (over {r.all_pass_denominator} cases with every repeat scored)</dd>
+          <dt>Cases</dt><dd>{r.n_cases}, {r.planned_repeats} planned repeats each</dd>
+          <dt>Repeat coverage</dt><dd>{num(r.repeat_coverage)}</dd>
+          <dt>Cases with operational errors</dt><dd>{r.cases_with_operational_errors}</dd>
         </dl>
+        <p className="muted">These are observed rates in this run, without an interval. They do not predict how a later run will behave.</p>
         <Limits items={r.limitations} />
-        <Table caption="Case stability" head={["Case", "Classification"]} rows={(r.cases ?? []).map((c: any) => [c.case_id, c.classification.replaceAll("_", " ")])} />
+        <Table caption="Case stability" head={["Case", "Classification", "Passed", "Scored", "Operational errors"]}
+          rows={(r.cases ?? []).map((c: any) => [c.case_id, c.classification.replaceAll("_", " "), c.passes, `${c.valid} of ${c.planned}`, c.operational_errors])} />
       </>
     );
   if (report.kind === "paired")
@@ -163,13 +168,21 @@ function Result({ report }: { report: any }) {
           <section key={name}>
             <h2>{name} <span className="muted">({m.role})</span></h2>
             <dl>
+              <dt>Complete pairs</dt><dd>{m.n_pairs} of {m.eligible_pairs} (coverage {num(m.pair_coverage)})</dd>
+              <dt>Independent units resampled</dt><dd>{m.n_clusters}</dd>
+              <dt>Baseline pass rate</dt><dd>{num(m.baseline_pass_rate)} (Wilson 95% {range(m.baseline_wilson95)})</dd>
+              <dt>Candidate pass rate</dt><dd>{num(m.candidate_pass_rate)} (Wilson 95% {range(m.candidate_wilson95)})</dd>
               <dt>Pass to fail</dt><dd>{m.b_pass_to_fail}</dd>
               <dt>Fail to pass</dt><dd>{m.c_fail_to_pass}</dd>
               <dt>Difference in pass rate</dt><dd>{num(m.effect)}</dd>
-              <dt>Bootstrap 95% interval</dt><dd>{range(m.bootstrap_ci95)}</dd>
+              <dt>Mean score difference</dt><dd>{num(m.mean_score_difference)}</dd>
+              <dt>Bootstrap 95% interval of the mean score difference</dt><dd>{m.bootstrap_ci95 ? range(m.bootstrap_ci95) : "not computed"}</dd>
               <dt>McNemar exact p</dt><dd>{num(m.mcnemar_p, 4)}</dd>
               <dt>Holm adjusted p</dt><dd>{num(m.holm_adjusted_p, 4)}</dd>
             </dl>
+            {m.excluded_case_ids.length > 0 && <p className="stale">Excluded because a repeat was not scored: {m.excluded_case_ids.join(", ")}</p>}
+            {m.bootstrap_ci95 && m.bootstrap_ci95[0] === m.bootstrap_ci95[1] && <p className="stale">The interval has no width because every resample gave the same mean. That is not certainty.</p>}
+            {m.n_clusters < m.n_pairs && <p className="stale">Some cases share a source family. Only the bootstrap keeps them together: the Wilson intervals and McNemar p treat every case as independent.</p>}
             <Limits items={m.limitations} />
           </section>
         ))}
@@ -202,6 +215,7 @@ function Result({ report }: { report: any }) {
             <dt>Correct against labels</dt><dd>{r.summary.verified_attributions ? `${r.summary.correct} of ${r.summary.verified_attributions}` : "no labels"}</dd>
           </dl>
         )}
+        <p className="muted">Counts for this run only. Agreement with injected fault labels is not a measure of diagnostic accuracy on other systems.</p>
         <Table caption="Diagnosis by case" head={["Case", "Output alone says", "With trace", "Stage or reason", "Evidence"]}
           rows={r.cases.map((c: any) => [c.case_id, c.black_box.replaceAll("_", " "), c.trace_aware.status.replaceAll("_", " "),
             c.trace_aware.stage ?? c.trace_aware.reason.replaceAll("_", " "), <code>{c.trace_aware.evidence.join(" ")}</code>])} />

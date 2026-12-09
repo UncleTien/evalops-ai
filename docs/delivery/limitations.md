@@ -26,7 +26,24 @@
 - Analytics recomputes on every request and grows slower with history.
 - No packaged production deployment, TLS, backups or retention policy.
 - Stage records are joined to attempts by the idempotency key, not by standard trace context propagation.
-- Upgrading to `0010_t12_review` fails on a database in which one judge approval was already used twice by the earlier development build. No released version had that build.
+- Upgrading to `0010_t12_review` fails on a database in which one judge approval was used by more than one judge run. See [Migration 0010](#migration-0010-and-duplicated-judge-approvals).
+- Stage records: `trace_id` and `observed_at` are stored but not verified.
+- Statistics: cases with an unscored repeat are excluded from paired comparison; Wilson and McNemar treat cases as independent; replay of an older report differs after a later cost reconciliation.
+- Pareto: latency is P95 of successful attempts only.
+- A proposed dataset version, even a draft, cannot be deleted, so feedback copied into it stays. There is no deletion on request. See the [T10 design](../designs/task-10.md).
+- A judge run whose dataset fails its integrity check on load is not marked failed: the error would stop the worker loop. This needs a corrupted database and was found by reading the code, not reproduced.
+
+## Migration 0010 and duplicated judge approvals
+
+**Who can be affected.** Only a database created at `0009_t12_workspace` by the development builds from `d1f5b4e` up to `dc453df`, which let one approval be used by several judge runs. Those builds were never pushed. Reproduced on a disposable database with `d1f5b4e`.
+
+**What happens.** The upgrade stops with `UniqueViolation` on `uq_judge_run_approval`, the revision stays `0009_t12_workspace` and no row changes. A later migration cannot help because 0010 fails first, and 0010 does not repair rows itself because that would silently change authorization evidence.
+
+**Check.** `SELECT approval_id, count(*) FROM judge_run WHERE approval_id IS NOT NULL GROUP BY approval_id HAVING count(*) > 1;`
+
+**Recovery, preferred.** Keep the old database (or a dump) as the archive and initialize a new database. Nothing is modified.
+
+**Recovery, keeping the data.** Take a backup, restore it into a copy, then on the copy run `psql -v ON_ERROR_STOP=1 -f scripts/recover_0010_duplicate_approval.sql` and `alembic upgrade head`. The script keeps the earliest run bound to each approval, sets `approval_id` to NULL on the later runs and records their original link in `recovery.unbound_0010`. Those later runs then no longer show an approval, so keep that table with the evidence. Tested by `tests/test_migration_0010_recovery.py`.
 
 ## Not accepted
 

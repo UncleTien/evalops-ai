@@ -80,6 +80,8 @@ test("stability and paired reports are readable, replayable and exportable", asy
   await page.getByRole("button", { name: "Create report" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Stability over repeats" })).toBeVisible();
   await expect(page.getByRole("row", { name: /qa-b/ })).toContainText("quality flaky");
+  await expect(page.getByRole("row", { name: /qa-b/ })).toContainText("3 of 3");
+  await expect(page.getByText("cases with at least two scored repeats")).toBeVisible();
   await expect(page.getByText("Mock evidence")).toBeVisible();
   await page.getByRole("button", { name: "Replay" }).click();
   await expect(page.getByRole("status")).toContainText("identical");
@@ -94,6 +96,11 @@ test("stability and paired reports are readable, replayable and exportable", asy
   await page.getByRole("button", { name: "Create report" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Paired comparison" })).toBeVisible();
   await expect(page.getByText("Pass to fail")).toBeVisible();
+  // The interval belongs to the mean score difference and the page says so, next to the sample it came from.
+  await expect(page.getByText("Bootstrap 95% interval of the mean score difference")).toBeVisible();
+  await expect(page.getByText("Complete pairs")).toBeVisible();
+  await expect(page.getByText(/coverage 1\.000/)).toBeVisible();
+  await expect(page.getByText("Wilson 95%").first()).toBeVisible();
 });
 
 test("trade-offs show the frontier and why a run is excluded", async ({ page }) => {
@@ -121,6 +128,7 @@ test("stage records from the reference application give attributions and abstent
   await expect(page.getByRole("row", { name: /rag-02/ })).toContainText("retrieval");
   await expect(page.getByRole("row", { name: /rag-07/ })).toContainText("partial trace");
   await expect(page.getByText("5 of 5")).toBeVisible();
+  await expect(page.getByText("not a measure of diagnostic accuracy")).toBeVisible();
 });
 
 test("a reviewer labels blind and only then sees the judge", async ({ page, request }) => {

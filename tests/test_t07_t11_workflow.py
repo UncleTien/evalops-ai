@@ -6,6 +6,7 @@ Expected values are derived by hand from the scripted outputs in each test.
 """
 
 import json
+import re
 import threading
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -362,3 +363,44 @@ def test_a_judge_rationale_is_scrubbed_before_it_is_stored():
     assert judge.safe_rationale("Ask sam@example.org") == "Ask [email]"
     planted = "=".join(("api_key", "x" * 12))  # assembled so the repository holds nothing that looks like a key
     assert judge.safe_rationale(planted) == "[withheld: credential-like content]"
+
+
+def test_expiry_does_not_reach_a_copy_already_proposed_into_a_dataset_version(env):
+    """Documented limitation of T10, pinned so that a change in behaviour is noticed: retention removes the feedback
+    item's content only. A dataset version, even a draft, can be neither edited nor deleted."""
+    active = policy(env, retention_days=1)
+    stored = post(env.client, "/v1/feedback/items", submission(active["id"], input="Where is the blue ledger?"))
+    post(env.client, f"/v1/feedback/items/{stored['id']}/decision",
+         {"decision": "APPROVE", "expected_answer": "Shelf nine", "reason": "checked"}, 200)
+    draft = post(env.client, "/v1/feedback/proposals", {"item_ids": [stored["id"]], "dataset_key": "kept-copy",
+                                                        "title": "Kept copy", "confirm": "create-draft"})
+    env.sql("ALTER TABLE feedback_item DISABLE TRIGGER feedback_item_guard_rows")
+    env.sql("UPDATE feedback_item SET expires_at = :t WHERE id = :i", t=datetime(2020, 1, 1, tzinfo=UTC), i=stored["id"])
+    env.sql("ALTER TABLE feedback_item ENABLE TRIGGER feedback_item_guard_rows")
+    listed = env.client.get("/v1/feedback/items").json()["items"]  # reading also enforces retention
+    assert [(i["status"], i["input"]) for i in listed if i["id"] == stored["id"]] == [("EXPIRED", None)]
+    case = env.client.get(f"/v1/dataset-versions/{draft['version_id']}").json()["manifest"]["cases"][0]
+    assert (case["input"], case["expected"]) == ("Where is the blue ledger?", {"answers": ["Shelf nine"]})
+    with pytest.raises(DBAPIError):
+        env.sql("DELETE FROM dataset_version WHERE id = :i", i=draft["version_id"])
+
+
+def test_every_route_needs_a_credential_and_the_reviewer_can_write_only_judgements(env, reviewer):
+    """Swept from the published schema, so a new route cannot silently escape the central rule."""
+    routes = [(method.upper(), re.sub(r"\{[^}]+\}", str(uuid4()), path))
+              for path, methods in env.client.app.openapi()["paths"].items() for method in methods
+              if path.startswith("/v1")]
+    assert len(routes) > 60
+    anonymous = TestClient(env.client.app)
+    for method, path in routes:
+        assert anonymous.request(method, path).status_code == 401, (method, path)
+        assert method in ("GET", "POST"), (method, path)
+    writable = sorted({path for method, path in routes if method == "POST"
+                       and reviewer.post(path, json={}).status_code != 403})
+    allowed = re.compile(r"^/v1/(reviews|calibration-studies/[^/]+/labels|feedback/items/[^/]+/decision|comparisons"
+                         r"|experiments/estimate|judge-runs/estimate|prompt-versions/[^/]+/preview"
+                         r"|gate-reports/[^/]+/replay|analyses/[^/]+/replay)$")
+    assert writable and all(allowed.match(path) for path in writable), writable
+    for method, path in routes:
+        if method == "GET" and (path.endswith("/export") or path == "/v1/audit-events"):
+            assert reviewer.get(path).status_code == 403, path

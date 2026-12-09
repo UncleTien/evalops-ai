@@ -27,3 +27,9 @@ Evaluate MCP for scoped retrieval and LangGraph only if multi-step state is need
 Implemented: Pareto report over one cohort with exclusions, coverage, intervals and provenance (`pareto.py`).
 
 **Open** — Blocked: no real comparable cohort. The optional assistant was not built and needs separate approval. Evidence: [final acceptance report](../testing/final_acceptance_report.md).
+
+## Verification and assistant scope proposal (review of 2026-12-09)
+
+Pareto verified with local fixtures: dominance and ties against brute force, unknown objective excluded with its reason, runs outside the first selected run's cohort excluded (the cohort includes target mode and evidence class, so mock and real runs never share a frontier). Limits: latency P95 is over successful attempts only, so timeouts do not make a run look slower; with few attempts P95 is simply the largest value; quality is a mean over scored results under the chosen minimum coverage.
+
+**Proposed assistant scope, not approved and not built.** Purpose: answer questions about one stored analysis or gate report that the user selects. Allowed: read that artifact and the case identifiers, statuses and aggregate numbers it cites. Excluded: case inputs and outputs unless separately approved, credentials, feedback content, blind-study material, and every write (experiments, baselines, gates, reviews, labels, datasets). Every statement cites a report id and field; no citation means no answer. Report text is untrusted data, never instructions. The gate and runner must work without it. Needs: owner approval of the use case, model, data egress and budget, an ADR for the tool interface, and tests proving that no write route is reachable with its credential.
