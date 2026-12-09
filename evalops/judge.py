@@ -23,7 +23,7 @@ from evalops.datasets import Case, Contract, digest, parse_json
 from evalops.execution import Attempt, Experiment, Job, WorkItem
 from evalops.llm_gateway import LlmTarget, LlmTargetSpec, authorize_llm, input_upper_bound, resolve_cost
 from evalops.targets import TargetRequest, TargetResponse, Usage
-from evalops.workspace_models import JudgeAttempt, JudgeBudgetEvent, JudgeRun, RubricVersion
+from evalops.workspace_models import JudgeAttempt, JudgeBudgetEvent, JudgeConfig, JudgeRun, RubricVersion
 
 log = logging.getLogger("evalops.judge")
 SYSTEM_PROMPT = (
@@ -71,6 +71,17 @@ def parse_profile(profile: dict) -> ScriptedJudge | LlmTargetSpec:
     if profile.get("adapter") == "mock-judge":
         return ScriptedJudge.model_validate(profile)
     return LlmTargetSpec.model_validate(profile)
+
+
+def fit_scripted(spec: ScriptedJudge, profile: dict, pair: bool) -> ScriptedJudge:
+    """A scripted behaviour must fit the kind of run. A pairwise run without a stated default uses "longer"."""
+    from evalops.experiments import DomainError
+    allowed = {"invalid", "refuse", "timeout"} | ({"first", "longer", "tie"} if pair else {"high", "low"})
+    if pair and "default" not in profile:
+        spec = spec.model_copy(update={"default": "longer"})
+    if not {spec.default, *spec.cases.values()} <= allowed:
+        raise DomainError(422, "judge_behaviour_does_not_fit_this_run")
+    return spec
 
 
 def price_table(spec: ScriptedJudge | LlmTargetSpec) -> budget.PriceTable:
@@ -130,10 +141,34 @@ def subject_digest(experiment: Experiment, rubric: RubricVersion, profile: dict,
                    **({"pair": pair.manifest_checksum} if pair else {})})
 
 
-def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profile: dict, cap_micro: int,
-               approval_id: UUID | None, actor: str, perturbation: str = "none",
-               pair_experiment_id: UUID | None = None) -> JudgeRun:
+def configured(session: Session, judge_config_id: UUID, pair: bool) -> JudgeConfig:
+    """A frozen, intact configuration that the running code can still execute. Locked against being superseded."""
+    from evalops import judge_config
     from evalops.experiments import DomainError
+    config = judge_config.locked(session, judge_config_id, share=True)
+    if config.state != "FROZEN":
+        raise DomainError(409, "judge_config_not_frozen" if config.state == "DRAFT" else "judge_config_superseded")
+    if (config.content["mode"] == "pairwise") != pair:
+        raise DomainError(409, "judge_config_mode_mismatch")
+    judge_config.verify(session, config)
+    return config
+
+
+def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID | None, profile: dict | None, cap_micro: int,
+               approval_id: UUID | None, actor: str, perturbation: str = "none",
+               pair_experiment_id: UUID | None = None, judge_config_id: UUID | None = None) -> JudgeRun:
+    """With judge_config_id the profile, rubric and perturbation come from the frozen snapshot and from nowhere else.
+    Without it the run is exploratory: usable for tuning, never for held-out evaluation."""
+    from evalops.experiments import DomainError
+    config = None
+    if judge_config_id is not None:
+        if rubric_id is not None or profile is not None or perturbation != "none":
+            raise DomainError(422, "judge_config_decides_profile_rubric_and_perturbation")
+        config = configured(session, judge_config_id, pair_experiment_id is not None)
+        profile, rubric_id = config.content["profile"], UUID(config.content["rubric"]["id"])
+        perturbation = config.content["parameters"]["perturbation"]
+    if rubric_id is None or profile is None:
+        raise DomainError(422, "rubric_and_profile_required")
     experiment = session.get(Experiment, experiment_id)
     if experiment is None:
         raise DomainError(404, "experiment_not_found")
@@ -158,11 +193,7 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
         if perturbation != "none":
             raise DomainError(422, "perturbation_not_supported_for_pairs")
     if isinstance(spec, ScriptedJudge):
-        allowed = {"invalid", "refuse", "timeout"} | ({"first", "longer", "tie"} if pair else {"high", "low"})
-        if pair and "default" not in profile:
-            spec = spec.model_copy(update={"default": "longer"})
-        if not {spec.default, *spec.cases.values()} <= allowed:
-            raise DomainError(422, "judge_behaviour_does_not_fit_this_run")
+        spec = fit_scripted(spec, profile, pair is not None)
     if isinstance(spec, LlmTargetSpec):
         from evalops.http_target import HttpTargetError
         try:
@@ -187,7 +218,8 @@ def create_run(session: Session, *, experiment_id: UUID, rubric_id: UUID, profil
                                     **({"pair": pair.manifest_checksum} if pair else {}),
                                     **({} if perturbation == "none" else {"perturbation": perturbation})}),
                    approval_id=approval_id, state="QUEUED", created_by=actor, perturbation=perturbation,
-                   pair_experiment_id=pair_experiment_id)
+                   pair_experiment_id=pair_experiment_id, judge_config_id=judge_config_id,
+                   config_checksum=config.checksum if config else None)
     session.add(run)
     session.flush()
     return run
@@ -421,6 +453,9 @@ def run_claimed(sessions: sessionmaker, run_id: UUID, fence: int) -> None:
                 if version.checksum != experiment.manifest["dataset"]["checksum"]:
                     raise DomainError(409, "dataset_checksum_mismatch")
                 rows = _units(session, run.experiment_id, run.pair_experiment_id)
+                if run.judge_config_id is not None:
+                    from evalops import judge_config
+                    judge_config.check_run(session, run)
         except DomainError as error:
             # Permanent: the stored evidence cannot be judged. Fail this run visibly instead of stopping the worker.
             log.error("judge run %s refused: %s", run_id, error.code)
@@ -462,7 +497,9 @@ def view(session: Session, run: JudgeRun) -> dict:
         "id": run.id, "experiment_id": run.experiment_id, "state": run.state, "terminal_reason": run.terminal_reason,
         "advisory": True, "affects_release": False, "evidence_class": provenance_of(spec), "adapter": spec.adapter,
         "model": getattr(spec, "model", None), "checksum": run.checksum, "approval_id": run.approval_id,
-        "perturbation": run.perturbation,
+        "perturbation": run.perturbation, "judge_config_id": run.judge_config_id, "config_checksum": run.config_checksum,
+        "exploratory": run.judge_config_id is None,
+        "returned_models": sorted({model for a, *_ in rows if (model := (a.response_meta or {}).get("returned_model"))}),
         "rubric": {"id": rubric.id, "key": rubric.rubric_key, "version": rubric.version, "scale": [rubric.scale_min,
                    rubric.scale_max], "pass_score": rubric.pass_score},
         "budget": {"cap_micro": run.cap_micro, "reserved_micro": run.reserved_micro, "spent_micro": run.spent_micro,

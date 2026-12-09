@@ -123,6 +123,28 @@ class ReviewEvent(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class JudgeConfig(Base):
+    """T08 versioned judge configuration. Guards live in migration 0015."""
+
+    __tablename__ = "judge_config"
+    __table_args__ = (
+        UniqueConstraint("config_key", "version", name="uq_judge_config_version"),
+        Index("uq_judge_config_one_frozen", "config_key", unique=True, postgresql_where=text("state = 'FROZEN'")),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    config_key: Mapped[str] = mapped_column(String(80))
+    version: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(12))
+    content: Mapped[dict] = mapped_column(JSONB)
+    checksum: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = _created()
+    frozen_by: Mapped[str | None] = mapped_column(String(120))
+    frozen_at: Mapped[datetime | None] = mapped_column(TS)
+    superseded_by_id: Mapped[UUID | None] = mapped_column(_fk("judge_config.id"))
+    superseded_at: Mapped[datetime | None] = mapped_column(TS)
+
+
 class JudgeRun(Base):
     __tablename__ = "judge_run"
     __table_args__ = (Index("uq_judge_run_approval", "approval_id", unique=True, postgresql_where=text("approval_id IS NOT NULL")),)
@@ -139,6 +161,8 @@ class JudgeRun(Base):
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     perturbation: Mapped[str] = mapped_column(String(12), default="none")
     pair_experiment_id: Mapped[UUID | None] = mapped_column(_fk("experiment.id"))  # set for pairwise runs
+    judge_config_id: Mapped[UUID | None] = mapped_column(_fk("judge_config.id"))  # unset for exploratory runs
+    config_checksum: Mapped[str | None] = mapped_column(String(64))
     cap_micro: Mapped[int] = mapped_column(BigInteger)
     reserved_micro: Mapped[int] = mapped_column(BigInteger, default=0)
     spent_micro: Mapped[int] = mapped_column(BigInteger, default=0)

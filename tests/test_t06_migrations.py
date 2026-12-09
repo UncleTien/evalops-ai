@@ -12,7 +12,7 @@ from tests.test_t06_llm_workflow import body, provider, run, stock_dataset
 pytestmark = pytest.mark.postgres
 
 
-HEAD = "0014_t08_pairwise"
+HEAD = "0015_t08_judge_config"
 
 
 def revision(env):
@@ -170,4 +170,20 @@ def test_0014_rolls_back_when_empty_and_is_refused_once_a_pair_study_exists(env)
                                                      "experiment_b": runs[1], "rubric_ids": [rubric]}).status_code == 201
     with pytest.raises(RuntimeError, match="0014_t08_pairwise downgrade refused"):
         command.downgrade(env.config, "0013_t10_erasure")
+    assert revision(env) == HEAD
+
+
+def test_0015_rolls_back_when_empty_and_is_refused_once_a_judge_configuration_exists(env):
+    command.downgrade(env.config, "0014_t08_pairwise")
+    assert env.sql("SELECT to_regclass('judge_config')")[0][0] is None
+    assert not {"judge_config_id", "config_checksum"} & columns(env, "judge_run")
+    command.upgrade(env.config, "head")
+    command.check(env.config)
+
+    rubric = env.client.post("/v1/rubrics", json={"rubric_key": "rollback-config", "criteria": "text", "scale_min": 1,
+                                                  "scale_max": 5, "pass_score": 4}).json()["id"]
+    assert env.client.post("/v1/judge-configs", json={"config_key": "rollback", "rubric_id": rubric,
+                                                      "profile": {"adapter": "mock-judge"}}).status_code == 201
+    with pytest.raises(RuntimeError, match="0015_t08_judge_config downgrade refused"):
+        command.downgrade(env.config, "0014_t08_pairwise")
     assert revision(env) == HEAD

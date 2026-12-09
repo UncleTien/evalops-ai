@@ -66,7 +66,8 @@ def used_everywhere(env, draft):
     post(env.client, "/v1/reviews", {"experiment_id": experiment, "work_item_id": work_item, "rubric_id": rubric,
                                      "verdict": "PASS", "score": 5, "rationale": SECRET_ANSWER,
                                      "expected_predecessor_id": None})
-    study = post(env.client, "/v1/calibration-studies", {"name": "erasure study", "judge_run_id": run})["id"]
+    study = post(env.client, "/v1/calibration-studies", {"name": "erasure study", "judge_run_id": run,
+                                                                 "held_out_percent": 0})["id"]  # erasure, not held-out access, is under test
     post(env.client, f"/v1/calibration-studies/{study}/labels",
          {"work_item_id": work_item, "score": 4, "comment": SECRET_ANSWER})
     report = post(env.client, "/v1/analyses/calibration", {"study_id": study, "split": "all"})["id"]

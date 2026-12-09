@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import budget, calibration, diagnosis, pairwise_service, pareto, stats
+from evalops import budget, calibration, diagnosis, judge_config, pairwise_service, pareto, stats
 from evalops import release as rel
 from evalops.database import (
     DatasetVersion,
@@ -25,7 +25,7 @@ from evalops.research_models import (
     PairStudy,
     StageEvidence,
 )
-from evalops.workspace_models import JudgeAttempt, JudgeRun, RubricVersion
+from evalops.workspace_models import JudgeAttempt, JudgeConfig, JudgeRun, RubricVersion
 
 
 def _evidence(session: Session, experiment_id: UUID) -> tuple[Experiment, dict]:
@@ -210,8 +210,24 @@ def diagnosis_result(session: Session, config: dict) -> dict:
     }
 
 
+DEFAULT_SEED = 20260101
+DEFAULT_HELD_OUT_PERCENT = 30
+
+
 # ---- T08 -------------------------------------------------------------------------------------------------------------
-def create_study(session: Session, *, name: str, judge_run_id: UUID, seed: int, held_out_percent: int,
+def _pairwise_config(session: Session, config: dict) -> dict | None:
+    """A pairwise study has no held-out split. The report states whether the judge was frozen before its first label."""
+    run = session.get(JudgeRun, UUID(config["judge_run_id"]))
+    if run is None or run.judge_config_id is None:
+        return None
+    row = required(session.get(JudgeConfig, run.judge_config_id))
+    judge_config.intact(row)
+    first = session.scalar(select(func.min(PairLabel.created_at)).where(PairLabel.study_id == UUID(config["study_id"])))
+    return {"id": str(row.id), "checksum": row.checksum,
+            "frozen_before_first_label": bool(row.frozen_at and (first is None or row.frozen_at < first))}
+
+
+def create_study(session: Session, *, name: str, judge_run_id: UUID, seed: int | None, held_out_percent: int | None,
                  actor: str) -> CalibrationStudy:
     run = session.get(JudgeRun, judge_run_id)
     if run is None:
@@ -220,6 +236,14 @@ def create_study(session: Session, *, name: str, judge_run_id: UUID, seed: int, 
         raise DomainError(409, "judge_run_not_finished")
     if run.pair_experiment_id is not None:
         raise DomainError(409, "pairwise_run_has_no_scores")
+    planned = (required(session.get(JudgeConfig, run.judge_config_id)).content["split"]
+               if run.judge_config_id else None)
+    if planned and ((seed is not None and seed != planned["seed"])
+                    or (held_out_percent is not None and held_out_percent != planned["held_out_percent"])):
+        raise DomainError(409, "split_differs_from_frozen_config")
+    fallback = planned or {"seed": DEFAULT_SEED, "held_out_percent": DEFAULT_HELD_OUT_PERCENT}
+    seed = fallback["seed"] if seed is None else seed
+    held_out_percent = fallback["held_out_percent"] if held_out_percent is None else held_out_percent
     experiment = session.get(Experiment, run.experiment_id)
     families = {case_id: c["source_family"] for case_id, c in _cases(session, required(experiment)).items()}
     rows = session.execute(select(WorkItem.id, WorkItem.case_id).join(JudgeAttempt, JudgeAttempt.work_item_id == WorkItem.id)
@@ -340,6 +364,8 @@ def calibration_result(session: Session, config: dict) -> dict:
         "judge_failures": failures, "judge_budget": {"spent_micro": run.spent_micro, "held_micro": run.held_micro},
         "reviewers": reviewers, "between_reviewers": between, "label_events": events,
         "claim": "No approved threshold exists. The judge stays advisory.",
+        # Absent on reports made before configurations existed, so those replay unchanged.
+        **({"held_out_guard": config["held_out_guard"]} if "held_out_guard" in config else {}),
     }
 
 
@@ -382,6 +408,11 @@ CUTOFFS = {"diagnosis": (("stage_cutoff", StageEvidence.id),), "calibration": ((
 
 
 def create_report(session: Session, kind: str, config: dict, actor: str) -> AnalysisReport:
+    if kind == "calibration":  # decided before any label is read
+        study, run, _ = _study(session, UUID(config["study_id"]))
+        config = config | {"held_out_guard": judge_config.guard_calibration(session, study, run, config["split"])}
+    if kind == "pairwise" and config.get("judge_run_id"):
+        config = config | {"judge_config": _pairwise_config(session, config)}
     for name, column in CUTOFFS.get(kind, ()):
         config = config | {name: session.scalar(select(func.max(column))) or 0}
     result = BUILDERS[kind](session, config)

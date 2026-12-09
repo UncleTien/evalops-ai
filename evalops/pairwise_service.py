@@ -288,8 +288,10 @@ def report(session: Session, config: dict) -> dict:
         "claim": "Human preference between two recorded outputs. It does not decide a release and the judge stays advisory.",
     }
     if config.get("judge_run_id"):
-        result["judge"] = _judge_section(session, study, UUID(config["judge_run_id"]), reference, family,
-                                         config.get("judge_family_candidate"))
+        section = _judge_section(session, study, UUID(config["judge_run_id"]), reference, family,
+                                 config.get("judge_family_candidate"))
+        # The key is absent on older reports, so those replay unchanged.
+        result["judge"] = section | ({"config": config["judge_config"]} if "judge_config" in config else {})
     return result
 
 

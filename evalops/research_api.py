@@ -18,7 +18,7 @@ from pydantic import AwareDatetime, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import erasure, feedback, pairwise_service, research
+from evalops import erasure, feedback, judge_config, pairwise_service, research
 from evalops.database import required
 from evalops.datasets import Contract, Key, Text
 from evalops.diagnosis import STAGES
@@ -32,7 +32,7 @@ from evalops.research_models import (
     FeedbackReceipt,
     PairStudy,
 )
-from evalops.workspace_models import AuditEvent
+from evalops.workspace_models import AuditEvent, JudgeConfig, JudgeRun
 
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0, le=1_000_000)]
@@ -68,6 +68,25 @@ class DiagnosisRequest(Contract):
     labels: dict[Key, Stage] = Field(default_factory=dict, max_length=500)
 
 
+class JudgeConfigInputs(Contract):
+    """What an owner chooses. Prompts, templates, versions and limits are added by the server."""
+
+    rubric_id: Id
+    mode: Literal["single", "pairwise"] = "single"
+    profile: dict
+    perturbation: Literal["none", "verbose"] = "none"
+    split_seed: int = Field(default=research.DEFAULT_SEED, ge=0, le=2**31 - 1)
+    held_out_percent: int = Field(default=research.DEFAULT_HELD_OUT_PERCENT, ge=0, le=100)
+
+
+class JudgeConfigRequest(JudgeConfigInputs):
+    config_key: Key
+
+
+class FreezeJudgeConfigRequest(Contract):
+    expected_checksum: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
 class CalibrationReportRequest(Contract):
     study_id: Id
     split: Literal["calibration", "held_out", "all"] = "calibration"
@@ -95,8 +114,8 @@ class StageBatch(Contract):
 class StudyRequest(Contract):
     name: Annotated[str, Field(min_length=3, max_length=120)]
     judge_run_id: Id
-    seed: int = Field(default=20260101, ge=0, le=2**31 - 1)
-    held_out_percent: int = Field(default=30, ge=0, le=100)
+    seed: int | None = Field(default=None, ge=0, le=2**31 - 1)  # a frozen judge configuration decides these two
+    held_out_percent: int | None = Field(default=None, ge=0, le=100)
 
 
 class LabelRequest(Contract):
@@ -193,6 +212,8 @@ def _report_view(row: AnalysisReport, *, full: bool = True) -> dict:
 
 
 def _reviewer_may_read(session: Session, row: AnalysisReport, actor: str, role: str) -> bool:
+    if role != "owner" and judge_config.holds_held_out(session, row):
+        return False
     if role == "owner" or row.kind not in ("calibration", "judge-consistency", "pairwise"):
         return True
     if row.kind == "pairwise":
@@ -203,6 +224,23 @@ def _reviewer_may_read(session: Session, row: AnalysisReport, actor: str, role: 
         return not hidden & {UUID(row.config["first_run_id"]), UUID(row.config["second_run_id"])}
     study = session.get(CalibrationStudy, UUID(row.config["study_id"]))
     return required(study).judge_run_id not in hidden
+
+
+def _config_of(session: Session, judge_run_id: UUID) -> JudgeConfig | None:
+    config_id = required(session.get(JudgeRun, judge_run_id)).judge_config_id
+    return session.get(JudgeConfig, config_id) if config_id else None
+
+
+def _config_view(session: Session, row: JudgeConfig) -> dict:
+    try:
+        judge_config.verify(session, row)
+        problem = None
+    except DomainError as error:
+        problem = error.code
+    return required(judge_config.reference(row)) | {
+        "content": row.content, "created_by": row.created_by, "created_at": _at(row.created_at),
+        "superseded_by_id": row.superseded_by_id, "superseded_at": _at(row.superseded_at),
+        "problem": problem, "returned_models": judge_config.returned_models(session, row)}
 
 
 def _policy_view(row: FeedbackPolicy) -> dict:
@@ -225,10 +263,32 @@ def register(router, db_dependency, actor_of) -> None:
 
     # ---- analyses --------------------------------------------------------------------------------------------
     def create(kind: str, body: Contract, request: Request, session: Session) -> dict:
-        with session.begin():
-            row = research.create_report(session, kind, body.model_dump(mode="json"), actor_of(request)[0])
-            session.refresh(row)
-            return _report_view(row)
+        try:
+            with session.begin():
+                row = research.create_report(session, kind, body.model_dump(mode="json"), actor_of(request)[0])
+                session.refresh(row)
+                audit_held_out(session, row, request, "create")
+                return _report_view(row)
+        except DomainError as error:
+            if error.code.startswith("held_out_") or error.code == "split_differs_from_frozen_config":
+                record(request, "held_out_refused", "calibration_study", body.model_dump(mode="json")["study_id"],
+                       {"reason": error.code})
+            raise
+
+    def record(request: Request, action: str, subject_type: str, subject_id: str, detail: dict) -> None:
+        """An audit row in its own transaction, for a request that is about to be refused."""
+        actor, role = actor_of(request)
+        with request.app.state.session_factory() as session, session.begin():
+            session.add(AuditEvent(actor=actor, role=role, action=action, subject_type=subject_type,
+                                   subject_id=subject_id, detail=detail))
+
+    def audit_held_out(session: Session, row: AnalysisReport, request: Request, how: str) -> bool:
+        if not judge_config.holds_held_out(session, row):
+            return False
+        actor, role = actor_of(request)
+        session.add(AuditEvent(actor=actor, role=role, action="held_out_access", subject_type="analysis",
+                               subject_id=str(row.id), detail={"how": how}))
+        return True
 
     @router.post("/analyses/stability", status_code=201)
     def analyse_stability(body: StabilityRequest, request: Request, session: Db) -> dict:
@@ -274,17 +334,27 @@ def register(router, db_dependency, actor_of) -> None:
         if row is None:
             raise DomainError(404, "report_not_found")
         if not _reviewer_may_read(session, row, *actor_of(request)):
-            raise DomainError(403, "label_before_reading_judge_results")
+            held = judge_config.holds_held_out(session, row)
+            if held:
+                record(request, "held_out_denied", "analysis", str(row.id), {})
+            raise DomainError(403, "held_out_owner_only" if held else "label_before_reading_judge_results")
         return row
 
     @router.get("/analyses/{report_id}")
     def get_report(report_id: UUID, request: Request, session: Db) -> dict:
-        return _report_view(readable(session, report_id, request))
+        row = readable(session, report_id, request)
+        view = _report_view(row)
+        if audit_held_out(session, row, request, "read"):
+            session.commit()
+        return view
 
     @router.post("/analyses/{report_id}/replay")
     def replay(report_id: UUID, request: Request, session: Db) -> dict:
-        readable(session, report_id, request)
-        return research.replay_report(session, report_id)
+        row = readable(session, report_id, request)
+        outcome = research.replay_report(session, report_id)
+        if audit_held_out(session, row, request, "replay"):
+            session.commit()
+        return outcome
 
     @router.get("/analyses/{report_id}/export")
     def export(report_id: UUID, request: Request, session: Db) -> Response:
@@ -293,6 +363,7 @@ def register(router, db_dependency, actor_of) -> None:
             raise DomainError(403, "owner_required")
         with session.begin():
             row = readable(session, report_id, request)
+            audit_held_out(session, row, request, "export")
             session.add(AuditEvent(actor=actor, role=role, action="export_analysis", subject_type="analysis",
                                    subject_id=str(report_id), detail={"kind": row.kind}))
             return JSONResponse(
@@ -366,12 +437,58 @@ def register(router, db_dependency, actor_of) -> None:
             return research.ingest_stages(session, experiment_id, [r.model_dump() for r in body.records],
                                           actor_of(request)[0])
 
+    # ---- judge configurations --------------------------------------------------------------------------------
+    # Owner only, reads included: a snapshot can hold scripted opinions that a blind reviewer must not see.
+    def owner_only(request: Request) -> str:
+        actor, role = actor_of(request)
+        if role != "owner":
+            raise DomainError(403, "owner_required")
+        return actor
+
+    @router.post("/judge-configs", status_code=201)
+    def create_config(body: JudgeConfigRequest, request: Request, session: Db) -> dict:
+        actor = owner_only(request)
+        with session.begin():
+            row = judge_config.create(session, actor=actor, **dict(body))
+            session.refresh(row)
+            return _config_view(session, row)
+
+    @router.post("/judge-configs/{config_id}/revise")
+    def revise_config(config_id: UUID, body: JudgeConfigInputs, request: Request, session: Db) -> dict:
+        owner_only(request)
+        with session.begin():
+            return _config_view(session, judge_config.revise(session, config_id, **dict(body)))
+
+    @router.post("/judge-configs/{config_id}/freeze")
+    def freeze_config(config_id: UUID, body: FreezeJudgeConfigRequest, request: Request, session: Db) -> dict:
+        actor = owner_only(request)
+        with session.begin():
+            return _config_view(session, judge_config.freeze(session, config_id, actor=actor,
+                                                             expected_checksum=body.expected_checksum))
+
+    @router.get("/judge-configs")
+    def list_configs(request: Request, session: Db, limit: Limit = 50, offset: Offset = 0) -> dict:
+        owner_only(request)
+        total = session.scalar(select(func.count()).select_from(JudgeConfig))
+        rows = session.scalars(select(JudgeConfig).order_by(JudgeConfig.config_key, JudgeConfig.version.desc())
+                               .limit(limit).offset(offset))
+        return {"configs": [_config_view(session, r) for r in rows], "total": total}
+
+    @router.get("/judge-configs/{config_id}")
+    def get_config(config_id: UUID, request: Request, session: Db) -> dict:
+        owner_only(request)
+        row = session.get(JudgeConfig, config_id)
+        if row is None:
+            raise DomainError(404, "judge_config_not_found")
+        return _config_view(session, row)
+
     # ---- blind calibration -----------------------------------------------------------------------------------
     def study_view(session: Session, row: CalibrationStudy, actor: str) -> dict:
         splits = {name: sum(i["split"] == name for i in row.items) for name in ("calibration", "held_out")}
         return {"id": row.id, "name": row.name, "judge_run_id": row.judge_run_id, "seed": row.seed,
                 "held_out_percent": row.held_out_percent, "items": len(row.items), "splits": splits,
                 "labelled_by_you": len(research.labelled(session, row.id, actor)), "created_by": row.created_by,
+                "judge_config": judge_config.reference(_config_of(session, row.judge_run_id)),
                 "created_at": _at(row.created_at)}
 
     @router.post("/calibration-studies", status_code=201)

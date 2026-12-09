@@ -120,8 +120,9 @@ class RevokeRequest(Contract):
 class JudgeRunRequest(Contract):
     pair_experiment_id: UUID | None = Field(default=None, strict=False)
     experiment_id: UUID = Field(strict=False)
-    rubric_id: UUID = Field(strict=False)
-    profile: dict
+    rubric_id: UUID | None = Field(default=None, strict=False)
+    profile: dict | None = None
+    judge_config_id: UUID | None = Field(default=None, strict=False)
     cap_micro_usd: int = Field(gt=0, le=10_000_000_000)
     approval_id: UUID | None = Field(default=None, strict=False)
     perturbation: Literal["none", "verbose"] = "none"
@@ -548,8 +549,15 @@ def register(router, db_dependency, actor_of) -> None:
 
     @router.post("/judge-runs/estimate")
     def judge_estimate(body: JudgeRunRequest, session: Db) -> dict:
+        profile = body.profile
+        if body.judge_config_id is not None:
+            if profile is not None or body.rubric_id is not None:
+                raise _error(422, "judge_config_decides_profile_rubric_and_perturbation")
+            profile = judge.configured(session, body.judge_config_id, body.pair_experiment_id is not None).content["profile"]
+        if profile is None:
+            raise _error(422, "rubric_and_profile_required")
         try:
-            return judge.estimate(session, body.experiment_id, body.profile, body.pair_experiment_id)
+            return judge.estimate(session, body.experiment_id, profile, body.pair_experiment_id)
         except ValidationError:
             raise _error(422, "invalid_judge_profile") from None
 
@@ -559,7 +567,7 @@ def register(router, db_dependency, actor_of) -> None:
             run = judge.create_run(session, experiment_id=body.experiment_id, rubric_id=body.rubric_id,
                                    profile=body.profile, cap_micro=body.cap_micro_usd, approval_id=body.approval_id,
                                    actor=actor_of(request)[0], perturbation=body.perturbation,
-                                   pair_experiment_id=body.pair_experiment_id)
+                                   pair_experiment_id=body.pair_experiment_id, judge_config_id=body.judge_config_id)
             session.refresh(run)
             return judge.view(session, run)
 
