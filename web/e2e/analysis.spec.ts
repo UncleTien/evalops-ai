@@ -136,10 +136,28 @@ test("stage records from the reference application give attributions and abstent
 
 test("a reviewer labels blind and only then sees the judge", async ({ page, request }) => {
   const rubric = await api(request, "/v1/rubrics", { rubric_key: "e2e-calib", criteria: "States the fact.", scale_min: 1, scale_max: 5, pass_score: 4 });
-  const run = await api(request, "/v1/judge-runs", { experiment_id: ids.rag, rubric_id: rubric.id, profile: { adapter: "mock-judge", default: "high" }, cap_micro_usd: 100_000 });
-  await expect.poll(async () => (await (await request.get(`/v1/experiments/${ids.rag}/judge-runs`, { headers: auth })).json()).runs[0].state, { timeout: 30_000 }).toBe("COMPLETED");
-
   await signIn(page);
+  await open(page, "settings", "Settings and integrations");
+  await page.getByLabel("Configuration key").fill("e2e-judge");
+  await page.getByLabel("Judge rubric").selectOption({ label: `e2e-calib v${rubric.version}` });
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const configs = page.getByRole("table", { name: "Judge configurations" });
+  await expect(configs.getByRole("row", { name: /e2e-judge v1/ })).toContainText("DRAFT");
+  // A draft is not offered for evaluation.
+  await page.goto(`/#/experiments/${ids.rag}/judge`);
+  await expect(page.getByLabel("Frozen configuration").locator("option")).toHaveCount(1);
+  await open(page, "settings", "Settings and integrations");
+  await page.getByRole("button", { name: "Freeze e2e-judge v1" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Freeze", exact: true }).click();
+  await expect(configs.getByRole("row", { name: /e2e-judge v1/ })).toContainText("FROZEN");
+  await page.goto(`/#/experiments/${ids.rag}/judge`);
+  await page.getByLabel("Frozen configuration").selectOption({ label: "e2e-judge v1" });
+  await page.getByRole("button", { name: "Run judge" }).click();
+  await expect(page.getByText(/Frozen configuration [0-9a-f]{12}/)).toBeVisible();
+  const judgeRuns = async () => (await (await request.get(`/v1/experiments/${ids.rag}/judge-runs`, { headers: auth })).json()).runs;
+  await expect.poll(async () => (await judgeRuns())[0].state, { timeout: 30_000 }).toBe("COMPLETED");
+  const run = (await judgeRuns())[0];
+
   await open(page, "calibration", "Calibration");
   await page.getByLabel("Study name").fill("e2e blind study");
   await chooseRun(page, "Run", ids.rag);
@@ -171,6 +189,7 @@ test("a reviewer labels blind and only then sees the judge", async ({ page, requ
   await page.getByRole("button", { name: "Create agreement report" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Judge agreement" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Judge and reviewer agreement" })).toContainText("alex");
+  await expect(page.getByText("Judge configuration e2e-judge v1")).toBeVisible();
 });
 
 test("feedback is submitted by the owner, decided by the reviewer and proposed as a draft", async ({ page }) => {

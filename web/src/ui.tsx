@@ -10,6 +10,14 @@ const MESSAGES: Record<string, string> = {
   review_conflict: "Someone else reviewed this case. Reload, read their review and confirm again.",
   predecessor_conflict: "The baseline changed meanwhile. Reload before approving.",
   incompatible_comparison: "These runs are not comparable.",
+  judge_config_not_frozen: "Freeze this judge configuration before running it.",
+  judge_config_superseded: "A newer version of this configuration is frozen. Use that one.",
+  judge_config_drift: "The code that runs the judge changed since this version. Create and freeze a new version.",
+  judge_config_checksum_mismatch: "The configuration changed since you read it. Reload and check it again.",
+  held_out_requires_frozen_judge_config: "Held-out labels open only for a run of a frozen judge configuration.",
+  held_out_labels_seen_before_freeze: "Labels for these held-out cases were shown before this configuration was frozen.",
+  split_differs_from_frozen_config: "The frozen configuration decides the split.",
+  held_out_owner_only: "Only the owner reads held-out labels.",
 };
 
 export const explain = (error: unknown) =>
@@ -92,6 +100,7 @@ export function useAction() {
 }
 
 const TONE: Record<string, string> = {
+  FROZEN: "good", DRAFT: "info", SUPERSEDED: "warn",
   PASS: "good", COMPLETED: "good", COMPLETE: "good", SETTLED: "good", CONFIRMED: "good", SCORED: "good", usable: "good", in_use: "info",
   FAIL: "bad", FAILED: "bad", TARGET_ERROR: "bad", EVALUATOR_ERROR: "bad", ERROR: "bad", INTERRUPTED: "bad",
   INCONCLUSIVE: "warn", PARTIAL: "warn", PAUSED: "warn", CANCELLED: "warn", AMBIGUOUS: "warn", MISSING: "warn",

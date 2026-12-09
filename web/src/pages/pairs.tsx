@@ -133,6 +133,8 @@ function OwnerTools({ study }: { study: any }) {
   const action = useAction();
   const runs = useLoad(async () => ((await get(`/experiments/${study.experiment_a}/judge-runs`)) as any).runs.filter((r: any) => r.pair_experiment_id === study.experiment_b),
     [study.id], (rows: any) => (rows.some((r: any) => ["QUEUED", "RUNNING"].includes(r.state)) ? 1500 : null));
+  const configs = useLoad(async () => ((await get("/judge-configs?limit=100")) as any).configs.filter((c: any) => c.state === "FROZEN" && c.content.mode === "pairwise" && c.content.provider === "mock"), []);
+  const [config, setConfig] = useState("");
   const [behaviour, setBehaviour] = useState("longer");
   const [judge, setJudge] = useState("");
   const [own, setOwn] = useState("");
@@ -144,15 +146,21 @@ function OwnerTools({ study }: { study: any }) {
         <h2>Simulated pairwise judge</h2>
         <p className="stale">A scripted mock that sends nothing anywhere. It exercises both answer orders; it says nothing about any model.</p>
         <div className="row">
-          <Field label="Mock behaviour"><select value={behaviour} onChange={(e) => setBehaviour(e.target.value)}>{BEHAVIOURS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>
+          <Field label="Frozen configuration">
+            <select value={config} onChange={(e) => setConfig(e.target.value)}>
+              <option value="">None (exploratory)</option>
+              {((configs.data as any[]) ?? []).map((c) => <option key={c.id} value={c.id}>{c.key} v{c.version}</option>)}
+            </select>
+          </Field>
+          <Field label="Mock behaviour"><select disabled={!!config} value={behaviour} onChange={(e) => setBehaviour(e.target.value)}>{BEHAVIOURS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>
           <button type="button" disabled={action.busy} onClick={() => void action.run(async () => {
-            await post("/judge-runs", { experiment_id: study.experiment_a, pair_experiment_id: study.experiment_b, rubric_id: study.criteria[0].rubric_id,
-              profile: { adapter: "mock-judge", default: behaviour }, cap_micro_usd: 100_000 });
+            await post("/judge-runs", { experiment_id: study.experiment_a, pair_experiment_id: study.experiment_b, cap_micro_usd: 100_000,
+              ...(config ? { judge_config_id: config } : { rubric_id: study.criteria[0].rubric_id, profile: { adapter: "mock-judge", default: behaviour } }) });
             runs.reload(); return "Pairwise judge run queued for the worker.";
           })}>Run simulated judge</button>
         </div>
-        <Table caption="Pairwise judge runs" head={["Run", "State", "Calls answered", "Created"]} empty="No pairwise judge run yet."
-          rows={rows.map((r) => [<code>{short(r.id)}</code>, <Badge value={r.state} />, `${r.coverage.scored} of ${r.coverage.attempted}`, when(r.created_at)])} />
+        <Table caption="Pairwise judge runs" head={["Run", "Configuration", "State", "Calls answered", "Created"]} empty="No pairwise judge run yet."
+          rows={rows.map((r) => [<code>{short(r.id)}</code>, r.exploratory ? "exploratory" : `frozen ${short(r.config_checksum)}`, <Badge value={r.state} />, `${r.coverage.scored} of ${r.coverage.attempted}`, when(r.created_at)])} />
       </section>
       <section aria-label="Pairwise report">
         <h2>Report</h2>
@@ -300,6 +308,7 @@ export function PairwiseResult({ r }: { r: any }) {
             <dt>Same choice after swapping</dt><dd>{num(j.position.swap_consistency)} over {j.position.complete_pairs} cases</dd>
             <dt>Share of decisive calls won by the first position</dt><dd>{share(j.position.first_position_share, j.position.first_position_wilson95)}</dd>
             <dt>Tie rate</dt><dd>{num(j.position.tie_rate)}</dd>
+            <dt>Judge configuration</dt><dd>{!j.config ? "exploratory, not frozen" : j.config.frozen_before_first_label ? "frozen before the first label" : "frozen after labelling had started"}</dd>
             <dt>Agreement with the human reference</dt><dd>{share(j.agreement_with_reference.exact_agreement)} over {j.agreement_with_reference.n} cases</dd>
             {j.self_preference && <><dt>Self-preference difference</dt><dd>{share(j.self_preference.difference, j.self_preference.difference_ci95)} over {j.self_preference.n} cases</dd></>}
           </dl>

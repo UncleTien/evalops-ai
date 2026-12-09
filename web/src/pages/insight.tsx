@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { get, post } from "../api";
 import { useOwner } from "../main";
-import { Async, Badge, Confirm, Evidence, Field, num, Pager, short, Table, usd, useAction, useLoad, when } from "../ui";
+import { Async, Badge, Confirm, Evidence, Field, Json, num, Pager, short, Table, usd, useAction, useLoad, when } from "../ui";
 
 const runLink = (id: string, label?: string) => <a href={`#/experiments/${id}`}>{label ?? short(id)}</a>;
 
@@ -144,6 +144,62 @@ function Rubrics() {
   );
 }
 
+function JudgeConfigs() {
+  const action = useAction();
+  const load = useLoad(() => get("/judge-configs?limit=100"), []);
+  const rubrics = useLoad(() => get("/rubrics"), []);
+  const targets = useLoad(() => get("/targets"), []);
+  const [form, setForm] = useState({ config_key: "", rubric: "", judge: "mock", mode: "single", held_out_percent: 30, split_seed: 20260101 });
+  const rubric = form.rubric || (rubrics.data as any)?.rubrics[0]?.id;
+  const profile = () => (form.judge !== "mock" ? (targets.data as any).targets.find((t: any) => t.id === form.judge).profile
+    : form.mode === "pairwise" ? { adapter: "mock-judge" } : { adapter: "mock-judge", default: "high" });
+  return (
+    <section>
+      <h2>Judge configurations</h2>
+      <p className="muted">Freeze a version before held-out evaluation. A frozen version never changes. Freezing controls the order of work; it does not validate the judge.</p>
+      <Async load={load}>
+        {(data: any) => (
+          <Table caption="Judge configurations" head={["Configuration", "State", "Judge", "Checksum", "Frozen", "Snapshot", ""]} empty="No configuration yet. Judge runs without one are exploratory."
+            rows={data.configs.map((c: any) => [`${c.key} v${c.version}`,
+              <><Badge value={c.state} />{c.problem && c.state !== "SUPERSEDED" ? <div className="error">{c.problem}</div> : null}</>,
+              `${c.content.model} · ${c.content.mode} · rubric ${c.content.rubric.key} v${c.content.rubric.version}`,
+              short(c.checksum), c.frozen_at ? `${c.frozen_by}, ${when(c.frozen_at)}` : "—",
+              <details><summary>Show</summary>{c.content.model_identity.provider_may_change_weights_behind_this_name && <p className="stale">The provider may change the model behind this name. Returned names: {c.returned_models.join(", ") || "none yet"}.</p>}<Json value={c.content} /></details>,
+              c.state === "DRAFT" ? (
+                <Confirm trigger={`Freeze ${c.key} v${c.version}`} title="Freeze judge configuration" confirmLabel="Freeze"
+                  onConfirm={() => void action.run(async () => { await post(`/judge-configs/${c.id}/freeze`, { expected_checksum: c.checksum }); await load.reload(); return `Froze ${c.key} version ${c.version}.`; })}>
+                  <p>{c.key} v{c.version} with checksum {short(c.checksum)} becomes immutable. An earlier frozen version of this key is superseded.</p>
+                </Confirm>
+              ) : "—"])} />
+        )}
+      </Async>
+      <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => {
+        const made: any = await post("/judge-configs", { config_key: form.config_key, rubric_id: rubric, mode: form.mode, profile: profile(),
+          held_out_percent: form.held_out_percent, split_seed: form.split_seed });
+        await load.reload(); return `Saved draft ${made.key} version ${made.version}.`; }); }}>
+        <h3>New configuration version</h3>
+        <div className="row">
+          <Field label="Configuration key"><input required value={form.config_key} onChange={(e) => setForm({ ...form, config_key: e.target.value })} /></Field>
+          <Field label="Judge rubric"><select value={rubric ?? ""} onChange={(e) => setForm({ ...form, rubric: e.target.value })}>{((rubrics.data as any)?.rubrics ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.rubric_key} v{r.version}</option>)}</select></Field>
+          <Field label="Judge model">
+            <select value={form.judge} onChange={(e) => setForm({ ...form, judge: e.target.value })}>
+              <option value="mock">Scripted mock judge</option>
+              {((targets.data as any)?.targets ?? []).filter((t: any) => t.mode === "llm").map((t: any) => <option key={t.id} value={t.id}>{t.target_key} v{t.version}</option>)}
+            </select>
+          </Field>
+          <Field label="Mode"><select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}><option value="single">Score one answer</option><option value="pairwise">Compare two answers</option></select></Field>
+          {form.mode === "single" && <>
+            <Field label="Held-out share (%)" hint="By source family"><input type="number" min={0} max={100} value={form.held_out_percent} onChange={(e) => setForm({ ...form, held_out_percent: Number(e.target.value) })} /></Field>
+            <Field label="Split seed"><input type="number" min={0} value={form.split_seed} onChange={(e) => setForm({ ...form, split_seed: Number(e.target.value) })} /></Field>
+          </>}
+        </div>
+        <button className="primary" disabled={action.busy || !rubric}>Save draft</button>
+        {action.note}
+      </form>
+    </section>
+  );
+}
+
 function Audit() {
   const [offset, setOffset] = useState(0);
   const load = useLoad(() => get(`/audit-events?limit=20&offset=${offset}`), [offset]);
@@ -190,6 +246,7 @@ export function Settings() {
       </Async>
       <Approvals />
       <Rubrics />
+      {owner && <JudgeConfigs />}
       {owner && <Audit />}
     </>
   );

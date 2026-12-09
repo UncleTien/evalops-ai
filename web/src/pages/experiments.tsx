@@ -412,6 +412,9 @@ function Judge({ id }: { id: string }) {
   const action = useAction();
   const rubrics = useLoad(() => get("/rubrics"), []);
   const targets = useLoad(() => get("/targets"), []);
+  const configs = useLoad(async () => (owner ? ((await get("/judge-configs?limit=100")) as any).configs : []), [owner]);
+  const [config, setConfig] = useState("");
+  const frozen = ((configs.data as any[]) ?? []).filter((c) => c.state === "FROZEN" && c.content.mode === "single");
   const runs = useLoad(() => get(`/experiments/${id}/judge-runs`), [id], (d: any) => (d.runs.some((r: any) => ["QUEUED", "RUNNING"].includes(r.state)) ? 1500 : null));
   const [form, setForm] = useState({ rubric: "", judge: "mock", cap: 100000, perturbation: "none" });
   const [approval, setApproval] = useState("");
@@ -423,22 +426,28 @@ function Judge({ id }: { id: string }) {
         <h2>Advisory judge</h2>
         <p className="muted">Opinions only. They never change a deterministic result, a baseline or a gate.</p>
         {owner && (
-          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, perturbation: form.perturbation, ...(approval ? { approval_id: approval } : {}) });
+          <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await post("/judge-runs", { experiment_id: id, cap_micro_usd: form.cap, ...(config ? { judge_config_id: config } : { rubric_id: rubric, profile: profile(), perturbation: form.perturbation }), ...(approval ? { approval_id: approval } : {}) });
             setApproval(""); runs.reload(); return "Judge run queued for the worker."; }); }}>
             <div className="row">
-              <Field label="Rubric"><select value={rubric ?? ""} onChange={(e) => setForm({ ...form, rubric: e.target.value })}>{((rubrics.data as any)?.rubrics ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.rubric_key} v{r.version}</option>)}</select></Field>
+              <Field label="Frozen configuration" hint="Needed for held-out evaluation.">
+                <select value={config} onChange={(e) => { setConfig(e.target.value); setApproval(""); }}>
+                  <option value="">None (exploratory)</option>
+                  {frozen.map((c) => <option key={c.id} value={c.id}>{c.key} v{c.version}</option>)}
+                </select>
+              </Field>
+              {!config && <><Field label="Rubric"><select value={rubric ?? ""} onChange={(e) => setForm({ ...form, rubric: e.target.value })}>{((rubrics.data as any)?.rubrics ?? []).map((r: any) => <option key={r.id} value={r.id}>{r.rubric_key} v{r.version}</option>)}</select></Field>
               <Field label="Judge">
                 <select value={form.judge} onChange={(e) => setForm({ ...form, judge: e.target.value })}>
                   <option value="mock">Scripted mock judge</option>
                   {((targets.data as any)?.targets ?? []).filter((t: any) => t.mode === "llm").map((t: any) => <option key={t.id} value={t.id}>{t.target_key} v{t.version}</option>)}
                 </select>
               </Field>
-              <Field label="Output shown to judge" hint="Padded output tests verbosity bias."><select value={form.perturbation} onChange={(e) => setForm({ ...form, perturbation: e.target.value })}><option value="none">As produced</option><option value="verbose">Padded with filler</option></select></Field>
+              <Field label="Output shown to judge" hint="Padded output tests verbosity bias."><select value={form.perturbation} onChange={(e) => setForm({ ...form, perturbation: e.target.value })}><option value="none">As produced</option><option value="verbose">Padded with filler</option></select></Field></>}
               <Field label="Cap (micro-USD)"><input type="number" min={1} value={form.cap} onChange={(e) => setForm({ ...form, cap: Number(e.target.value) })} /></Field>
               <Field label="Approval id" hint="Needed for a real-provider judge."><input value={approval} onChange={(e) => setApproval(e.target.value.trim())} /></Field>
-              <button type="button" disabled={action.busy || !rubric || form.judge === "mock"}
+              <button type="button" disabled={action.busy || !rubric || !!config || form.judge === "mock"}
                 onClick={() => void action.run(async () => { const a: any = await post("/budget-approvals/judge", { experiment_id: id, rubric_id: rubric, profile: profile(), cap_micro_usd: form.cap, reason: "approved in the workspace", confirm: "approve-budget" }); setApproval(a.id); return "Judge budget approved. It can be used once."; })}>Approve judge budget</button>
-              <button className="primary" disabled={action.busy || !rubric}>Run judge</button>
+              <button className="primary" disabled={action.busy || (!rubric && !config)}>Run judge</button>
             </div>
             {!rubric && <p className="empty">Create a rubric in <a href="#/settings">Settings</a> first.</p>}
           </form>
@@ -453,7 +462,7 @@ function Judge({ id }: { id: string }) {
             {data.runs.map((r: any) => (
               <section key={r.id}>
                 <h3>{r.rubric.key} v{r.rubric.version} · {r.model ?? r.adapter}{r.pair_experiment_id ? " · pairwise against " + r.pair_experiment_id.slice(0, 12) : ""} <Badge value={r.state} /></h3>
-                <p><Evidence value={r.evidence_class} /> {r.pair_experiment_id ? `Answered ${r.coverage.scored} of ${r.coverage.attempted} calls.` : `Scored ${r.coverage.scored} of ${r.coverage.attempted}; ${r.coverage.passing} at or above ${r.rubric.pass_score}.`} Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)}, overrun {usd(r.budget.overrun_micro)} of {usd(r.budget.cap_micro)}.</p>
+                <p><span className="badge">{r.exploratory ? "Exploratory, not frozen" : `Frozen configuration ${r.config_checksum.slice(0, 12)}`}</span> <Evidence value={r.evidence_class} /> {r.pair_experiment_id ? `Answered ${r.coverage.scored} of ${r.coverage.attempted} calls.` : `Scored ${r.coverage.scored} of ${r.coverage.attempted}; ${r.coverage.passing} at or above ${r.rubric.pass_score}.`} Spent {usd(r.budget.spent_micro)}, held {usd(r.budget.held_micro)}, overrun {usd(r.budget.overrun_micro)} of {usd(r.budget.cap_micro)}.</p>
                 {owner && ["QUEUED", "RUNNING"].includes(r.state) && <button onClick={() => void action.run(async () => { await post(`/judge-runs/${r.id}/cancel`, {}); runs.reload(); })}>Cancel judge run</button>}
                 <Table caption="Judge results" head={["Case", "Status", r.pair_experiment_id ? "Order and choice" : "Score", "Rationale", "Evidence"]}
                   rows={r.results.map((x: any) => [x.case_id, <Badge value={x.status} />, r.pair_experiment_id ? `${x.swapped ? "B first" : "A first"}: ${x.preference ?? "—"}` : x.score ?? "—", x.rationale ?? "—", (x.evidence_refs ?? []).join(", ")])} />

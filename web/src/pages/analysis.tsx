@@ -38,7 +38,7 @@ function useJudgeRuns(experiment: string) {
   return useLoad(async () => (experiment ? ((await get(`/experiments/${experiment}/judge-runs`)) as any).runs : []), [experiment]);
 }
 
-const judgeLabel = (r: any) => `${r.model ?? r.adapter} · rubric ${r.rubric.key} v${r.rubric.version} · ${r.perturbation} · ${r.state} · ${short(r.id)}`;
+const judgeLabel = (r: any) => `${r.exploratory ? "exploratory" : "frozen"} · ${r.model ?? r.adapter} · rubric ${r.rubric.key} v${r.rubric.version} · ${r.perturbation} · ${r.state} · ${short(r.id)}`;
 
 function NewAnalysis({ onDone }: { onDone: () => void }) {
   const runs = useRuns();
@@ -237,6 +237,15 @@ function Result({ report }: { report: any }) {
   if (report.kind === "calibration")
     return (
       <>
+        {report.result.held_out_guard && (
+          <p>
+            {report.result.held_out_guard.judge_config
+              ? `Judge configuration ${report.result.held_out_guard.judge_config.key} v${report.result.held_out_guard.judge_config.version}, checksum ${report.result.held_out_guard.judge_config.checksum.slice(0, 12)}.`
+              : "Exploratory judge run: no frozen configuration."}{" "}
+            Held-out items shown: {report.result.held_out_guard.held_out_items}.
+            {report.result.held_out_guard.other_configs_evaluated_on_these_cases > 0 && ` Other configurations already evaluated on these cases: ${report.result.held_out_guard.other_configs_evaluated_on_these_cases}.`}
+          </p>
+        )}
         <p>Split {r.split} · {r.items} items · judge failures {r.judge_failures} · judge spend {usd(r.judge_budget.spent_micro)}</p>
         <Table caption="Judge and reviewer agreement" head={["Reviewer", "Pairs", ...head, "Disagreements"]} empty="No label yet."
           rows={Object.entries<any>(r.reviewers).map(([name, a]) => [a.blinding_enforced ? name : `${name} (not blind)`, a.n_pairs, ...agreement(a), a.disagreements.join(", ") || "none"])} />
@@ -380,6 +389,7 @@ export function Calibration({ id }: { id?: string }) {
   const load = useLoad(() => get("/calibration-studies"), []);
   const [form, setForm] = useState({ name: "", experiment: "", judge: "", held: 30 });
   const judges = useJudgeRuns(owner ? form.experiment : "");
+  const frozenRun = ((judges.data as any[]) ?? []).some((r) => r.id === form.judge && !r.exploratory);
   if (id) return <Labelling id={id} />;
   return (
     <>
@@ -388,8 +398,8 @@ export function Calibration({ id }: { id?: string }) {
       <section>
         <Async load={load}>
           {(data: any) => (
-            <Table caption="Studies" head={["Study", "Items", "Calibration / held out", "Labelled by you", "Created"]} empty="No study yet."
-              rows={data.studies.map((s: any) => [<a href={`#/calibration/${s.id}`}>{s.name}</a>, s.items, `${s.splits.calibration} / ${s.splits.held_out}`, `${s.labelled_by_you} of ${s.items}`, when(s.created_at)])} />
+            <Table caption="Studies" head={["Study", "Judge configuration", "Items", "Calibration / held out", "Labelled by you", "Created"]} empty="No study yet."
+              rows={data.studies.map((s: any) => [<a href={`#/calibration/${s.id}`}>{s.name}</a>, s.judge_config ? <>{s.judge_config.key} v{s.judge_config.version} <Badge value={s.judge_config.state} /></> : "exploratory", s.items, `${s.splits.calibration} / ${s.splits.held_out}`, `${s.labelled_by_you} of ${s.items}`, when(s.created_at)])} />
           )}
         </Async>
       </section>
@@ -397,14 +407,14 @@ export function Calibration({ id }: { id?: string }) {
         <section>
           <h2>New study</h2>
           <form onSubmit={(e) => { e.preventDefault(); void action.run(async () => {
-            await post("/calibration-studies", { name: form.name, judge_run_id: form.judge, held_out_percent: form.held });
+            await post("/calibration-studies", { name: form.name, judge_run_id: form.judge, ...(frozenRun ? {} : { held_out_percent: form.held }) });
             load.reload(); return "Study created. Items are fixed.";
           }); }}>
             <div className="row">
               <Field label="Study name"><input required minLength={3} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Select label="Run" value={form.experiment} onChange={(v) => setForm({ ...form, experiment: v, judge: "" })} options={((runs.data as any[]) ?? []).map((r) => [r.id, runLabel(r)])} />
               <Select label="Judge run" value={form.judge} onChange={(v) => setForm({ ...form, judge: v })} options={((judges.data as any[]) ?? []).filter((r) => r.state === "COMPLETED" && !r.pair_experiment_id).map((r) => [r.id, judgeLabel(r)])} />
-              <Field label="Held out percent" hint="By source family"><input type="number" min={0} max={100} value={form.held} onChange={(e) => setForm({ ...form, held: Number(e.target.value) })} /></Field>
+              <Field label="Held out percent" hint={frozenRun ? "Set by the frozen configuration." : "By source family"}><input type="number" min={0} max={100} disabled={frozenRun} value={form.held} onChange={(e) => setForm({ ...form, held: Number(e.target.value) })} /></Field>
               <button className="primary" disabled={!form.judge || action.busy}>Create study</button>
             </div>
           </form>
