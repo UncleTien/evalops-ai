@@ -343,3 +343,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Not matching or unverified** — The account balance fell by 0.000017869 USD while the ledger shows 0.000072 USD, cause unknown. mistral-nemo reported no serving provider. Reported and computed cost differ by 1 to 2 micro-USD on 8 of 12 attempts. The optional gate and replay step was not run.
 - **Statuses** — Unchanged. T06 stays BLOCKED, waiting for the owner's written decision. Nothing marked DONE. The pilot database and container were kept as evidence. No push.
 - **Cost** — About USD 0.000072 recorded by the ledger (12 requests).
+
+## Scan evidence and owner decision pack (2026-12-09)
+
+- **Authorization** — The owner asked for the scan evidence to be recorded and for a decision pack. Documentation only, local commit, no push.
+- **Full-history secret scan** — gitleaks 8.24.3 offline in its container, `git` mode, `--network none`: 88 commits, 2.67 MB, no leaks. This covers the 29 commits the CI scan did not. It is local evidence. The earlier 85 of 86 count is still unexplained.
+- **Architecture** — The development machine reports `arm64`. This says nothing about the CI runner, whose architecture stays inferred. An earlier statement of the assistant that this confirmed the runner was wrong and is corrected here.
+- **Decision pack** — Added [owner decision pack](docs/testing/owner_decision_pack.md): the decisions and inputs only the owner can supply. No status changed.
+- **Cost and external actions** — USD 0. No provider request, no push.

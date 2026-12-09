@@ -178,12 +178,12 @@ The two coverage figures measure the same `evalops` package in different ways: t
 
 - The earlier local offline scan reported zero findings over 85 scanned commits. It is separate from the GitHub Actions evidence and is not part of it.
 - The repository graph held 86 commits at `8192821` and the scanner reported 85. The reason has not been established. One commit in the graph is a merge commit, so exclusion of merge commits may explain the difference; this is an unverified hypothesis.
-- The 29 pushed commits older than `caa7f1b` have only local scan evidence.
+- The 29 pushed commits older than `caa7f1b` were not covered by the CI scan. A local full-history scan on 2026-12-09 (gitleaks 8.24.3 offline in its container, `git` mode, 88 commits, 2.67 MB) reported no leaks and covers them, as local evidence only.
 
 **Warnings and open limitations.**
 - The Gitleaks action logged Node deprecation warnings `DEP0040` and `DEP0169`. They did not fail the workflow.
 - The slow local browser run (a setup test timed out once) was never explained. The GitHub browser job passed without retries.
-- Architecture was not confirmed with `uname -m`.
+- The CI runner architecture was not confirmed with `uname -m`. The local development machine reports `arm64` (checked 2026-12-09), which says nothing about the runner.
 
 **What this does and does not establish.** The workflows passed for commit `1ef0503`, a documentation-only successor of the verified code build `3a2191d`. No real provider, real application, human label or independent review is involved. No task changed status because of this run: T06 to T14 stay BLOCKED or WAITING_CONFIRMATION as listed in the handoff, and nothing is production ready.
 
