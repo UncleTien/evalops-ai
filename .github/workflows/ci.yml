@@ -96,3 +96,44 @@ jobs:
           path: reports/
           retention-days: 7
           if-no-files-found: error
+
+  browser:
+    name: Browser journeys (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EVALOPS_DATABASE_URL: postgresql+psycopg://evalops:ci-ephemeral@127.0.0.1:5432/evalops_ci
+      PGPASSWORD: ci-ephemeral
+    services:
+      postgres:
+        image: postgres:16.15-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+        env:
+          POSTGRES_USER: evalops
+          POSTGRES_PASSWORD: ci-ephemeral
+          POSTGRES_DB: evalops_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U evalops -d evalops_ci"
+          --health-interval 5s --health-timeout 3s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked --no-install-project
+      - name: Wait for PostgreSQL
+        run: uv run python scripts/wait_for_db.py
+      - name: Build the web workspace
+        working-directory: web
+        run: |
+          npm ci --no-fund
+          npm run build
+      - name: Run the browser journeys (keyless, loopback only, Chrome from the runner image)
+        working-directory: web
+        run: npx --no-install playwright test

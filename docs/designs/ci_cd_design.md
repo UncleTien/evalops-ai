@@ -14,6 +14,7 @@ Two different things are called CI/CD here and must not be mixed up.
 | Workflow | Jobs | Notes |
 |---|---|---|
 | `ci.yml` | Ruff lint, mypy type check, locked install, ephemeral PostgreSQL service, migrations, `alembic check`, lock check, full pytest with JUnit and coverage, summary | A skipped test fails the job, so required PostgreSQL tests cannot be silently skipped. A missing database fails `wait_for_db.py`. |
+| `ci.yml`, job `browser` | Web build and the Playwright journeys against their own throw-away API, worker, stand-ins and database | Uses the Chrome of the runner image. Added 2026-12-09 and not yet run on GitHub. |
 | `security.yml` | gitleaks secret scan over full history, `pip-audit` on the locked runtime dependencies | The audit script reports CLEAN, VULNERABLE or SCANNER_ERROR. A scanner error never counts as clean. |
 | `evaluation-gate.yml` | Real EvalOps CLI: load fixture, register policy, run baseline, explicit fixture approval, run candidates, gate, replay | See below. |
 
