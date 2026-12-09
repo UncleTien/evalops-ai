@@ -206,7 +206,7 @@ def parse_completion(spec: LlmTargetSpec, body: bytes, credential: str) -> tuple
         raise ValueError
     choice = choices[0]
     finish = choice.get("finish_reason")
-    if finish not in {"stop", "length", "content_filter", "error", "tool_calls"}:
+    if not isinstance(finish, str) or finish not in {"stop", "length", "content_filter", "error", "tool_calls"}:
         raise ValueError
     meta["finish_reason"] = finish
     meta["native_finish_reason"] = _safe(choice.get("native_finish_reason"))

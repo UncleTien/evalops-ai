@@ -10,6 +10,7 @@
 
 ## Product limits
 
+- An unexpected programming error in a job still stops the worker process, and no supervisor is provided. After a restart the lease expires and recovery holds the cost of any open attempt without resending it. A fault that recurs before dispatch would stop the worker again.
 - One worker process by design. Cross-experiment coordination (for example creating a second pilot run only after reviewing the first) is an operating procedure, not enforced.
 - The local budget cannot cap what a provider charges.
 - Roles are static tokens: one owner and any number of named reviewers. No user accounts, rotation, expiry or rate limit.

@@ -38,3 +38,13 @@ Start with one approved provider and model, plus a versioned target/prompt contr
 | Provider identity | The response value of `provider`, sanitized, stored as `serving_provider` with `provider_identity: reported`. Otherwise `unavailable`. Never inferred from the catalog or the requested model. The requested routing policy is stored separately. |
 | Retries | None. `max_attempts` is forced to 1, there is no `Idempotency-Key` and the provider documents none. A stale attempt is held, never resent. |
 | Evidence | `evidence_class` is `llm-real-inference`, or `llm-fixture-synthetic` for a loopback fixture. It is never release eligible. A baseline from it needs `test-fixture-setup`. Telemetry stays local with only the model slug and finish reason added to the allowlist. The exporter refuses it. |
+
+## Local audit (2026-12-09)
+
+Read again: request construction, deadlines, typed statuses, response parsing, usage, cost provenance, redaction, retry and idempotency. No request was sent to any provider.
+
+**Found and fixed.** A response whose `finish_reason` was an array or object raised `TypeError`, which is not the adapter's contract error and would have stopped the worker with an open dispatch intent. It is now `llm_response_contract` with unknown cost held. `tests/test_malformed_responses.py` replaces every field of a stand-in completion and application response with wrong JSON types.
+
+**Unchanged by design.** No automatic retry and no provider fallback. Provider idempotency is not assumed. A returned model that differs from the requested one is recorded, not rejected. The input token bound assumes at least one byte per token.
+
+**Still unverified.** Everything that depends on the real provider: billing units, routing flags, error bodies, token counting.
