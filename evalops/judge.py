@@ -77,6 +77,10 @@ def _candidates(session: Session, experiment_id: UUID) -> list[tuple[WorkItem, s
 
 def estimate(session: Session, experiment_id: UUID, profile: dict) -> dict:
     spec = parse_profile(profile)
+    experiment = session.get(Experiment, experiment_id)
+    if experiment is not None:
+        from evalops.experiments import intact_cases
+        intact_cases(session.get(DatasetVersion, experiment.dataset_version_id))
     rows = _candidates(session, experiment_id)
     judged = sum(1 for _, output in rows if output is not None)
     each = budget.worst_case_attempt_micro(price_table(spec), MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS)
@@ -322,13 +326,24 @@ def _settle(sessions: sessionmaker, run_id: UUID, fence: int, attempt_id: UUID, 
 def run_claimed(sessions: sessionmaker, run_id: UUID, fence: int) -> None:
     try:
         _recover(sessions, run_id, fence)
-        with sessions() as session:
-            run = session.get(JudgeRun, run_id)
-            experiment = session.get(Experiment, run.experiment_id)
-            version = session.get(DatasetVersion, experiment.dataset_version_id)
-            from evalops.experiments import load_cases
-            cases = {case.id: case for case in load_cases(version)}
-            rows = [(item.id, item.case_id, output) for item, output in _candidates(session, run.experiment_id)]
+        from evalops.experiments import DomainError, load_cases
+        try:
+            with sessions() as session:
+                run = session.get(JudgeRun, run_id)
+                experiment = session.get(Experiment, run.experiment_id)
+                version = session.get(DatasetVersion, experiment.dataset_version_id)
+                cases = {case.id: case for case in load_cases(version)}
+                if version.checksum != experiment.manifest["dataset"]["checksum"]:
+                    raise DomainError(409, "dataset_checksum_mismatch")
+                rows = [(item.id, item.case_id, output) for item, output in _candidates(session, run.experiment_id)]
+        except DomainError as error:
+            # Permanent: the stored evidence cannot be judged. Fail this run visibly instead of stopping the worker.
+            log.error("judge run %s refused: %s", run_id, error.code)
+            with sessions() as session, session.begin():
+                run = _locked(session, run_id, fence)
+                run.state, run.terminal_reason = "FAILED", error.code
+                run.finished_at, run.lease_expires_at = func.now(), None
+            return
         cancelled = False
         for item_id, case_id, output in rows:
             if _judge_one(sessions, run_id, fence, item_id, cases[case_id], output) == "cancel":

@@ -137,6 +137,13 @@ def load_cases(version: DatasetVersion) -> list[Case]:
     return cases
 
 
+def intact_cases(version: DatasetVersion) -> dict[str, dict]:
+    """Every path that reads case content goes through the checksum, so tampered content is never used or shown."""
+    if not verify_integrity(version):
+        raise DomainError(409, "integrity_mismatch")
+    return {case["id"]: case for case in version.manifest["cases"]}
+
+
 def _frozen_version(session: Session, version_id: UUID) -> tuple[DatasetVersion, list[Case]]:
     version = session.get(DatasetVersion, version_id)
     if version is None:

@@ -249,7 +249,7 @@ def case_detail(session: Session, experiment_id: UUID, work_item_id: UUID) -> di
     if experiment is None or item is None or item.experiment_id != experiment_id:
         raise _error(404, "case_not_found")
     version = session.get(DatasetVersion, experiment.dataset_version_id)
-    case = next(c for c in version.manifest["cases"] if c["id"] == item.case_id)
+    case = xp.intact_cases(version)[item.case_id]
     attempts = session.scalars(select(Attempt).where(Attempt.work_item_id == item.id).order_by(Attempt.attempt_no)).all()
     external = experiment.manifest["target"]["mode"] in ("http", "llm")
     reviews = session.scalars(select(ReviewEvent).where(ReviewEvent.work_item_id == item.id)

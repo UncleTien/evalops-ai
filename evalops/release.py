@@ -12,7 +12,7 @@ from evalops.database import DatasetVersion
 from evalops.datasets import Contract, Key, digest
 from evalops.evaluation import VERSION as EVALUATOR_VERSION
 from evalops.execution import Experiment, Job, WorkItem
-from evalops.experiments import SOFTWARE_VERSION, DomainError
+from evalops.experiments import SOFTWARE_VERSION, DomainError, intact_cases
 from evalops.gates import EXIT_CODES, EXIT_ERROR, GatePolicy, evaluate_gate, policy_checksum, report_digest
 from evalops.regression import EVIDENCE_VERSION
 from evalops.release_models import BaselineApproval, GatePolicyRow, GateReport
@@ -40,7 +40,10 @@ def build_evidence(session: Session, experiment_id: UUID) -> dict:
         raise DomainError(409, "experiment_not_finished")
     manifest = experiment.manifest
     version = session.get(DatasetVersion, experiment.dataset_version_id)
-    critical = {c["id"]: bool(c.get("critical")) for c in version.manifest["cases"]}
+    stored = intact_cases(version)
+    if version.checksum != manifest["dataset"]["checksum"]:
+        raise DomainError(409, "dataset_checksum_mismatch")
+    critical = {case_id: bool(case.get("critical")) for case_id, case in stored.items()}
     items = session.scalars(select(WorkItem).where(WorkItem.experiment_id == experiment_id)).all()
     results = []
     for item in sorted(items, key=lambda i: (i.repeat_index, i.case_id)):

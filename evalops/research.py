@@ -11,7 +11,7 @@ from evalops import release as rel
 from evalops.database import DatasetVersion
 from evalops.datasets import digest
 from evalops.execution import Attempt, Experiment, Job, WorkItem
-from evalops.experiments import DomainError
+from evalops.experiments import DomainError, intact_cases
 from evalops.regression import compatibility
 from evalops.research_models import AnalysisReport, CalibrationLabel, CalibrationStudy, StageEvidence
 from evalops.workspace_models import JudgeAttempt, JudgeRun, RubricVersion
@@ -24,7 +24,7 @@ def _evidence(session: Session, experiment_id: UUID) -> tuple[Experiment, dict]:
 
 def _cases(session: Session, experiment: Experiment) -> dict[str, dict]:
     version = session.get(DatasetVersion, experiment.dataset_version_id)
-    return {c["id"]: c for c in version.manifest["cases"]}
+    return intact_cases(version)
 
 
 # ---- T07 -------------------------------------------------------------------------------------------------------------
