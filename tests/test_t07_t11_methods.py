@@ -195,3 +195,17 @@ def test_latency_percentile_is_the_ordered_rank():
     assert pareto.percentile_rank([5, 1, 3, 2, 4], 0.5) == 3
     assert pareto.percentile_rank(list(range(1, 21)), 0.95) == 19
     assert pareto.percentile_rank([], 0.95) is None
+
+
+def test_dominance_says_where_the_winner_is_better_and_when_quality_is_uncertain():
+    result = pareto.frontier([
+        point("winner", 0.9, 10, 400) | {"pass_rate_wilson95": [0.6, 0.98]},
+        point("close", 0.8, 10, 500) | {"pass_rate_wilson95": [0.5, 0.94]},
+        point("far", 0.2, 30, 900) | {"pass_rate_wilson95": [0.05, 0.4]},
+    ])
+    points = {p["id"]: p for p in result["points"]}
+    assert points["winner"]["dominance"] == []
+    assert points["close"]["dominance"] == [{"by": "winner", "better_on": ["quality", "latency_p95_ms"],
+                                             "equal_on": ["cost_micro"], "quality_intervals_overlap": True}]
+    far = {d["by"]: d for d in points["far"]["dominance"]}
+    assert far["winner"]["quality_intervals_overlap"] is False and far["winner"]["equal_on"] == []

@@ -113,6 +113,8 @@ test("trade-offs show the frontier and why a run is excluded", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "Trade-offs (Pareto)" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Excluded runs" })).toContainText("incompatible cohort");
   await expect(page.getByRole("table", { name: "Compared runs" })).toContainText("analysis baseline");
+  await expect(page.getByText("It does not make a run the best choice")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Compared runs" })).toContainText(/dominated by analysis baseline: better on/);
 });
 
 test("stage records from the reference application give attributions and abstentions", async ({ page }) => {

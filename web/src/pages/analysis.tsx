@@ -29,6 +29,8 @@ export function Select({ label, value, onChange, options, hint }: { label: strin
   );
 }
 
+const OBJECTIVE: Record<string, string> = { quality: "quality", cost_micro: "cost", latency_p95_ms: "P95 latency" };
+
 const range = (ci?: number[] | null) => (ci ? `${num(ci[0])} to ${num(ci[1])}` : "—");
 
 /** One experiment's judge runs, for calibration and consistency forms. */
@@ -194,12 +196,19 @@ function Result({ report }: { report: any }) {
     return (
       <>
         <Limits items={r.limitations} />
+        <p className="muted">On the frontier means that no other run in this list is at least as good on quality, cost and latency at once. It does not make a run the best choice, and dominance compares point estimates.</p>
         <Table caption="Compared runs" head={["Run", "Quality", "Coverage", "Wilson 95%", "Cost", "P95 latency", "Frontier"]}
           empty="No run could be compared."
           rows={r.points.map((p: any) => [
             <a href={`#/experiments/${p.id}`}>{p.name}</a>, num(p.quality), num(p.coverage, 2), range(p.pass_rate_wilson95),
             `${usd(p.cost_micro)} (${p.cost_provenance})`, `${p.latency_p95_ms} ms (${p.latency_provenance}, n=${p.latency_n})`,
-            p.on_frontier ? <Badge value="PASS" /> : `dominated by ${p.dominated_by.map(short).join(", ")}`,
+            p.on_frontier ? "on the frontier" : (p.dominance ?? []).map((d: any) => (
+              <div key={d.by}>
+                dominated by {r.points.find((x: any) => x.id === d.by)?.name ?? short(d.by)}: better on {d.better_on.map((n: string) => OBJECTIVE[n]).join(", ")}
+                {d.equal_on.length > 0 && `; equal on ${d.equal_on.map((n: string) => OBJECTIVE[n]).join(", ")}`}
+                {d.quality_intervals_overlap && "; quality intervals overlap, so the quality order is uncertain"}
+              </div>
+            )),
           ])} />
         <h3>Excluded runs</h3>
         <Table caption="Excluded runs" head={["Run", "Reason"]} empty="None."
