@@ -111,6 +111,16 @@ Code build `3a2191d` (commits `6954a81`, `3a2191d`) on `feat/t12-functional-work
 | First clean browser run | Failed: the setup test of `targets.spec.ts` timed out after 60 seconds, 11 passed and 13 did not run. It followed two overlapping verification runs that I had stopped. A second clean run passed 25 of 25. The cause was not isolated, so intermittent slowness cannot be excluded |
 | Not run | GitHub Actions. Any external request except package and image downloads and advisory queries |
 
+**Secret scan of the freeze commits (2026-12-09).**
+
+| Item | Result |
+|---|---|
+| Tool and mode | Gitleaks 8.24.3, offline with the network disabled, run on a read-only clone of HEAD `8192821` |
+| Repository history | 0 findings. 85 commits reported as scanned |
+| Range `3a2191d..8192821` | 0 findings (1 commit) |
+| Commit count | The repository graph holds 86 commits and the scanner reported 85. The cause of the difference has not been established, so this record does not claim that all 86 commits were scanned and does not treat the difference as harmless |
+| `.gitleaksignore` | Unchanged in the range. No new ignore fingerprint was introduced |
+
 **Acceptance states, kept apart.**
 
 | State | Now |

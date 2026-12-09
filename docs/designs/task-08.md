@@ -43,6 +43,8 @@ Against A14, the T08 requirement and the [evaluation protocol](../evaluation/eva
 | Uncertainty on agreement measures | Not built. Point values and coverage only |
 | Judge configuration locked before held-out labels are evaluated | Not enforced. The owner can report on either split at any time |
 
+*Historical record.* This table states what the review of 2026-12-09 found at that time. "Not enforced" in its last row is not the current state. The freeze was added later the same day and is described in [Judge configuration freeze (ADR-20)](#judge-configuration-freeze-2026-12-09-adr-20), which gives the current enforcement and its limits.
+
 ## Pairwise evaluation (2026-12-09, ADR-19)
 
 This closes the engineering rows of the table above. The owner rows (approved rubric and thresholds, real human labels) stay open.
@@ -108,5 +110,7 @@ Reports record the configuration and how many other configurations were already 
 | Judge independently validated | No |
 | Human rubric approved | No |
 | Human labels available | No |
+
+**Source-code hashes are a conservative drift control.** A configuration includes digests of the source of the functions that build the request, read the answer, compute agreement, split cases and adjudicate. They detect that the running implementation differs from the one that was frozen. They also change after a harmless refactor, such as renaming a variable, reformatting or adding a comment inside one of those functions. The affected frozen versions then fail validation (`judge_config_drift`) and cannot start runs until a new version is frozen. A changed digest shows that the source text differs, not that behaviour differs, so the control may refuse a configuration whose behaviour is unchanged. Frozen versions and the runs and reports that used them stay readable and replayable. Not implemented: explicit immutable identifiers for the scoring engine and the adjudication logic, or immutable build artifacts, with the source digests kept as supporting evidence. That would be a possible later improvement and would need its own decision.
 
 **Remaining leakage risks.** Whoever labels also knows their own labels, and the owner is never blind. Judge opinions are visible to the owner without labels, so a configuration can be tuned on opinions. Several frozen configurations can each be evaluated on the same held-out cases; this is disclosed in each report and not capped. Near-duplicate cases with different text and families are not recognised. Pairwise labels and the decision history are not part of the exposure check. A database administrator can disable triggers. Exposure is read from stored reports, so labels read through direct database access are invisible. None of this makes a judge accurate or unbiased.
