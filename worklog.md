@@ -420,3 +420,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48461812836, Security 48461812890 and Evaluation gate 48461812887 succeeded on `push`, attempt 1, with no unsuccessful step. For `05b23d0`: CI 48460468633, Security 48460468641 and Evaluation gate 48460468665, all success. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
 - **Limits** — Result lines only. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
+## CI verification of be0060d (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `be0060d` and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48462924675, Security 48462924843 and Evaluation gate 48462924717 succeeded on `push`, attempt 1, with no unsuccessful step. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only. Documentation-only commit. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
