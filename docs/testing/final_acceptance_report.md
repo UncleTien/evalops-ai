@@ -308,3 +308,19 @@ Every job succeeded, none was skipped, cancelled or rerun, and no step in any jo
 **Limits of this evidence.** Only the result lines of the logs were read. The commit changes documentation only, so the run shows that it did not break the build or the gates and adds no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The run is not an acceptance, a production-readiness statement or a release approval. No task changed status.
 
 **About this chain of records.** Each record of a CI result is itself a commit that needs its own CI run. This entry is the last one planned. The CI results of the commit that carries it are not recorded.
+
+## GitHub Actions verification of `e1d094d` (2026-12-10)
+
+The branch was pushed with the owner's permission in two steps: `85ecf86..05b23d0` (the record of the CI results of `85ecf86`) and `05b23d0..e1d094d` (the read-only check of the pilot budget approval IDs). Both commits change documentation only. Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48461812836](https://github.com/UncleTien/evalops-ai/actions/runs/48461812836) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48461812890](https://github.com/UncleTien/evalops-ai/actions/runs/48461812890) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48461812887](https://github.com/UncleTien/evalops-ai/actions/runs/48461812887) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded, none was skipped, cancelled or rerun, and no step in any job was unsuccessful. For the intermediate commit `05b23d0` the same check found CI [48460468633](https://github.com/UncleTien/evalops-ai/actions/runs/48460468633), Security [48460468641](https://github.com/UncleTien/evalops-ai/actions/runs/48460468641) and Evaluation gate [48460468665](https://github.com/UncleTien/evalops-ai/actions/runs/48460468665), all `success` on `push`, attempt 1, with no unsuccessful step.
+
+**Read from the job logs of `e1d094d`.** pytest 718 passed in 201.1 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.5 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed. For `05b23d0`: 718 passed, 27 passed, 92%, the same gate exits.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The commits change documentation only, so the runs show that they did not break the build or the gates and add no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The runs are not an acceptance, a production-readiness statement or a release approval. No task changed status. The CI results of the commit that carries this entry are not recorded.

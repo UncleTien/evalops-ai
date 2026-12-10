@@ -413,3 +413,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — Both IDs exist in `budget_approval`, each is linked to one experiment (single use enforced by a unique constraint), the manifests carry the same IDs and `dispatch_limit` 1, the models match the saved request files, no revocation exists, and the 12 attempts are settled. Details in the [live verification checklist](docs/testing/t06_live_verification_checklist.md#budget-approval-ids-of-the-pilot).
 - **Limit** — The records show that the approvals exist and are bound to these experiments. They do not show who approved them.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.
+
+## CI verification of e1d094d (2026-12-10)
+
+- **Authorization** — The owner permitted the pushes of `05b23d0` and `e1d094d` and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48461812836, Security 48461812890 and Evaluation gate 48461812887 succeeded on `push`, attempt 1, with no unsuccessful step. For `05b23d0`: CI 48460468633, Security 48460468641 and Evaluation gate 48460468665, all success. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
