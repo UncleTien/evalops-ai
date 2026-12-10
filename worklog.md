@@ -495,3 +495,13 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **State at the time of writing** — Not yet committed and not pushed.
 - **Statuses and cost** — Unchanged. USD 0, no provider request, no database access.
 
+## T11 deterministic report explanation and fresh verification of HEAD (2026-12-10)
+
+- **Authorization** — The owner authorized completing the full scope with ordinary engineering decisions made by the assistant, local commits only, no push, no paid or provider request, no development or pilot database. Everything below ran on disposable databases created for this work.
+- **Fresh verification of `d7ed153`** — Fresh clone, new secrets, separate Compose project, empty volume, port 55499, volume removed afterwards. pytest 718 passed, 0 failed, 0 skipped, 92% coverage; Playwright 27 passed in Chrome; Ruff, mypy (38 files), documentation check, `uv lock --check`, `alembic check` at `0015_t08_judge_config`, TypeScript check and production build clean; demo and the five CI gate steps behaved as expected (exits 0, 10, 20); pip-audit clean; npm audit 0 vulnerabilities. This replaces the earlier note that the figures were not measured on the latest HEAD.
+- **Change** — `evalops/explain.py` and `GET /v1/analyses/{id}/explain` (ADR-21): cited, deterministic statements about one stored Pareto report. No model, no network, no write verb; it reuses the report read rule, so held-out and blind-label restrictions apply. This is a report explainer, not the model-based assistant, which stays unbuilt because it needs an approved model, egress and budget.
+- **Defect found by the new tests and fixed before commit** — The first summary cited the whole `/points` list, so a user-typed run name entered a citation value. Citations now use run ids only. A deliberate break of one citation path made 3 tests fail and the restored code passed.
+- **Verification of the change** — Throw-away PostgreSQL (port 55498, own volume). Full suite on the working tree: 731 passed (the 718 above plus 12 pure tests and 1 PostgreSQL test), coverage 92%; Ruff, mypy (39 files) and the documentation check clean. The browser suite was not rerun on the changed tree, because no web file changed.
+- **What this is not** — No task was accepted or marked DONE. It adds no model-quality evidence and does not resolve any owner decision.
+- **Cost** — USD 0, no provider request. No development database, pilot database or `.env` was touched.
+

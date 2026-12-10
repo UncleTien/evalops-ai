@@ -18,7 +18,7 @@ from pydantic import AwareDatetime, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from evalops import erasure, feedback, judge_config, pairwise_service, research
+from evalops import erasure, explain, feedback, judge_config, pairwise_service, research
 from evalops.database import required
 from evalops.datasets import Contract, Key, Text
 from evalops.diagnosis import STAGES
@@ -347,6 +347,20 @@ def register(router, db_dependency, actor_of) -> None:
         if audit_held_out(session, row, request, "read"):
             session.commit()
         return view
+
+    @router.get("/analyses/{report_id}/explain")
+    def explain_report(report_id: UUID, request: Request, session: Db,
+                       topic: Literal["summary", "frontier", "excluded", "dominance"] = "summary",
+                       run_id: Annotated[str | None, Query(max_length=64)] = None) -> dict:
+        """Cited, deterministic statements about one stored report. Read-only, no model, same access as reading it."""
+        row = readable(session, report_id, request)
+        try:
+            answer = explain.explain(str(row.id), row.kind, row.result, topic, run_id)
+        except explain.ExplainError as error:
+            raise DomainError(422, error.code) from error
+        if audit_held_out(session, row, request, "explain"):
+            session.commit()
+        return answer
 
     @router.post("/analyses/{report_id}/replay")
     def replay(report_id: UUID, request: Request, session: Db) -> dict:

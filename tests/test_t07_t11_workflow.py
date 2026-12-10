@@ -41,6 +41,11 @@ def post(client, path, body, status=201):
     return response.json()
 
 
+def code_get(client, path):
+    response = client.get(path)
+    return response.status_code, response.json().get("error", {}).get("code")
+
+
 def code(client, path, body):
     response = client.post(path, json=body)
     return response.status_code, response.json().get("error", {}).get("code")
@@ -126,6 +131,37 @@ def test_pareto_excludes_unfinished_incompatible_and_incomplete_runs(env):
     assert reasons == {other_cohort: "incompatible_cohort", queued: "incomplete_run"}
     assert code(env.client, "/v1/analyses/pareto",
                 {"experiment_ids": [good, good], "quality_metric": "exact-match"}) == (422, "duplicate_experiment")
+
+
+def test_a_stored_pareto_report_is_explained_with_resolvable_citations_and_nothing_changes(env, reviewer):
+    good = qa_run(env)
+    worse = qa_run(env, cases={"qa-a": [WRONG]})
+    report = post(env.client, "/v1/analyses/pareto", {"experiment_ids": [good, worse], "quality_metric": "exact-match"})
+    path = f"/v1/analyses/{report['id']}/explain"
+    stored = reviewer.get(f"/v1/analyses/{report['id']}").json()["result"]
+    before = env.client.get("/v1/analyses?kind=pareto").json()["total"]
+    for client in (env.client, reviewer):
+        for query in ("", "?topic=frontier", "?topic=excluded", f"?topic=dominance&run_id={worse}"):
+            answer = client.get(path + query).json()
+            assert answer["generated_by"] == "deterministic-template" and answer["report_id"] == report["id"]
+            for statement in answer["statements"]:
+                assert statement["citations"]
+                for cite in statement["citations"]:
+                    node = stored
+                    for token in cite["path"].split("/")[1:]:
+                        node = node[int(token)] if isinstance(node, list) else node[token]
+                    assert node == cite["value"]
+    dominance = reviewer.get(path + f"?topic=dominance&run_id={worse}").json()["statements"][0]["text"]
+    assert dominance.startswith(f"Run {good} dominates run {worse}")
+    # Read-only: no write verb exists on the path, errors are explicit, and no report was created by asking.
+    assert [env.client.request(m, path).status_code for m in ("POST", "PUT", "PATCH", "DELETE")] == [405] * 4
+    assert code_get(reviewer, path + "?topic=ranking")[0] == 422
+    assert code_get(reviewer, path + "?topic=dominance") == (422, "run_id_required")
+    assert code_get(reviewer, path + "?topic=dominance&run_id=nope") == (422, "run_not_in_report")
+    assert code_get(reviewer, f"/v1/analyses/{uuid4()}/explain")[0] == 404
+    other = post(env.client, "/v1/analyses/stability", {"experiment_id": good, "metric": "exact-match"})
+    assert code_get(reviewer, f"/v1/analyses/{other['id']}/explain") == (422, "explanation_not_supported")
+    assert env.client.get("/v1/analyses?kind=pareto").json()["total"] == before
 
 
 # ---- T09 ------------------------------------------------------------------------------------------------------------
