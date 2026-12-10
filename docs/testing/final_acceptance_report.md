@@ -340,3 +340,21 @@ Every job succeeded, none was skipped, cancelled or rerun, and no step in any jo
 **Read from the job logs.** pytest 718 passed in 229.2 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.3 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed.
 
 **Limits of this evidence.** Only the result lines of the logs were read. The commit changes documentation only, so the run shows that it did not break the build or the gates and adds no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The run is not an acceptance, a production-readiness statement or a release approval. No task changed status. The CI results of the commit that carries this entry are not recorded.
+
+## GitHub Actions verification of `6524e3a` (2026-12-10)
+
+The branch was pushed with the owner's permission (`12b15d1..6524e3a`, two documentation-only commits: the owner acceptance test script, and the `LICENSE` with the records of the owner's chosen target and licence). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48466016740](https://github.com/UncleTien/evalops-ai/actions/runs/48466016740) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48466016717](https://github.com/UncleTien/evalops-ai/actions/runs/48466016717) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48466016681](https://github.com/UncleTien/evalops-ai/actions/runs/48466016681) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded, none was skipped, cancelled or rerun, and no step in any job was unsuccessful. The previous push (`12b15d1`) was checked the same way: CI [48464075125](https://github.com/UncleTien/evalops-ai/actions/runs/48464075125), Security [48464075085](https://github.com/UncleTien/evalops-ai/actions/runs/48464075085) and Evaluation gate [48464075066](https://github.com/UncleTien/evalops-ai/actions/runs/48464075066), all `success` on `push`, attempt 1, with no unsuccessful step.
+
+**Read from the job logs of `6524e3a`.** pytest 718 passed in 229.9 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.2 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed. For `12b15d1`: 718 passed, 27 passed, 92%, the same gate exits.
+
+**A gap in the process, stated plainly.** The local Gitleaks scan that is run before each push could not run before this push because the Docker daemon was stopped, and the push went ahead without it. Afterwards a pattern check of the pushed diff (the real OpenRouter key and operator token, key-shaped strings, local paths) found nothing, and the CI Gitleaks job, which scans the pushed range, reported no leaks. The local scan was not rerun.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The commits change documentation and add a licence file, so the runs show that they did not break the build or the gates and add no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The runs are not an acceptance, a production-readiness statement or a release approval. No task changed status. The CI results of the commit that carries this entry are not recorded.

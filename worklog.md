@@ -434,3 +434,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Changes** — Added `LICENSE` (MIT; the copyright holder is the Git author name and can be changed before any publication), recorded the decision in ADR-08, the decision pack (D3), the readiness page and the deployment page, and added the [owner UAT script](docs/testing/owner_uat_script.md) with a fresh reviewer test.
 - **What this is not** — It accepts no task, publishes nothing and changes no ADR status other than recording the licence the owner chose. The remaining MVP steps are the owner's: the T06 decision, the UAT, an outside reviewer and the written acceptances.
 - **Cost** — USD 0, no provider request, no database access.
+
+## CI verification of 6524e3a (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `6524e3a` (with `e0b8206`) and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48466016740, Security 48466016717 and Evaluation gate 48466016681 succeeded on `push`, attempt 1, with no unsuccessful step. For `12b15d1`: CI 48464075125, Security 48464075085 and Evaluation gate 48464075066, all success. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Process gap** — The local secret scan before the push did not run because Docker was stopped, and the push proceeded anyway. A pattern check of the pushed diff and the CI Gitleaks job found nothing. From now on a failed pre-push scan stops the push.
+- **Limits** — Result lines only. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
