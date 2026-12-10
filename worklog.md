@@ -642,3 +642,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Not part of this decision** — No deployment, no release or tag, no branch protection, no package publication. EvalBench does not exist and no model-quality claim is made anywhere.
 - **Cost** — USD 0, no provider request, no database access.
 
+## Merge to main and publication: executed (2026-12-10)
+
+- **Merge** — `main` was fast-forwarded from `e34f4c6` to `a9f0764` (95 commits, no merge commit, no force) and pushed. The local secret scan of the pushed range found nothing. CI on `main` succeeded: CI 48507754653 (731 passed, 92% coverage, Playwright 27 passed), Security 48507754786 and Evaluation gate 48507754539, all on `a9f0764`; the branch run on the same content (CI 48507718953, Security 48507718642, Evaluation gate 48507718585) also succeeded.
+- **Publication** — The repository visibility was changed from private to public through the GitHub API after those checks. An unauthenticated request then returned the repository page, the API record (visibility public, licence MIT, default branch `main`) and the raw `LICENSE` on `main`.
+- **Outcome for the owner** — The repository, its 132 commits, the owner's name and email as author, and the documents that state the OpenRouter balance are now publicly readable, cached or forkable by others. This cannot be taken back by making the repository private again.
+- **Not done** — No branch protection (GitHub offers it for a public repository now; the manual merge gate stays), no release, tag or deployment, no package publication, no change to any task status. EvalBench does not exist and no model-quality claim is made.
+- **End of the record chain** — The CI of the commit that carries this entry is not recorded in the repository; it is in the Actions history.
+- **Cost** — USD 0, no provider request, no database access.
+
