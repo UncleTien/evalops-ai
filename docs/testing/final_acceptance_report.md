@@ -613,3 +613,21 @@ Every job succeeded and no step in any job was unsuccessful.
 
 **End of the record chain.** The CI runs of the commit that carries this section are not recorded in the repository; they are in the GitHub Actions history.
 
+## GitHub Actions verification of `71d80d2` (2026-12-10)
+
+The branch was pushed with the owner's permission (`548fab2..71d80d2`, one documentation-only commit that records the CI evidence of `548fab2`). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only, including the result lines of the job logs.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48498311761](https://github.com/UncleTien/evalops-ai/actions/runs/48498311761) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48498311591](https://github.com/UncleTien/evalops-ai/actions/runs/48498311591) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48498311672](https://github.com/UncleTien/evalops-ai/actions/runs/48498311672) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful.
+
+**Read from the job logs of `71d80d2`.** pytest 731 passed in 297.5 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.7 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The commit changes documentation only, so it adds no new code evidence. The T06 billing discrepancy is untouched and unexplained. CI success is not an acceptance and nothing was marked DONE.
+
+**End of the record chain.** The CI runs of the commit that carries this section are not recorded in the repository; they are in the GitHub Actions history.
+
