@@ -1,5 +1,7 @@
 # Owner decision pack
 
+> **Update of 2026-12-10.** After this page was written the owner accepted T06, T12, T13 and T14 (recorded in the worklog), waived the owner UAT and the independent review (neither was performed) and accepted the T06 billing discrepancy as an unexplained risk. Rows below that say these tasks are awaiting acceptance describe the state before that decision. T07 to T11 are still not accepted, and merge, deployment and publication review remain undecided.
+
 This page lists what only the owner can decide or supply before the remaining tasks can be accepted. It decides nothing. No task changes status until the owner records a decision in the worklog. Statuses below are read from [TASK_PLAN](../TASK_PLAN.md) and [DECISIONS](../DECISIONS.md) and must be re-checked when this page is used.
 
 ## How to answer

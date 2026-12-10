@@ -1,6 +1,6 @@
 # T14 · Final Documentation, Demo & Portfolio Delivery
 
-**BLOCKED (PENDING_USER_ACTION)**. The delivery package is prepared in [docs/delivery](../delivery/setup.md). It cannot be accepted before the T13 evidence is.
+**DONE** (owner acceptance 2026-12-10, with waivers recorded in the worklog; the status text that follows is the earlier one). The delivery package is prepared in [docs/delivery](../delivery/setup.md). It cannot be accepted before the T13 evidence is.
 
 - **Requirement IDs** — R-18 R-20.
 - **Dependencies** — T13 accepted evidence. P1/P2 not required.

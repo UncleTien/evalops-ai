@@ -95,8 +95,8 @@ On code build `3a2191d`: 715 tests passed (92% coverage of `evalops/`, including
 | Area | State |
 |---|---|
 | Engine, HTTP adapter, observability (T01–T05) | Accepted |
-| Model gateway (T06) | Implemented. One live pilot run (2026-12-09, 12 requests, synthetic cases). Not accepted: open items and the owner's decision remain |
-| Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on owner acceptance of the pilot and a real application |
+| Model gateway (T06) | Accepted by the owner on 2026-12-10. One live pilot run (2026-12-09, 12 requests, synthetic cases) checks the transport and cost pipeline, not model quality. The billing discrepancy is an accepted, unexplained risk |
+| Web workspace (T12), system audit (T13), delivery (T14) | Accepted by the owner on 2026-12-10. The owner's UAT and an independent review were waived and not performed |
 | Stability and paired uncertainty (T07), trace diagnosis (T09) | Implemented on mock and synthetic evidence, awaiting acceptance |
 | Judge and human evaluation (T08), online feedback (T10), trade-offs (T11) | Built and keyless verified, including a frozen judge configuration that must precede held-out evaluation. Not accepted: no approved rubric, thresholds or data policy, no independent judge validation, no human labels, no real cohort. The optional assistant is not built |
 

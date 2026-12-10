@@ -1,6 +1,6 @@
 # T13 · Independent system audit design
 
-**PROPOSED**. [Requirements](../requirements/task-13.md)
+**DONE** (owner acceptance 2026-12-10; the independent review was waived by the owner and not performed, see the worklog). [Requirements](../requirements/task-13.md)
 
 Use a clean candidate build pinned by artifact and migration digests. Execute integration and end-to-end suites through public entry points. Derive oracle values and failure expectations independently of production evaluator code. Record evidence for expected/cancelled/infra failures, stale leases, duplicate receipts, missing pricing, cap saturation, denied egress, sanitized traces and gate compatibility. Use controlled endpoints and transport fixtures.
 

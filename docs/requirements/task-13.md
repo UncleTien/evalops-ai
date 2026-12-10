@@ -1,6 +1,6 @@
 # T13 · Independent System Evaluation & End-to-End Audit
 
-**BLOCKED (PENDING_USER_ACTION)**. The keyless audit was executed ([matrix](../testing/t13_acceptance_matrix.md)). Rows that need a real pilot or application are open. No human or third-party review has taken place.
+**DONE** (owner acceptance 2026-12-10, with waivers recorded in the worklog; the status text that follows is the earlier one). The keyless audit was executed ([matrix](../testing/t13_acceptance_matrix.md)). Rows that need a real pilot or application are open. No human or third-party review has taken place.
 
 - **Requirement IDs** — R-18 R-19 R-21.
 - **Dependencies** — T12. P0-A and P0-B evidence required. P1/P2 have no prerequisite role.

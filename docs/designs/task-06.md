@@ -1,6 +1,6 @@
 # T06 · Đánh giá model qua gateway
 
-**BLOCKED (PENDING_USER_ACTION)**: keyless implementation complete, live pilot awaiting approval. It covers One approved direct model adapter. Integrate a second only with research justification. [Requirements](../requirements/task-06.md)
+**DONE** (owner acceptance 2026-12-10, with waivers recorded in the worklog): keyless implementation complete and the live pilot run on 2026-12-09. It covers One approved direct model adapter. Integrate a second only with research justification. [Requirements](../requirements/task-06.md)
 
 ## Responsibilities, models and integration
 

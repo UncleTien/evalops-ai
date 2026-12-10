@@ -1,6 +1,6 @@
 # T12 · Functional workspace and pilot design
 
-**IMPLEMENTED (keyless), not accepted**. [Requirements](../requirements/task-12.md) · [Screen and API contracts](ui_ux_design.md)
+**DONE** (owner acceptance 2026-12-10, with waivers recorded in the worklog). [Requirements](../requirements/task-12.md) · [Screen and API contracts](ui_ux_design.md)
 
 Extend the runner's per-attempt pipeline with an advisory evaluator stage after typed target output. The manifest pins one rubric and model adapter, metering rules and applicable dataset. Judge receives scoped evidence and returns rubric score, rationale and evidence identifiers under a versioned output schema. Timeouts, refusals and invalid output produce evaluator error or unavailable status. Each judge attempt has its own reservation and settlement. No tools or side effects.
 

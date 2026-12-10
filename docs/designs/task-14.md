@@ -1,6 +1,6 @@
 # T14 · Delivery package design
 
-**PROPOSED**. [Requirements](../requirements/task-14.md)
+**DONE** (owner acceptance 2026-12-10; the fresh-reviewer reproduction was waived by the owner and not performed, see the worklog). [Requirements](../requirements/task-14.md)
 
 Package setup steps and compatible runtime versions, environment variable names with placeholder values, migration, start and teardown. For approved Docker Compose, validate clean storage and volumes. For an alternate deployment, document equivalent setup and fallback. Start with the keyless dataset-to-gate UI/CLI demo, show PASS, FAIL and INCONCLUSIVE, include trace fallback and link known evidence. A real demo requires distinct credentials, data and spend authorization.
 
