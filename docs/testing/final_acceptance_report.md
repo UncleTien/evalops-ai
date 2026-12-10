@@ -433,3 +433,21 @@ Every job succeeded and no step in any job was unsuccessful. Job logs were not r
 
 **End of the record chain.** Each record of CI evidence is itself a commit that needs its own CI run, so the chain cannot close. The owner asked to push this record and stop after checking it. The CI runs of the commit that carries this section are therefore not recorded in the repository; they are in the GitHub Actions history.
 
+## GitHub Actions verification of `ca075a2` (2026-12-10)
+
+The branch was pushed with the owner's permission (`1270499..ca075a2`, two commits: the MVP status in the handoff, and the T11 deterministic report explainer with its tests, ADR-21 and design note). This is the first push since `6524e3a` that changes code. The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only, including the result lines of the job logs.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48476948936](https://github.com/UncleTien/evalops-ai/actions/runs/48476948936) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48476949115](https://github.com/UncleTien/evalops-ai/actions/runs/48476949115) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48476949339](https://github.com/UncleTien/evalops-ai/actions/runs/48476949339) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful.
+
+**Read from the job logs of `ca075a2`.** pytest 731 passed in 289.6 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.1 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed. The 731 equals the 718 of `f71b2f7` plus the 13 new tests (12 pure, 1 PostgreSQL), and matches the local run on the same tree.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The browser suite does not exercise the new route (no web file changed). The explainer adds no model-quality evidence. CI success is not an acceptance and nothing was marked DONE.
+
+**End of the record chain.** The CI runs of the commit that carries this section are not recorded in the repository; they are in the GitHub Actions history.
+

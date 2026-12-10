@@ -505,3 +505,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **What this is not** — No task was accepted or marked DONE. It adds no model-quality evidence and does not resolve any owner decision.
 - **Cost** — USD 0, no provider request. No development database, pilot database or `.env` was touched.
 
+## CI verification of ca075a2 (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `ca075a2` (with `d7ed153`) and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48476948936, Security 48476949115 and Evaluation gate 48476949339 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs. From the logs: pytest 731 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only. The browser suite does not cover the new route. CI success is not acceptance.
+- **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history).
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
