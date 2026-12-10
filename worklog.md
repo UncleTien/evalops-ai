@@ -600,3 +600,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history).
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## CI verification of 9dc267e (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `9dc267e` and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48499544454, Security 48499544561 and Evaluation gate 48499544463 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs. From the logs: pytest 731 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only. Documentation-only commit. CI success is not acceptance.
+- **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history).
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
