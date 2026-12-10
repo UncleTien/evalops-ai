@@ -405,3 +405,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48459399739, Security 48459399895 and Evaluation gate 48459399743 succeeded on `push`, attempt 1. All jobs succeeded and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
 - **Limits** — Result lines only. Documentation-only commit. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
+## Pilot budget approval IDs checked against the database (2026-12-10)
+
+- **Authorization** — The owner allowed the pilot container to be started read only, to check the two budget approval IDs, and then this record and one local commit. No push.
+- **What was done** — `evalops-pilot-pg` was started, every session was set read only and only SELECT statements were run, then the container was stopped again. The volume was untouched. Nothing was written, changed or deleted.
+- **Result** — Both IDs exist in `budget_approval`, each is linked to one experiment (single use enforced by a unique constraint), the manifests carry the same IDs and `dispatch_limit` 1, the models match the saved request files, no revocation exists, and the 12 attempts are settled. Details in the [live verification checklist](docs/testing/t06_live_verification_checklist.md#budget-approval-ids-of-the-pilot).
+- **Limit** — The records show that the approvals exist and are bound to these experiments. They do not show who approved them.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.
