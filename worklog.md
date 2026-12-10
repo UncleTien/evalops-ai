@@ -368,3 +368,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Correction of my own test** — The first version of that test sat in a module whose database already held a judge configuration, so the downgrade was refused. That was a fixture-sharing mistake, not a product defect. It was moved to its own module.
 - **Not done** — External numerical cross-check of the statistics was refused by the permission policy and not retried. The browser journeys were run but not extended and not visually inspected by screenshots in this round. Owner-gated work (T06 to T14 acceptance, labels, policies, migration of the development database) was not started.
 - **Cost and external actions** — USD 0, no provider request. Downloads for the fresh clone: development packages and the PostgreSQL image.
+
+## Autonomous QA round 2 (2026-12-10)
+
+- **Authorization** — The owner asked to continue the remaining QA work. Same boundaries: no push, no paid request, no migration of the development database, no status change.
+- **Commits** — `0cd88a2` (visual audit of every page, no Retry on a 404), `f71b2f7` (authentication and reviewer role across every operation), then this record.
+- **Verification** — Fresh isolated clone of `f71b2f7`: 718 pytest, 27 browser tests, static checks, audits and release gate clean. Details in the [acceptance report](docs/testing/final_acceptance_report.md#autonomous-qa-round-2-on-f71b2f7-2026-12-10).
+- **Defects** — One product defect: a missing record offered a Retry button. Fixed with a browser assertion. One test-design error of mine: the blank-page check ran once before the data had loaded and failed on the overview page at 390 px wide. It now retries. Not a product defect.
+- **Not done** — External statistics cross-check (refused earlier by the permission policy), penetration test, Firefox and Safari, owner-gated work. The `Cache-Control` observation is recorded and not changed.
+- **Cost and external actions** — USD 0, no provider request.

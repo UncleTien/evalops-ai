@@ -25,16 +25,16 @@ Result values: PASS (observed in the stated mode), PARTIAL, BLOCKED (needs an ow
 | A06 | Explicit baseline approval with history | API and browser | `test_t03_*`, `web/e2e` | PASS | |
 | A07 | Case classes visible, incompatible pairs rejected | API and browser | `test_t03_*`, `targets.spec.ts` | PASS | Comparisons not stored |
 | A08 | Exit codes 0, 10, 20, 30 and replay | CLI processes, demo | `test_t03_cli.py`, `scripts/demo.py` | PASS | The 2026-12-09 GitHub Actions run of `1ef0503` passed, see the last section. Earlier builds were not run on GitHub |
-| A09 | Reports agree, screens handle states | Browser journeys | `web/e2e` (25 tests) | PASS (keyless), BLOCKED (real pilot) | Chrome only |
+| A09 | Reports agree, screens handle states | Browser journeys, plus a visual audit of every page wide and narrow | `web/e2e` (27 tests incl. `visual.spec.ts`) | PASS (keyless), BLOCKED (owner UAT) | Chrome only. Screenshots reviewed by the assistant, not by the owner |
 | A10 | Local trace hierarchy, outage changes nothing | Fault injection | `test_t04_telemetry.py` | PASS | No new external export |
 | A11 | Refused destinations never connect, typed errors | Transport doubles and loopback | `test_http_target.py`, `test_t05_*` | PASS | No real application |
-| A12 | Pinned prompt and model, normalized usage and errors | Stand-in written from provider documentation | `test_llm_gateway.py`, `test_t06_*` | PASS (keyless), BLOCKED (real contract) | Billing, routing and privacy unverified |
+| A12 | Pinned prompt and model, normalized usage and errors | Stand-in written from provider documentation, one owner-approved live pilot | `test_llm_gateway.py`, `test_t06_*`, [live checklist](t06_live_verification_checklist.md) | PASS (keyless), PARTIAL (live pilot: 12 requests, contract met, open items) | Balance change unexplained, no serving provider for one model, 1 to 2 micro-USD cost differences, owner has not accepted |
 | A13 | Flaky, consistent and infrastructure cases told apart; Wilson, McNemar, Holm and seeded bootstrap match known values; assumptions reported; replayable | Hand-derived oracles and stored-report replay | `test_research_oracles.py`, `test_t07_t11_methods.py`, `test_t07_t11_workflow.py` | PASS (mock) | Method choice awaits owner approval. No sample-size planning |
 | A14 | Typed advisory judge, authenticated append-only review, blind labels, held-out split, swapped pairs, agreement matches oracle | Role, blinding, immutability, agreement and pairwise tests; browser | `test_t08_methods.py`, `test_t08_workflow.py`, calibration tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (human evidence) | Scripted judge and synthetic labels only. No approved rubric or thresholds. The judge configuration freeze (ADR-20) was added after this build, see the section at the end |
 | A15 | Injected faults map to the right stage; partial or conflicting traces abstain | Synthetic RAG application end to end | diagnosis test: 5 of 5 attributions correct, 2 abstentions, 0 wrong | PASS (synthetic) | Rules and faults were written by the same author, so the score shows rule behavior, not diagnostic accuracy on real systems |
 | A16 | No ingestion without policy and consent; limit enforced; expiry removes content; only reviewed items reach a draft | Policy, privacy, expiry, erasure and trigger tests; browser | `test_t10_erasure.py`, feedback tests, `analysis.spec.ts` | PASS (mechanism), BLOCKED (real policy) | Pattern-based redaction. Erasure does not reach exports, backups or provider copies |
 | A17 | Incompatible or unknown-cost runs excluded with reason; dominance and ties match fixtures; core works without an assistant | Oracle and API tests | pareto tests | PARTIAL | Assistant not built. No real cohort |
-| A18 | Secrets absent, least privilege, audit, approvals | Direct requests as each role, secret scans | `test_t12_workspace.py`, workflow tests, scans below | PASS for tested boundaries | No penetration test |
+| A18 | Secrets absent, least privilege, audit, approvals | Direct requests as each role, every API operation enumerated for credential and role checks, secret scans | `test_t12_workspace.py`, `test_security_surface.py`, workflow tests, scans below | PASS for tested boundaries | No penetration test |
 | A19 | End-to-end with oracles, replay, failure injection, measurements | Black-box audit and performance script | `tests/system`, [performance](../delivery/performance_report.md) | BLOCKED | Real pilot rows open. No benchmark |
 | A20 | Clean setup, keyless demo, documents match the build | Empty volume plus fresh clone | section below | PASS (keyless) | Same machine |
 | A21 | Fixture evidence labelled, never release eligible | Views and gate tests | gate and browser tests | PASS (fixtures), BLOCKED (pilot) | |
@@ -227,3 +227,25 @@ The same clone was not re-run after the documentation corrections and the new mi
 **Documentation defects found and corrected.** After the owner-approved T06 pilot of 2026-12-09, several pages still said that no real provider had ever been called (README, task plan, T06 requirements, T06 acceptance summary, pilot plan header, limitations, project report, portfolio, technical report, T13 matrix note, acceptance criteria note, handoff). They now state the pilot and its open items. No status changed.
 
 **Not done in this round.** An independent numerical cross-check of the statistical methods against scipy and statsmodels was not run: installing those packages into a temporary environment was refused by the permission policy, and it was not retried. The existing oracles (defining equations and exhaustive enumeration) remain the evidence for T07. The development database was not migrated. No paid request was made.
+
+
+## Autonomous QA round 2 on `f71b2f7` (2026-12-10)
+
+Same method as above: a fresh clone, new secrets, a separate Compose project, an empty volume, local only (not on GitHub). All 22 steps of the verification script exited 0.
+
+| Check | Result |
+|---|---|
+| pytest | 718 passed, 0 failed, 0 errors, 0 skipped, 342.6 s, 92% coverage of `evalops` |
+| Browser (Playwright, Chrome) | 27 passed, 1.0 min, no retry |
+| Ruff, mypy, `tsc`, build, documentation check, lock check, `alembic check` at `0015_t08_judge_config` | clean |
+| Release gate exit codes | 0, 10 and 20 as expected |
+| pip-audit, npm audit | no known vulnerabilities |
+
+**Added in this round.**
+- `web/e2e/visual.spec.ts`: opens all 14 navigation pages and one experiment detail page at 1280 and 390 px wide. It checks that each renders content, does not overflow sideways, raises no script error and gives every button, link, input and image a name. A second test opens an unknown route and an unknown experiment. The assistant also looked at the screenshots of the overview, the quality gates, the calibration page, the experiment detail at 390 px and the two error states. No layout defect was found. Cosmetic note: at 390 px the metrics and recent-runs tables are cut at the right edge and scroll inside their card.
+- `tests/test_security_surface.py`: all 94 published operations (more than 60 under `/v1` are enumerated by the test) refuse a missing, wrong, wrong-scheme or bare token with 401. The set of operations a reviewer may write is pinned to the 11 human-judgement and read-only operations, and any other write returns 403. Changing a role rule makes the test fail (checked by temporarily adding `/v1/baselines` to the reviewer rule, then reverting).
+- A product fix: a missing record (404) no longer offers a useless Retry button.
+
+**Safe local probes that found nothing to fix.** Against a local API on a throw-away database: every operation needed a credential, the page sets a strict Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`), `nosniff` and no-referrer, no cross-origin access is granted (a foreign-origin preflight returned 405 with no allow-origin header), and malformed identifiers, SQL-like strings, out-of-range paging, extra fields, wrong types and invalid JSON all returned 422 with a typed code. The request limit is about 6 MB (413, already tested). Observation, not a defect: API responses carry no `Cache-Control: no-store`.
+
+**Limits.** No penetration test, no accessibility audit beyond control names and focus tests, no mobile browser other than a narrow Chrome window, no Safari or Firefox, and the screenshots were reviewed by the assistant only. The development database was not migrated, no paid request was made, and nothing was pushed.
