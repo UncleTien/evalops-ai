@@ -358,3 +358,16 @@ Every job succeeded, none was skipped, cancelled or rerun, and no step in any jo
 **A gap in the process, stated plainly.** The local Gitleaks scan that is run before each push could not run before this push because the Docker daemon was stopped, and the push went ahead without it. Afterwards a pattern check of the pushed diff (the real OpenRouter key and operator token, key-shaped strings, local paths) found nothing, and the CI Gitleaks job, which scans the pushed range, reported no leaks. The local scan was not rerun.
 
 **Limits of this evidence.** Only the result lines of the logs were read. The commits change documentation and add a licence file, so the runs show that they did not break the build or the gates and add no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The runs are not an acceptance, a production-readiness statement or a release approval. No task changed status. The CI results of the commit that carries this entry are not recorded.
+
+## GitHub Actions verification of `61f498d` (2026-12-10)
+
+The branch was pushed with the owner's permission (`6524e3a..61f498d`, one documentation-only commit that records the CI evidence of `6524e3a` and `12b15d1`). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48467073082](https://github.com/UncleTien/evalops-ai/actions/runs/48467073082) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48467072984](https://github.com/UncleTien/evalops-ai/actions/runs/48467072984) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48467072990](https://github.com/UncleTien/evalops-ai/actions/runs/48467072990) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful. **Not read this time:** the job logs could not be downloaded (HTTP error), so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only, and the last numbers read from logs are those of `6524e3a` above. CI success is not an acceptance and nothing was marked DONE.
+

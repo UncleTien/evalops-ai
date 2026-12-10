@@ -442,3 +442,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Process gap** — The local secret scan before the push did not run because Docker was stopped, and the push proceeded anyway. A pattern check of the pushed diff and the CI Gitleaks job found nothing. From now on a failed pre-push scan stops the push.
 - **Limits** — Result lines only. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
+## CI verification of 61f498d (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `61f498d` and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48467073082, Security 48467072984 and Evaluation gate 48467072990 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs.
+- **Limits** — Job and step conclusions only. The job logs could not be downloaded (HTTP error), so no test counts or gate exit codes are quoted. Documentation-only commit. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
