@@ -377,3 +377,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Defects** — One product defect: a missing record offered a Retry button. Fixed with a browser assertion. One test-design error of mine: the blank-page check ran once before the data had loaded and failed on the overview page at 390 px wide. It now retries. Not a product defect.
 - **Not done** — External statistics cross-check (refused earlier by the permission policy), penetration test, Firefox and Safari, owner-gated work. The `Cache-Control` observation is recorded and not changed.
 - **Cost and external actions** — USD 0, no provider request.
+
+## CI verification of 49def11 (2026-12-10)
+
+- **Authorization** — The owner permitted the push of seven commits (`fa9ac5e..49def11`) and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48455081952, Security 48455081956 and Evaluation gate 48455082272 succeeded on `push`, attempt 1. All jobs succeeded, none was skipped, cancelled or rerun, and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, gate exits 10 and 20 as expected.
+- **Limits** — pip-audit and Gitleaks were confirmed from job conclusions only. The local baseline ran on `f71b2f7`, not on `49def11`. The totals include earlier tests. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.

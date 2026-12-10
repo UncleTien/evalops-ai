@@ -249,3 +249,23 @@ Same method as above: a fresh clone, new secrets, a separate Compose project, an
 **Safe local probes that found nothing to fix.** Against a local API on a throw-away database: every operation needed a credential, the page sets a strict Content-Security-Policy (`default-src 'self'`, `frame-ancestors 'none'`), `nosniff` and no-referrer, no cross-origin access is granted (a foreign-origin preflight returned 405 with no allow-origin header), and malformed identifiers, SQL-like strings, out-of-range paging, extra fields, wrong types and invalid JSON all returned 422 with a typed code. The request limit is about 6 MB (413, already tested). Observation, not a defect: API responses carry no `Cache-Control: no-store`.
 
 **Limits.** No penetration test, no accessibility audit beyond control names and focus tests, no mobile browser other than a narrow Chrome window, no Safari or Firefox, and the screenshots were reviewed by the assistant only. The development database was not migrated, no paid request was made, and nothing was pushed.
+
+## GitHub Actions verification of `49def11` (2026-12-10)
+
+The branch was pushed with the owner's permission (`fa9ac5e..49def11`, seven commits: documentation corrections, a migration test, a whole-API authentication test, a browser visual audit, one small interface fix and the QA records). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48455081952](https://github.com/UncleTien/evalops-ai/actions/runs/48455081952) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48455081956](https://github.com/UncleTien/evalops-ai/actions/runs/48455081956) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48455082272](https://github.com/UncleTien/evalops-ai/actions/runs/48455082272) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded. None was failed, skipped, cancelled or rerun, and no step was unsuccessful.
+
+**Read from the job logs.** pytest 718 passed in 246.7 s (the summary line shows no failed, error or skipped count), statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.2 min. npm audit found 0 vulnerabilities. The release gate gave exit 10 (FAIL) and exit 20 (INCONCLUSIVE) where expected.
+
+**Limits of this evidence.**
+- The pip-audit and Gitleaks results were confirmed from the job conclusions only. Their logs were not read line by line.
+- The totals of 718 and 27 include tests that existed before this push. This push added three Python tests and two browser tests.
+- The local fresh-clone baseline (718 passed, 27 browser tests) ran on `f71b2f7` and was not rerun on `49def11`. The later commits are documentation only.
+- The runs show that the checks pass on GitHub runners. They are not an acceptance, a production-readiness statement or a release approval. No task changed status: T06 to T14 stay BLOCKED or WAITING_CONFIRMATION as in the handoff.
