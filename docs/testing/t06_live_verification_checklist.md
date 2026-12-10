@@ -40,4 +40,15 @@ Owner-approved pilot, run against a separate disposable database (PostgreSQL 16.
 
 Total 12 requests, 72 micro-USD recorded, against a worst case of about 594. Model B was created only after model A's first request had been reviewed. Account balance before stage 1: 5.244221182 USD. After stage 2: 5.244203313 USD.
 
+### Budget approval IDs of the pilot
+
+The task 12 requirement asks for the actual approval IDs to appear in the evidence. Each experiment ran under one single-use budget approval created for its exact request (cap 5000 micro-USD, 6 dispatches).
+
+| Experiment | Model | Budget approval ID |
+|---|---|---|
+| mistral-nemo | `mistralai/mistral-nemo` | `b1ba4375-c156-4ffc-83d4-c5537604c3b2` |
+| gpt-4o-mini | `openai/gpt-4o-mini` | `9fd5f8b3-0cca-4a3b-9301-410b9660f106` |
+
+**Sources.** The output of the approval requests during the run on 2026-12-09, and the request files that were passed to the command line run (`budget.approval_id`), which agree with it and show which model each ID belongs to. **Not verified against the database.** The pilot database was not started to read the approval records or the experiment manifests, and the request files sit in a temporary working folder, so they are not durable evidence. The IDs identify records in that disposable database only. The choice of the provider, models, dataset and stages was the owner's written approval in the conversation, which is not an application record.
+
 **Open items.** The balance change does not match the ledger (item 7). The serving provider of mistral-nemo is not reported (item 3). Item 13 was not run. The evidence is descriptive for 6 synthetic cases and says nothing about model quality. **This does not accept T06.** T06 stays BLOCKED until the owner records a written decision.

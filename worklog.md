@@ -384,3 +384,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48455081952, Security 48455081956 and Evaluation gate 48455082272 succeeded on `push`, attempt 1. All jobs succeeded, none was skipped, cancelled or rerun, and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, gate exits 10 and 20 as expected.
 - **Limits** — pip-audit and Gitleaks were confirmed from job conclusions only. The local baseline ran on `f71b2f7`, not on `49def11`. The totals include earlier tests. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.
+
+## Pilot budget approval IDs recorded (2026-12-10)
+
+- **Authorization** — The owner asked for the reconciliation of the decision pack and the readiness page, then authorized this correction and one local commit. No push. The pilot container was not started.
+- **Finding** — The readiness page listed the recording of the two budget approval IDs as a 24th owner decision. It is an evidence gap under the T12 requirement (IDs must appear in evidence), not a decision. The decision pack keeps its 23 items.
+- **Change** — The `(new)` row was removed from the readiness page, two statements about the IDs were corrected, and the IDs were added to the live verification checklist with their sources and the statement that they were not checked against the database.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no database access, no provider request.
