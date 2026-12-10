@@ -1,6 +1,6 @@
 # T06 · Đánh giá model qua gateway
 
-**BLOCKED (PENDING_USER_ACTION)**. The owner authorized T06 on 2026-12-07 ICT. The keyless implementation is complete. Live inference is not approved and has not run. Financial semantics follow [ADR-14](../designs/adr-14-budget-breach-proposal.md) (approved and implemented). Staged execution follows the [checkpoint design](../designs/dispatch-checkpoint.md). See the [pilot plan](../testing/llm_pilot_plan.md).
+**BLOCKED (PENDING_USER_ACTION)**. The owner authorized T06 on 2026-12-07 ICT. The keyless implementation is complete. A live pilot was approved and run by the owner on 2026-12-09 (2 models, 12 requests, 72 micro-USD, a separate database); the results are in the [live verification checklist](../testing/t06_live_verification_checklist.md) and the task awaits the owner's decision. Financial semantics follow [ADR-14](../designs/adr-14-budget-breach-proposal.md) (approved and implemented). Staged execution follows the [checkpoint design](../designs/dispatch-checkpoint.md). See the [pilot plan](../testing/llm_pilot_plan.md).
 
 - **Objective** — One approved direct model adapter. Integrate a second only with research justification.
 - **Requirement IDs** — R-05 R-12 R-18.

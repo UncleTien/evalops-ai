@@ -2,9 +2,9 @@
 
 ## Evidence that does not exist
 
-- **No real model inference.** The OpenRouter adapter is verified only against stand-ins written from its documentation. Billing, cost units, routing, `data_collection: deny`, `max_price`, token counting and serving-provider identity are unverified.
+- **Real model inference is a small pilot only.** The OpenRouter adapter ran once for real (owner-approved, 2026-12-09): 12 requests to two models on six synthetic cases, 72 micro-USD in the ledger. That showed the response contract, usage and reported cost for those requests. Still open: the account balance fell by less than the ledger recorded (unexplained), `mistralai/mistral-nemo` returned no serving provider, reported and computed cost differed by 1 to 2 micro-USD on 8 of 12 attempts, and whether failed requests are billed was not observed. Six synthetic cases say nothing about model quality.
 - **No real external application** has been evaluated. HTTPS, DNS and TLS behavior is tested with transport doubles.
-- **No real pilot**, therefore P0-B is not met and not accepted.
+- **The pilot is not accepted and no real application was evaluated**, therefore P0-B is not met and not accepted.
 - **No official benchmark** (EvalBench) exists or has run. Fixture results measure the engine, not any model.
 - No independent human or third-party audit. Earlier rounds were reviewed by separate AI reviewer agents. The T07 to T11 round was only reviewed by the assistant that wrote it.
 

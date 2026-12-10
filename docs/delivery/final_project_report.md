@@ -4,7 +4,7 @@
 
 EvalOps AI is a solo-built platform for evaluating LLM systems and deciding whether a candidate may replace an approved baseline. This report describes branch `feat/t12-functional-workspace`, code build `6a22f02`.
 
-**Evidence level: keyless only.** No real model or real external application has been evaluated, and no benchmark has been run.
+**Evidence level: keyless, plus one small live pilot.** The pilot (owner-approved, 2026-12-09, 12 requests on six synthetic cases) is not a model-quality result and is not accepted. No real external application has been evaluated and no benchmark has been run.
 
 ## 2. Problem
 
@@ -79,4 +79,4 @@ The required product path (T01 to T05 accepted; T06 and T12 to T14 implemented k
 - The optional assistant of T11 was not built. It needs separate approval.
 - Packaged deployment does not exist.
 
-Independently of those gaps, external verification (real provider, real application, human labels, GitHub Actions) is blocked. No task from T06 onward is accepted.
+Independently of those gaps, external verification (acceptance of the real-provider pilot, a real application, human labels) is blocked. GitHub Actions passed on the pushed commits, as recorded in the final acceptance report. No task from T06 onward is accepted.

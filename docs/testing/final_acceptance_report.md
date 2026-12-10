@@ -206,3 +206,24 @@ The branch was pushed with the owner's permission (`c5e9a8c..fa9ac5e`, two docum
 All three runs concluded `success` on head `fa9ac5e`. Every job succeeded, none was skipped, cancelled or retried, and no step was skipped.
 
 **What this does and does not establish.** The two commits change documentation only, so the result shows that they did not break the build or the gates. The test counts of this run were not read and no new code evidence is claimed. The CI Gitleaks scan covers the pushed commit range only. The full-history scan remains the local one of 2026-12-09. No task changed status.
+
+## Autonomous QA baseline on `512a941` (2026-12-10)
+
+A fresh clone of `512a941` with newly generated secrets, a separate Compose project, an empty volume and port 55499, run locally (not on GitHub). The development and pilot databases were not used.
+
+| Check | Result |
+|---|---|
+| pytest | 715 passed, 0 failed, 0 errors, 0 skipped, 341.7 s, 92% coverage of `evalops` |
+| Browser (Playwright, Chrome) | 25 passed, 1.2 min, no retry |
+| Ruff, mypy (38 files), `tsc`, Vite build, documentation check, `uv lock --check` | clean |
+| `alembic upgrade head` on an empty database | `0015_t08_judge_config`, `alembic check`: no new operations |
+| Keyless demo and release gate | PASS (0), FAIL (10) and INCONCLUSIVE (20) as expected |
+| pip-audit, npm audit | no known vulnerabilities |
+
+The same clone was not re-run after the documentation corrections and the new migration test below. The non-database subset (344 tests) was re-run on the working tree before them and passed.
+
+**Added.** [`tests/test_t08_migration_legacy_runs.py`](../../tests/test_t08_migration_legacy_runs.py) upgrades `0014 → 0015` over existing judge runs (one finished with settled opinions, one queued) on an isolated throw-away database. The runs and attempts are unchanged, they read as exploratory with no configuration, the queued one can still be cancelled, and the database still refuses to alter or delete them. This is the upgrade path the development database will take, tested on synthetic data and not on the development database itself. It passed together with the related migration, judge configuration and documentation tests (30 passed).
+
+**Documentation defects found and corrected.** After the owner-approved T06 pilot of 2026-12-09, several pages still said that no real provider had ever been called (README, task plan, T06 requirements, T06 acceptance summary, pilot plan header, limitations, project report, portfolio, technical report, T13 matrix note, acceptance criteria note, handoff). They now state the pilot and its open items. No status changed.
+
+**Not done in this round.** An independent numerical cross-check of the statistical methods against scipy and statsmodels was not run: installing those packages into a temporary environment was refused by the permission policy, and it was not retried. The existing oracles (defining equations and exhaustive enumeration) remain the evidence for T07. The development database was not migrated. No paid request was made.

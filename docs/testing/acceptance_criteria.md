@@ -266,7 +266,7 @@ The consolidated evidence, its labels (VERIFIED_LOCAL, VERIFIED_FIXTURE, DOCUMEN
 
 ## P0 delivery evidence (T12 to T14)
 
-Per-criterion verdicts, environment, build and limitations are in the [T13 acceptance matrix](t13_acceptance_matrix.md). Disposition: **NOT ACCEPTED**. P0-B is BLOCKED because no real provider pilot or permissioned real application has been run.
+Per-criterion verdicts, environment, build and limitations are in the [T13 acceptance matrix](t13_acceptance_matrix.md). Disposition: **NOT ACCEPTED**. P0-B is BLOCKED because no permissioned real application has been run and the owner has not accepted the real provider pilot. (That sentence described the audited build `859020d`, before the T06 pilot of 2026-12-09, whose results are in the [live verification checklist](t06_live_verification_checklist.md).)
 
 ## T07 to T11 and final verification
 

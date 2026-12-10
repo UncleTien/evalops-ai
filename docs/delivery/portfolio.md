@@ -16,7 +16,7 @@ A self-hosted platform that decides, with reproducible evidence, whether a candi
 
 **Stack:** Python 3.13, FastAPI, Pydantic, SQLAlchemy, Alembic, PostgreSQL 16, React, TypeScript, Vite, Playwright, Docker, GitHub Actions.
 
-**Evidence level:** keyless. All verification uses fixtures, scripted mocks and loopback stand-ins. No real model was called by the evaluation engine, no real application was evaluated, and no benchmark was run.
+**Evidence level:** keyless, plus one small live pilot. Verification uses fixtures, scripted mocks and loopback stand-ins. The single live pilot (12 requests to two models on six synthetic cases) is not a quality result and is not accepted. No real application was evaluated, and no benchmark was run.
 
 ## CV-ready description
 
@@ -26,7 +26,7 @@ A self-hosted platform that decides, with reproducible evidence, whether a candi
 > - Implemented a provider-aware model gateway and HTTP target adapter with deny-by-default, DNS-pinned egress, verified against local stand-ins.
 > - Verified with 650+ automated tests (91% statement coverage), browser end-to-end tests and a black-box system audit; all keyless.
 
-Use only the claims above. Do not describe model quality results, production traffic, throughput capacity or real-provider operation: there is no evidence for them.
+Use only the claims above. Do not describe model quality results, production traffic, throughput capacity or sustained real-provider operation: there is no evidence for them. The only real-provider evidence is the small pilot described above.
 
 ## Talking points
 

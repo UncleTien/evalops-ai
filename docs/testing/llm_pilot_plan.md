@@ -1,6 +1,6 @@
 # T06 live inference pilot plan
 
-**Status: PREPARED, NOT EXECUTED.** No inference request has been made. Authorized inference budget today: USD 0. The provider and models are chosen. Live execution still needs the owner's written confirmation of the final dataset, the pricing snapshot, account readiness and the go decision for each stage. Nothing here is an authorization.
+**Status: EXECUTED on 2026-12-09 (stage 1 and stage 2), not accepted.** The owner approved each stage in writing. 12 requests were made and 72 micro-USD were recorded; results and open items are in the [live verification checklist](t06_live_verification_checklist.md). The text below is the plan as written before the run and is kept for reference. Any new live request needs a new approval. The provider and models are chosen. Live execution still needs the owner's written confirmation of the final dataset, the pricing snapshot, account readiness and the go decision for each stage. Nothing here is an authorization.
 
 ## Approved technical decisions (owner, T06.2)
 

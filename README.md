@@ -4,7 +4,7 @@
 
 EvalOps AI is an independently designed and implemented AI engineering project for deciding whether a candidate AI system is ready to replace an approved baseline. It ties each release decision to a frozen dataset, versioned metrics, case-level results and a versioned policy, so a reviewer can see exactly what changed and replay the verdict.
 
-> **Evidence level.** Everything verified so far is keyless: scripted mocks, original fixtures and loopback stand-ins. The model gateway has **never called a real provider**, no real external application has been evaluated and no benchmark has been run. The real pilot is blocked pending owner approval.
+> **Evidence level.** Everything verified so far is keyless: scripted mocks, original fixtures and loopback stand-ins. The model gateway made one owner-approved live pilot on 2026-12-09 (12 requests to two models on six synthetic cases, 72 micro-USD recorded in the ledger; see the [live verification checklist](docs/testing/t06_live_verification_checklist.md)). It says nothing about model quality. No real external application has been evaluated and no benchmark has been run. The owner has not yet decided on accepting the pilot.
 
 ![Quality gate report showing a FAIL verdict with its rule results, digest and replay](docs/images/quality-gate.png)
 
@@ -95,8 +95,8 @@ On code build `3a2191d`: 715 tests passed (92% coverage of `evalops/`, including
 | Area | State |
 |---|---|
 | Engine, HTTP adapter, observability (T01–T05) | Accepted |
-| Model gateway (T06) | Implemented, keyless verified. Live pilot blocked on owner approval |
-| Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on the real pilot |
+| Model gateway (T06) | Implemented. One live pilot run (2026-12-09, 12 requests, synthetic cases). Not accepted: open items and the owner's decision remain |
+| Web workspace (T12), system audit (T13), delivery (T14) | Implemented. Not accepted: they depend on owner acceptance of the pilot and a real application |
 | Stability and paired uncertainty (T07), trace diagnosis (T09) | Implemented on mock and synthetic evidence, awaiting acceptance |
 | Judge and human evaluation (T08), online feedback (T10), trade-offs (T11) | Built and keyless verified, including a frozen judge configuration that must precede held-out evaluation. Not accepted: no approved rubric, thresholds or data policy, no independent judge validation, no human labels, no real cohort. The optional assistant is not built |
 

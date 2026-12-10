@@ -1,6 +1,6 @@
 # T06 acceptance summary (T06 to T06.4)
 
-**Status: T06 is BLOCKED (PENDING_USER_ACTION). It is not accepted.** No actual LLM inference has run. Authorized inference budget: USD 0. This page collects the evidence for the owner's later decision and claims no acceptance.
+**Status: T06 is BLOCKED (PENDING_USER_ACTION). It is not accepted.** This page was written before any live request and its rows below describe keyless evidence. One owner-approved live pilot ran on 2026-12-09 (12 requests, 72 micro-USD recorded); its results and open items are in the [live verification checklist](t06_live_verification_checklist.md). This page collects the evidence for the owner's decision and claims no acceptance.
 
 ## Evidence labels
 
@@ -54,7 +54,7 @@ Smaller recorded limits: a halted experiment after an overrun has no unhalt path
 
 ## Dataset
 
-**NOT_REVIEWED.** No explicit human approval has been received. The six synthetic cases have not been imported or frozen outside throw-away test databases. They are not EvalBench v1. Files, checksums and the exact import request are in the [review sheet](t06_pilot_dataset_review.md).
+**NOT_REVIEWED.** No explicit human approval has been received. The six synthetic cases were imported and frozen once, in the separate pilot database, under the owner's approval of the stage 1 configuration (2026-12-09). They were not HUMAN_REVIEWED or APPROVED as a dataset. They are not EvalBench v1. Files, checksums and the exact import request are in the [review sheet](t06_pilot_dataset_review.md).
 
 ## Blockers to acceptance
 

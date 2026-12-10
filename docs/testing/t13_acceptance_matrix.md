@@ -1,6 +1,6 @@
 # T13 system acceptance matrix
 
-> This matrix records the audit of build `859020d`, before T07 to T11 existed. Current results are in the [final acceptance report](final_acceptance_report.md).
+> This matrix records the audit of build `859020d`, before T07 to T11 existed. Current results are in the [final acceptance report](final_acceptance_report.md). Rows marked BLOCKED for the real pilot predate the owner-approved T06 pilot of 2026-12-09 (see the [live verification checklist](t06_live_verification_checklist.md)); they stay BLOCKED until the owner decides.
 
 **Disposition: NOT ACCEPTED.** Required P0-B evidence is BLOCKED (no real provider pilot and no permissioned real application). Owner acceptance is not recorded for T06, T12, T13 or T14.
 

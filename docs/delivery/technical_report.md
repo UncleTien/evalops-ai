@@ -26,7 +26,7 @@ Expected values are written independently of the code under test. The system aud
 
 ## Results
 
-See the [acceptance matrix](../testing/t13_acceptance_matrix.md) for each criterion, the [performance report](performance_report.md) and the [limitations](limitations.md). In short: the keyless engine, workspace and release workflow pass their checks. Everything that needs a real provider, a real application, a real pilot or an official benchmark is blocked or not run.
+See the [acceptance matrix](../testing/t13_acceptance_matrix.md) for each criterion, the [performance report](performance_report.md) and the [limitations](limitations.md). In short: the keyless engine, workspace and release workflow pass their checks. A small owner-approved live pilot ran on 2026-12-09 and awaits the owner's decision. Everything that needs a real application, an accepted pilot or an official benchmark is blocked or not run.
 
 ## Benchmark status
 

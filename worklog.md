@@ -358,3 +358,13 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48234205094, Security 48234205096 and Evaluation gate 48234205164 succeeded on `push`, attempt 1. All jobs succeeded and none was skipped or retried.
 - **Limits** — Documentation-only commits. Test counts were not read. The CI Gitleaks scan covers only the pushed range.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request.
+
+## Autonomous QA round (2026-12-10)
+
+- **Authorization** — The owner asked for autonomous testing, defect fixing and documentation within the owner approval boundaries. No push, no paid request, no migration of the development database, no status change.
+- **Git** — Branch `feat/t12-functional-workspace`, HEAD `512a941`, one commit ahead of the remote, clean tree. Docker was stopped after a restart and was started again. Containers `evalops-postgres` and `evalops-pilot-pg` were not started.
+- **Baseline** — Fresh-clone verification of `512a941` in an isolated Compose project: 715 pytest passed, 25 browser tests passed, static checks, `alembic check`, gate exit codes 0/10/20 and audits clean. Details in the [final acceptance report](docs/testing/final_acceptance_report.md#autonomous-qa-baseline-on-512a941-2026-12-10).
+- **Defects** — Documentation: statements that no real provider had been called survived the 2026-12-09 pilot in about a dozen files. Corrected. No code defect was found. One gap in coverage was closed with `tests/test_t08_migration_legacy_runs.py` (upgrade over existing judge runs).
+- **Correction of my own test** — The first version of that test sat in a module whose database already held a judge configuration, so the downgrade was refused. That was a fixture-sharing mistake, not a product defect. It was moved to its own module.
+- **Not done** — External numerical cross-check of the statistics was refused by the permission policy and not retried. The browser journeys were run but not extended and not visually inspected by screenshots in this round. Owner-gated work (T06 to T14 acceptance, labels, policies, migration of the development database) was not started.
+- **Cost and external actions** — USD 0, no provider request. Downloads for the fresh clone: development packages and the PostgreSQL image.
