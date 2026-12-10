@@ -513,3 +513,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history).
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## T06 billing reconciliation checklist added (2026-12-10)
+
+- **Authorization** — The owner asked for the checklist to be saved as a file and committed locally. No push.
+- **Change** — New page [t06_billing_reconciliation_checklist.md](docs/testing/t06_billing_reconciliation_checklist.md): the figures to compare (balance decrease 0.000017869 USD against the ledger's 0.000072 USD), the steps on the OpenRouter Credits and Activity pages, the checks that rule out outside causes, and how to read each outcome. It records no result.
+- **What this is not** — It reconciles nothing, accepts nothing and changes no status. The discrepancy stays unexplained. Reading the pilot database for the per-attempt comparison would need the owner's separate permission.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
