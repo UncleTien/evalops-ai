@@ -290,3 +290,21 @@ Every job succeeded, none was skipped, cancelled or rerun, and no step in any jo
 - The CI Gitleaks scan covers the pushed commit range only. The full-history scan remains the local one of 2026-12-09.
 - The local fresh-clone baseline is still the one on `f71b2f7`.
 - The runs are not an acceptance, a production-readiness statement or a release approval. No task changed status.
+
+## GitHub Actions verification of `85ecf86` (2026-12-10)
+
+The branch was pushed with the owner's permission (`3e8b02c..85ecf86`, one documentation-only commit: the record of the CI results of `3e8b02c`). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48459399739](https://github.com/UncleTien/evalops-ai/actions/runs/48459399739) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48459399895](https://github.com/UncleTien/evalops-ai/actions/runs/48459399895) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48459399743](https://github.com/UncleTien/evalops-ai/actions/runs/48459399743) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded, none was skipped, cancelled or rerun, and no step in any job was unsuccessful.
+
+**Read from the job logs.** pytest 718 passed in 271.1 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.6 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The commit changes documentation only, so the run shows that it did not break the build or the gates and adds no new code evidence. The totals of 718 and 27 are unchanged. The CI Gitleaks scan covers the pushed range only, and the local fresh-clone baseline is still the one on `f71b2f7`. The run is not an acceptance, a production-readiness statement or a release approval. No task changed status.
+
+**About this chain of records.** Each record of a CI result is itself a commit that needs its own CI run. This entry is the last one planned. The CI results of the commit that carries it are not recorded.

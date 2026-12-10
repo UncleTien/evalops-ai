@@ -398,3 +398,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48458142933, Security 48458143049 and Evaluation gate 48458142987 succeeded on `push`, attempt 1. All jobs succeeded and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
 - **Limits** — Result lines only, not whole logs. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
+## CI verification of 85ecf86 (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `85ecf86` and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48459399739, Security 48459399895 and Evaluation gate 48459399743 succeeded on `push`, attempt 1. All jobs succeeded and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only. Documentation-only commit. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
