@@ -42,7 +42,7 @@ For each item reply with the item number and one of: **ACCEPT**, **REJECT**, **C
 |---|---|---|---|
 | D1 | Run owner acceptance testing (UAT) of the workspace. | [Acceptance matrix](t13_acceptance_matrix.md), [demo](../delivery/demo.md) | UAT-01 has not been done. Chrome only. |
 | D2 | Accept T12, then T13, then T14. | [Final acceptance report](final_acceptance_report.md) | T13 and T14 need an independent system evaluation. All reviewers so far were AI agents. No penetration test. |
-| D3 | Choose the original-project license. | ADR-08 | Open. Public release needs a license, security and dataset provenance review. |
+| D3 | Choose the original-project license. | ADR-08 | **Decided by the owner on 2026-12-10: MIT** (`LICENSE` added). Public release still needs a security and dataset provenance review, which is not decided. |
 | D4 | Decide on deployment, TLS, backups and retention. | [Deployment](../delivery/deployment.md), [limitations](../delivery/limitations.md) | None is packaged. Deployment needs explicit approval. |
 | D5 | Decide when and whether to merge `feat/t12-functional-workspace` into `main`. | | `main` holds only accepted milestones. The branch has unaccepted tasks. |
 

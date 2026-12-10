@@ -105,3 +105,7 @@ Read the [known limitations](docs/delivery/limitations.md) before relying on any
 ## Documentation
 
 [API](docs/delivery/api.md) · [Security](docs/delivery/security.md) · [Technical report](docs/delivery/technical_report.md) · [Performance](docs/delivery/performance_report.md) · [Reproducibility](docs/delivery/reproducibility.md) · [Database](docs/delivery/database.md) · [Deployment](docs/delivery/deployment.md) · [Troubleshooting](docs/delivery/troubleshooting.md) · [Project report](docs/delivery/final_project_report.md) · [Project audit](docs/delivery/final_project_audit.md) · [Portfolio summary](docs/delivery/portfolio.md) · [Task plan](docs/TASK_PLAN.md) · [Decisions](docs/DECISIONS.md) · [Evaluation protocol](docs/evaluation/evaluation_protocol.md) · [Acceptance criteria](docs/testing/acceptance_criteria.md) · [Sources](docs/research/references.md) · [Repository workflow](AGENTS.md#git-và-github)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Deployment guide
 
-**Only a single-machine, loopback deployment is supported and verified.** No public or shared deployment is part of the delivery: packaging, hosting and a license need an owner decision and an architecture record.
+**Only a single-machine, loopback deployment is supported and verified.** No public or shared deployment is part of the delivery: packaging and hosting need an owner decision and an architecture record. The project license is MIT (see `LICENSE`).
 
 ## Supported: one private machine
 

@@ -427,3 +427,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Result** — CI 48462924675, Security 48462924843 and Evaluation gate 48462924717 succeeded on `push`, attempt 1, with no unsuccessful step. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
 - **Limits** — Result lines only. Documentation-only commit. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+
+## Owner target and licence recorded (2026-12-10)
+
+- **Authorization** — In reply to the assistant's questions the owner chose the MVP as the target for "complete" (T00 to T06 and T12 to T14; T07 to T11 implemented, not accepted), chose the MIT licence and allowed a local commit of the UAT script. No push.
+- **Changes** — Added `LICENSE` (MIT; the copyright holder is the Git author name and can be changed before any publication), recorded the decision in ADR-08, the decision pack (D3), the readiness page and the deployment page, and added the [owner UAT script](docs/testing/owner_uat_script.md) with a fresh reviewer test.
+- **What this is not** — It accepts no task, publishes nothing and changes no ADR status other than recording the licence the owner chose. The remaining MVP steps are the owner's: the T06 decision, the UAT, an outside reviewer and the written acceptances.
+- **Cost** — USD 0, no provider request, no database access.
