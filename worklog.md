@@ -478,3 +478,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Limits** — Job and step conclusions only, logs not read. Documentation-only commit. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## CI verification of 0bff81a (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `0bff81a`, then asked to record this result, push it and check it, and stop. Read-only GitHub API access, documentation only.
+- **Result** — CI 48472561268, Security 48472561130 and Evaluation gate 48472561220 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs.
+- **Limits** — Job and step conclusions only, logs not read. Documentation-only commit. CI success is not acceptance.
+- **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history); recording it would need one more commit, without end.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+

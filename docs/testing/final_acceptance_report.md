@@ -419,3 +419,17 @@ The branch was pushed with the owner's permission (`e1d6152..bb7350b`, one docum
 
 Every job succeeded and no step in any job was unsuccessful. Job logs were not read, so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only. CI success is not an acceptance and nothing was marked DONE.
 
+## GitHub Actions verification of `0bff81a` (2026-12-10)
+
+The branch was pushed with the owner's permission (`bb7350b..0bff81a`, one documentation-only commit that records the CI evidence of `bb7350b`). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48472561268](https://github.com/UncleTien/evalops-ai/actions/runs/48472561268) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48472561130](https://github.com/UncleTien/evalops-ai/actions/runs/48472561130) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48472561220](https://github.com/UncleTien/evalops-ai/actions/runs/48472561220) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful. Job logs were not read, so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only. CI success is not an acceptance and nothing was marked DONE.
+
+**End of the record chain.** Each record of CI evidence is itself a commit that needs its own CI run, so the chain cannot close. The owner asked to push this record and stop after checking it. The CI runs of the commit that carries this section are therefore not recorded in the repository; they are in the GitHub Actions history.
+
