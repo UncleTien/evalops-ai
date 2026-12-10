@@ -471,3 +471,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Limits** — Job and step conclusions only, logs not read. Documentation-only commit. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## CI verification of bb7350b (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `bb7350b` and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48471099183, Security 48471099214 and Evaluation gate 48471099184 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs.
+- **Limits** — Job and step conclusions only, logs not read. Documentation-only commit. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+

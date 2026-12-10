@@ -407,3 +407,15 @@ The branch was pushed with the owner's permission (`e86efa1..e1d6152`, one docum
 
 Every job succeeded and no step in any job was unsuccessful. Job logs were not read, so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only. CI success is not an acceptance and nothing was marked DONE.
 
+## GitHub Actions verification of `bb7350b` (2026-12-10)
+
+The branch was pushed with the owner's permission (`e1d6152..bb7350b`, one documentation-only commit that records the CI evidence of `e1d6152`). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48471099183](https://github.com/UncleTien/evalops-ai/actions/runs/48471099183) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48471099214](https://github.com/UncleTien/evalops-ai/actions/runs/48471099214) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48471099184](https://github.com/UncleTien/evalops-ai/actions/runs/48471099184) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful. Job logs were not read, so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only. CI success is not an acceptance and nothing was marked DONE.
+
