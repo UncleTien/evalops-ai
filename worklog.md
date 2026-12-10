@@ -391,3 +391,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Finding** — The readiness page listed the recording of the two budget approval IDs as a 24th owner decision. It is an evidence gap under the T12 requirement (IDs must appear in evidence), not a decision. The decision pack keeps its 23 items.
 - **Change** — The `(new)` row was removed from the readiness page, two statements about the IDs were corrected, and the IDs were added to the live verification checklist with their sources and the statement that they were not checked against the database.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no database access, no provider request.
+
+## CI verification of 3e8b02c (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `49def11..3e8b02c` (three documentation-only commits) and then this record. Read-only GitHub API access, documentation only, one local commit, no push.
+- **Result** — CI 48458142933, Security 48458143049 and Evaluation gate 48458142987 succeeded on `push`, attempt 1. All jobs succeeded and no step was unsuccessful. From the logs: pytest 718 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20.
+- **Limits** — Result lines only, not whole logs. Documentation-only commits. The Gitleaks scan covers the pushed range only. The local baseline is still the one on `f71b2f7`. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.

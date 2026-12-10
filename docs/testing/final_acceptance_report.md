@@ -269,3 +269,24 @@ Every job succeeded. None was failed, skipped, cancelled or rerun, and no step w
 - The totals of 718 and 27 include tests that existed before this push. This push added three Python tests and two browser tests.
 - The local fresh-clone baseline (718 passed, 27 browser tests) ran on `f71b2f7` and was not rerun on `49def11`. The later commits are documentation only.
 - The runs show that the checks pass on GitHub runners. They are not an acceptance, a production-readiness statement or a release approval. No task changed status: T06 to T14 stay BLOCKED or WAITING_CONFIRMATION as in the handoff.
+
+## GitHub Actions verification of `3e8b02c` (2026-12-10)
+
+The branch was pushed with the owner's permission (`49def11..3e8b02c`, three documentation-only commits: the CI record for `49def11`, the owner acceptance readiness page, and the recording of the pilot budget approval IDs). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48458142933](https://github.com/UncleTien/evalops-ai/actions/runs/48458142933) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48458143049](https://github.com/UncleTien/evalops-ai/actions/runs/48458143049) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48458142987](https://github.com/UncleTien/evalops-ai/actions/runs/48458142987) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded, none was skipped, cancelled or rerun, and no step in any job was unsuccessful.
+
+**Read from the job logs.** pytest 718 passed in 242.3 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.5 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed.
+
+**Limits of this evidence.**
+- Only the result lines of the logs were read, not each log line by line.
+- The commits change documentation only, so the run shows that they did not break the build or the gates. It adds no new code evidence. The 718 and 27 totals are the same as for `49def11`.
+- The CI Gitleaks scan covers the pushed commit range only. The full-history scan remains the local one of 2026-12-09.
+- The local fresh-clone baseline is still the one on `f71b2f7`.
+- The runs are not an acceptance, a production-readiness statement or a release approval. No task changed status.
