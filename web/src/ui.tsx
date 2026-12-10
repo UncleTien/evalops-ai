@@ -61,7 +61,8 @@ export function Async<T>({ load, children }: { load: { data?: T; error?: unknown
   if (!load.data)
     return (
       <div className="error" role="alert">
-        {explain(load.error)} <button onClick={load.reload}>Retry</button>
+        {explain(load.error)}{" "}
+        {load.error instanceof ApiError && load.error.status === 404 ? null : <button onClick={load.reload}>Retry</button>}
       </div>
     );
   return (

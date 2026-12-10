@@ -13,6 +13,7 @@ export default defineConfig({
     { name: "workspace", testMatch: "workspace.spec.ts" },
     { name: "targets", testMatch: "targets.spec.ts", dependencies: ["workspace"] },
     { name: "analysis", testMatch: "analysis.spec.ts", dependencies: ["targets"] },
+    { name: "visual", testMatch: "visual.spec.ts", dependencies: ["analysis"] },
   ],
   webServer: { command: "../.venv/bin/python e2e/serve.py", url: "http://127.0.0.1:8765/", reuseExistingServer: false, timeout: 120_000 },
 });
