@@ -486,3 +486,12 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history); recording it would need one more commit, without end.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## MVP status recorded in the handoff (2026-12-10)
+
+- **Authorization** — The owner supplied the wording and authorized editing `handoff.md` and `worklog.md` and one documentation-only commit. No push.
+- **Change** — `handoff.md` now opens with an MVP status: the technical implementation is complete and the project is in the Owner Acceptance phase; final acceptance, the reconciliation of pilot and billing evidence, the owner UAT, the independent reviewer assessment and the formal acceptance decisions are pending; there is no model-quality conclusion and no EvalBench. It states that 718 pytest tests, 27 browser tests and 92% coverage belong to the baseline `f71b2f7` and the CI run of `6524e3a` and were not measured again on the latest HEAD, that later commits were checked at job-conclusion level only, and that the T06 internal ledger total (0.000072 USD) is not confirmed by provider billing (the OpenRouter balance fell by 0.000017869 USD, unexplained).
+- **Checks** — `python scripts/check_docs.py` reported documentation consistent. The test suite was not run again. `docs/testing/final_acceptance_report.md` was read and left unchanged: its 718 and 27 figures are already tied to `f71b2f7` and to the CI runs, and its 701 and 715 figures belong to earlier, separately labelled runs.
+- **What this is not** — No task was accepted by the owner, and nothing was marked DONE. It records no UAT or reviewer result.
+- **State at the time of writing** — Not yet committed and not pushed.
+- **Statuses and cost** — Unchanged. USD 0, no provider request, no database access.
+
