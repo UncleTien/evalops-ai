@@ -520,3 +520,11 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **What this is not** — It reconciles nothing, accepts nothing and changes no status. The discrepancy stays unexplained. Reading the pilot database for the per-attempt comparison would need the owner's separate permission.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## CI verification of 857f23f (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `857f23f` and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48479414510, Security 48479414594 and Evaluation gate 48479414725 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs. From the logs: pytest 731 passed, coverage 92%, Playwright 27 passed, npm audit 0 vulnerabilities, pip-audit clean, Gitleaks no leaks, gate exits 0, 10 and 20. `969cba7` (CI 48478145975, Security 48478145932, Evaluation gate 48478145954) gave the same results.
+- **Limits** — Result lines only. Documentation-only commits. CI success is not acceptance.
+- **End of the chain** — The CI of the commit that carries this entry is not recorded in the repository (it is in the Actions history).
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+

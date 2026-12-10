@@ -451,3 +451,21 @@ Every job succeeded and no step in any job was unsuccessful.
 
 **End of the record chain.** The CI runs of the commit that carries this section are not recorded in the repository; they are in the GitHub Actions history.
 
+## GitHub Actions verification of `857f23f` (2026-12-10)
+
+The branch was pushed with the owner's permission (`969cba7..857f23f`, one documentation-only commit: the T06 billing reconciliation checklist for the owner). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only, including the result lines of the job logs. The CI runs of `969cba7` (CI 48478145975, Security 48478145932, Evaluation gate 48478145954) were read the same way and also succeeded with the same results.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48479414510](https://github.com/UncleTien/evalops-ai/actions/runs/48479414510) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48479414594](https://github.com/UncleTien/evalops-ai/actions/runs/48479414594) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48479414725](https://github.com/UncleTien/evalops-ai/actions/runs/48479414725) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful.
+
+**Read from the job logs of `857f23f`.** pytest 731 passed in 295.7 s, statement coverage of `evalops` 92%. Playwright in Chrome 27 passed in 1.3 min. npm audit 0 vulnerabilities. pip-audit "no known vulnerabilities in the audited packages". Gitleaks "no leaks found". The release gate gave PASS (exit 0), FAIL (exit 10) and INCONCLUSIVE (exit 20) as designed. For `969cba7`: 731 passed in 232.7 s, 92%, 27 passed, the same audit and gate results.
+
+**Limits of this evidence.** Only the result lines of the logs were read. The commit changes documentation only, so the run shows that it did not break the build or the gates and adds no new code evidence. The T06 billing discrepancy is not touched by it and stays unexplained. CI success is not an acceptance and nothing was marked DONE.
+
+**End of the record chain.** The CI runs of the commit that carries this section are not recorded in the repository; they are in the GitHub Actions history.
+
