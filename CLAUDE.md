@@ -12,7 +12,7 @@ EvalOps AI is a solo LLM evaluation / observability / release-reliability projec
 - Finishing a task means updating docs (handoff, worklog, task status, ADR/BRD/design/README as relevant), setting `WAITING_CONFIRMATION`, and stopping. Only the user marks DONE. Never claim Human Review, benchmarks or tests that were not actually run.
 - Requires explicit approval: paid API calls (state estimate and worst case first), stack or architecture changes (write an ADR), official dataset freeze, baseline promotion, deploy, destructive actions, starting the next task.
 - Use [the research index](docs/research/references.md) for sources and attribution. Reference implementations are for technical research only. Do not copy their code, UI, schema, data, or tests. Follow the README presentation guidance in AGENTS.md.
-- Git: branch `feat/tXX-description` from synced `main`, Conventional Commits in English, no force-push or history rewrite, remote stays Private. Inspect staged content for secrets before committing. `main` holds only accepted milestones.
+- Git: branch `feat/tXX-description` from synced `main`, Conventional Commits in English, no force-push or history rewrite, the remote is Public since 2026-12-10 (owner decision, see the worklog), so never commit secrets, personal data or unreviewed content. Inspect staged content for secrets before committing. `main` holds only accepted milestones.
 
 ## Commands
 

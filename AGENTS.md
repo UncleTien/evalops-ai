@@ -23,9 +23,9 @@ Cập nhật handoff và append worklog mỗi checkpoint. Đồng bộ task stat
 
 ## Git và GitHub
 
-- Dùng `main` cho milestone đã nghiệm thu. Bắt đầu task đã được cấp phép từ `main` đã đồng bộ, trên `feat/tXX-description`. Dùng `fix/description` cho bug fix và `docs/description` cho thay đổi tài liệu độc lập. GitHub giữ Private trong development. Chỉ đổi visibility sau final security audit, license/provenance review và user approval.
+- Dùng `main` cho milestone đã nghiệm thu. Bắt đầu task đã được cấp phép từ `main` đã đồng bộ, trên `feat/tXX-description`. Dùng `fix/description` cho bug fix và `docs/description` cho thay đổi tài liệu độc lập. GitHub giữ Private trong development. Chỉ đổi visibility sau final security audit, license/provenance review và user approval. Đã áp dụng: owner phê duyệt chuyển repository sang Public ngày 2026-12-10 sau khi quét bí mật toàn bộ lịch sử và rà license (xem worklog). Từ đó, không commit secret, dữ liệu cá nhân hay nội dung chưa rà soát.
 - Trước staging, kiểm tra workspace, danh sách file dự kiến và secret patterns. Loại env thật, keys/tokens, credential, database files/dumps/sockets, môi trường cục bộ, logs, caches, dữ liệu chưa có quyền phân phối và reference code. Soát staged paths và staged content trước commit/push. Nếu phát hiện secret trong lịch sử, dừng và báo cáo.
-- Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh Private. Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
+- Commit tiếng Anh theo `type(scope): description`. Chỉ ghi thay đổi có thật. Không tạo lịch sử giả, đổi timestamp, force-push, xóa hoặc rewrite published history. Sau tests và review AC, cập nhật docs và đặt task `WAITING_CONFIRMATION`, commit có ý nghĩa, rồi push feature branch được phép vào remote đã xác minh (Public từ 2026-12-10). Xác minh remote ref. PR dùng khi có ích cho review. Dừng để user nghiệm thu.
 - Sau nghiệm thu rõ ràng, ghi DONE, commit evidence, tích hợp nhánh đã duyệt vào `main`, push và so sánh remote ref. Không tự approve PR. Việc nghiệm thu không cấp quyền bắt đầu task kế tiếp.
 
 ## Trình bày dự án trong README
