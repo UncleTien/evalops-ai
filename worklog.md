@@ -450,3 +450,10 @@ User acceptance evidence is the T01 authorization message §1, 2026-12-07 ICT. T
 - **Limits** — Job and step conclusions only. The job logs could not be downloaded (HTTP error), so no test counts or gate exit codes are quoted. Documentation-only commit. CI success is not acceptance.
 - **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
 
+## CI verification of 885978e (2026-12-10)
+
+- **Authorization** — The owner permitted the push of `885978e` and then this record. Read-only GitHub API access, documentation only, one local commit, no push. The local Gitleaks scan of the pushed range ran before the push and found no leaks.
+- **Result** — CI 48467748885, Security 48467748812 and Evaluation gate 48467748701 succeeded on `push`, attempt 1, with no unsuccessful step in any of the five jobs.
+- **Limits** — Job and step conclusions only, logs not read. Documentation-only commit. CI success is not acceptance.
+- **Statuses and cost** — Unchanged, nothing marked DONE. USD 0, no provider request, no database access.
+

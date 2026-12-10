@@ -371,3 +371,15 @@ The branch was pushed with the owner's permission (`6524e3a..61f498d`, one docum
 
 Every job succeeded and no step in any job was unsuccessful. **Not read this time:** the job logs could not be downloaded (HTTP error), so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only, and the last numbers read from logs are those of `6524e3a` above. CI success is not an acceptance and nothing was marked DONE.
 
+## GitHub Actions verification of `885978e` (2026-12-10)
+
+The branch was pushed with the owner's permission (`61f498d..885978e`, one documentation-only commit that records the CI evidence of `61f498d`). The local secret scan ran before the push (Gitleaks, pushed range only, "no leaks found"). Read through the GitHub API, read only.
+
+| Workflow | Run | Event | Attempt | Jobs | Conclusion |
+|---|---|---|---|---|---|
+| CI | [48467748885](https://github.com/UncleTien/evalops-ai/actions/runs/48467748885) | push | 1 | Tests (PostgreSQL 16.15), Browser journeys (Chrome) | success |
+| Security | [48467748812](https://github.com/UncleTien/evalops-ai/actions/runs/48467748812) | push | 1 | Dependency audit (pip-audit), Secret scan (gitleaks) | success |
+| Evaluation gate | [48467748701](https://github.com/UncleTien/evalops-ai/actions/runs/48467748701) | push | 1 | Keyless mock release gate | success |
+
+Every job succeeded and no step in any job was unsuccessful. Job logs were not read, so no test count, coverage or gate exit code is quoted for this commit. The change is documentation only. CI success is not an acceptance and nothing was marked DONE.
+
